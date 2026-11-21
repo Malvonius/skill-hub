@@ -1,51 +1,61 @@
 #!/usr/bin/env bash
-# Reproduce the full Claude Code skill/plugin setup on any machine.
-# Usage: ./setup.sh            (run from a clone of this repo)
-set -euo pipefail
-HUB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-command -v claude >/dev/null || { echo "claude CLI not found" >&2; exit 1; }
-
-# owner/repo -> plugin@marketplace (third-party marketplaces)
-declare -A MARKETPLACES=(
-  [AvdLee/SwiftUI-Agent-Skill]="swiftui-expert@swiftui-expert-skill"
-  [DietrichGebert/ponytail]="ponytail@ponytail"
-  [Egonex-AI/Understand-Anything]="understand-anything@understand-anything"
-  [Motionsites-AI/claude-skill]="motionsites-web-builder@motionsites"
-  [affaan-m/ECC]="ecc@ecc"
-  [anthropics/skills]="document-skills@anthropic-agent-skills example-skills@anthropic-agent-skills claude-api@anthropic-agent-skills"
-  [anthropics/claude-plugins-official]=""
-  [ayghri/i-have-adhd]="i-have-adhd@i-have-adhd"
-  [blader/humanizer]="humanizer@humanizer"
-  [cathrynlavery/diagram-design]="diagram-design@diagram-design"
-  [coreyhaines31/marketingskills]="marketing-skills@marketingskills"
-  [higgsfield-ai/skills]="higgsfield@higgsfield"
-  [lemomo-ai/lemo-opuscar]="lemo-opuscar@lemolab"
-  [mattpocock/skills]="mattpocock-skills@mattpocock"
-  [mksglu/context-mode]="context-mode@context-mode"
-  [nextlevelbuilder/ui-ux-pro-max-skill]="ui-ux-pro-max@ui-ux-pro-max-skill"
-  [obsidianmd/obsidian-skills]="obsidian@obsidian-skills"
-  [pbakaus/impeccable]="impeccable@impeccable"
-  [zarazhangrui/frontend-slides]="frontend-slides@frontend-slides"
-)
+# Install the full Claude Code skill/plugin setup. Safe to re-run (every step is idempotent).
+# Works from a clone (./setup.sh) and as a cloud-environment setup script (finds ./skill-hub).
+# Always exits 0 so a cloud session still starts; failures are listed at the end.
+set -uo pipefail
+command -v claude >/dev/null || { echo "skill-hub: claude CLI not found, skipping"; exit 0; }
 failed=()
-for repo in "${!MARKETPLACES[@]}"; do
-  claude plugin marketplace add "$repo" || { failed+=("marketplace $repo"); continue; }
-  for p in ${MARKETPLACES[$repo]}; do claude plugin install "$p" --scope user || failed+=("$p"); done
+try() { "$@" >/dev/null 2>&1 || failed+=("$*"); }
+
+# Public third-party marketplaces: "owner/repo plugin@marketplace ..."
+MARKETPLACES=(
+  "AvdLee/SwiftUI-Agent-Skill swiftui-expert@swiftui-expert-skill"
+  "DietrichGebert/ponytail ponytail@ponytail"
+  "Egonex-AI/Understand-Anything understand-anything@understand-anything"
+  "Motionsites-AI/claude-skill motionsites-web-builder@motionsites"
+  "affaan-m/ECC ecc@ecc"
+  "anthropics/skills document-skills@anthropic-agent-skills example-skills@anthropic-agent-skills claude-api@anthropic-agent-skills"
+  "anthropics/claude-plugins-official"
+  "ayghri/i-have-adhd i-have-adhd@i-have-adhd"
+  "blader/humanizer humanizer@humanizer"
+  "cathrynlavery/diagram-design diagram-design@diagram-design"
+  "coreyhaines31/marketingskills marketing-skills@marketingskills"
+  "higgsfield-ai/skills higgsfield@higgsfield"
+  "lemomo-ai/lemo-opuscar lemo-opuscar@lemolab"
+  "mattpocock/skills mattpocock-skills@mattpocock"
+  "mksglu/context-mode context-mode@context-mode"
+  "nextlevelbuilder/ui-ux-pro-max-skill ui-ux-pro-max@ui-ux-pro-max-skill"
+  "obsidianmd/obsidian-skills obsidian@obsidian-skills"
+  "pbakaus/impeccable impeccable@impeccable"
+  "zarazhangrui/frontend-slides frontend-slides@frontend-slides"
+)
+for entry in "${MARKETPLACES[@]}"; do
+  read -r repo plugins <<<"$entry"
+  claude plugin marketplace add "$repo" >/dev/null 2>&1 || { failed+=("marketplace $repo"); continue; }
+  for p in $plugins; do try claude plugin install "$p" --scope user; done
 done
 
-# This repo's own marketplace (standalone skills wrapped as plugins)
-claude plugin marketplace add "$HUB"
-for p in $(python3 -c 'import json,sys;print(" ".join(x["name"] for x in json.load(open(sys.argv[1]))["plugins"]))' "$HUB/.claude-plugin/marketplace.json"); do
-  claude plugin install "$p@skill-hub" --scope user || failed+=("$p@skill-hub")
+# This repo's own marketplace, if a checkout is present.
+HUB=""
+for d in "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)" "$PWD/skill-hub"; do
+  [ -f "$d/.claude-plugin/marketplace.json" ] && { HUB="$d"; break; }
 done
+if [ -n "$HUB" ]; then
+  if claude plugin marketplace add "$HUB" >/dev/null 2>&1; then
+    for p in $(python3 -c 'import json,sys;print(" ".join(x["name"] for x in json.load(open(sys.argv[1]))["plugins"]))' "$HUB/.claude-plugin/marketplace.json"); do
+      try claude plugin install "$p@skill-hub" --scope user
+    done
+  else failed+=("marketplace $HUB"); fi
+else
+  echo "skill-hub: no skill-hub checkout found, skipping its 15 plugins"
+fi
 
-# Tool-based integrations
-if command -v pip >/dev/null; then
-  pip install -q markitdown-mcp graphifyy && {
-    claude mcp add --scope user markitdown -- markitdown-mcp || failed+=("markitdown mcp")
-    graphify install || failed+=("graphify")
-  }
-else failed+=("pip missing: markitdown-mcp, graphify"); fi
+# Tool-based integrations: MarkItDown MCP server and Graphify skill.
+if pip install -q markitdown-mcp graphifyy >/dev/null 2>&1 \
+   || pip install -q --break-system-packages markitdown-mcp graphifyy >/dev/null 2>&1; then
+  claude mcp get markitdown >/dev/null 2>&1 || try claude mcp add --scope user markitdown -- markitdown-mcp
+  try graphify install
+else failed+=("pip install markitdown-mcp graphifyy"); fi
 
-if ((${#failed[@]})); then printf 'FAILED: %s\n' "${failed[@]}" >&2; exit 1; fi
-echo "All done. Restart Claude Code."
+if ((${#failed[@]})); then printf 'skill-hub FAILED: %s\n' "${failed[@]}"; else echo "skill-hub: all installed"; fi
+exit 0

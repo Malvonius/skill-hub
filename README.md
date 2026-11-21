@@ -1,6 +1,6 @@
 # skill-hub
 
-My Claude Code skill and plugin setup. Run `./setup.sh` to reproduce it.
+My Claude Code skill and plugin setup. Run `./setup.sh` to reproduce it. It is safe to re-run, and it also runs as the cloud environment setup script.
 
 ## What's installed
 
