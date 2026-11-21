@@ -1,0 +1,7 @@
+{
+  "name": "gsap",
+  "description": "GSAP 3 animation reference: tweens, timelines, ScrollTrigger, React, cleanup",
+  "version": "1.0.0",
+  "repository": "https://github.com/greensock/gsap",
+  "homepage": "https://github.com/greensock/gsap"
+}

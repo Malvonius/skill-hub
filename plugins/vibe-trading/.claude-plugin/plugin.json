@@ -1,0 +1,7 @@
+{
+  "name": "vibe-trading",
+  "description": "Vibe-Trading finance research toolkit (backtests, factors, options)",
+  "version": "1.0.0",
+  "repository": "https://github.com/HKUDS/Vibe-Trading",
+  "homepage": "https://github.com/HKUDS/Vibe-Trading"
+}

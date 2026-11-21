@@ -1,0 +1,101 @@
+{
+  "name": "skill-hub",
+  "owner": {
+    "name": "skill-hub"
+  },
+  "metadata": {
+    "description": "Standalone skills from repos that ship no plugin manifest, wrapped as toggleable plugins"
+  },
+  "plugins": [
+    {
+      "name": "agent-desktop",
+      "description": "Drive native desktop apps via accessibility trees (macOS/Windows/Linux)",
+      "source": "./plugins/agent-desktop",
+      "homepage": "https://github.com/vercel-labs/agent-desktop"
+    },
+    {
+      "name": "ai-second-brain",
+      "description": "Charlie Hills' AI Second Brain + Karpathy wiki setup guide",
+      "source": "./plugins/ai-second-brain",
+      "homepage": "https://github.com/charlie947/ai-second-brain"
+    },
+    {
+      "name": "emil-design-eng",
+      "description": "Emil Kowalski's design-engineering and animation skills",
+      "source": "./plugins/emil-design-eng",
+      "homepage": "https://github.com/emilkowalski/skills"
+    },
+    {
+      "name": "find-skills",
+      "description": "Discover and install agent skills from skills.sh",
+      "source": "./plugins/find-skills",
+      "homepage": "https://github.com/vercel-labs/skills"
+    },
+    {
+      "name": "gsap",
+      "description": "GSAP 3 animation reference: tweens, timelines, ScrollTrigger, React, cleanup",
+      "source": "./plugins/gsap",
+      "homepage": "https://github.com/greensock/gsap"
+    },
+    {
+      "name": "learnharness",
+      "description": "Learn and build agent harnesses and plugins",
+      "source": "./plugins/learnharness",
+      "homepage": "https://github.com/amosblomqvist/learnharness"
+    },
+    {
+      "name": "lenis",
+      "description": "Lenis smooth scroll setup, options, GSAP sync, React adapter",
+      "source": "./plugins/lenis",
+      "homepage": "https://github.com/darkroomengineering/lenis"
+    },
+    {
+      "name": "moneyprinterturbo",
+      "description": "Generate finished short videos with MoneyPrinterTurbo",
+      "source": "./plugins/moneyprinterturbo",
+      "homepage": "https://github.com/harry0703/MoneyPrinterTurbo"
+    },
+    {
+      "name": "omniroute",
+      "description": "OmniRoute AI gateway CLI and admin skills (needs OmniRoute running)",
+      "source": "./plugins/omniroute",
+      "homepage": "https://github.com/cheaper-inference/OmniRoute"
+    },
+    {
+      "name": "prompt-master",
+      "description": "Write precise prompts for any AI tool",
+      "source": "./plugins/prompt-master",
+      "homepage": "https://github.com/nidhinjs/prompt-master"
+    },
+    {
+      "name": "react-bits",
+      "description": "Pick and install React Bits animated components via shadcn",
+      "source": "./plugins/react-bits",
+      "homepage": "https://github.com/DavidHDev/react-bits"
+    },
+    {
+      "name": "scrapling",
+      "description": "Scrapling web scraping skill (adaptive scraper, stealth fetchers, MCP)",
+      "source": "./plugins/scrapling",
+      "homepage": "https://github.com/D4Vinci/Scrapling"
+    },
+    {
+      "name": "second-brain",
+      "description": "LLM-maintained Obsidian second brain: init, ingest, query, lint",
+      "source": "./plugins/second-brain",
+      "homepage": "https://github.com/NicholasSpisak/second-brain"
+    },
+    {
+      "name": "stop-slop",
+      "description": "Remove AI-writing patterns from prose",
+      "source": "./plugins/stop-slop",
+      "homepage": "https://github.com/hardikpandya/stop-slop"
+    },
+    {
+      "name": "vibe-trading",
+      "description": "Vibe-Trading finance research toolkit (backtests, factors, options)",
+      "source": "./plugins/vibe-trading",
+      "homepage": "https://github.com/HKUDS/Vibe-Trading"
+    }
+  ]
+}

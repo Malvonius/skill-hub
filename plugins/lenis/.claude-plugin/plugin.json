@@ -1,0 +1,7 @@
+{
+  "name": "lenis",
+  "description": "Lenis smooth scroll setup, options, GSAP sync, React adapter",
+  "version": "1.0.0",
+  "repository": "https://github.com/darkroomengineering/lenis",
+  "homepage": "https://github.com/darkroomengineering/lenis"
+}

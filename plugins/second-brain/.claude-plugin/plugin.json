@@ -1,0 +1,7 @@
+{
+  "name": "second-brain",
+  "description": "LLM-maintained Obsidian second brain: init, ingest, query, lint",
+  "version": "1.0.0",
+  "repository": "https://github.com/NicholasSpisak/second-brain",
+  "homepage": "https://github.com/NicholasSpisak/second-brain"
+}

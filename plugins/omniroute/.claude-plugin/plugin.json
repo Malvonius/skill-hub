@@ -1,0 +1,7 @@
+{
+  "name": "omniroute",
+  "description": "OmniRoute AI gateway CLI and admin skills (needs OmniRoute running)",
+  "version": "1.0.0",
+  "repository": "https://github.com/cheaper-inference/OmniRoute",
+  "homepage": "https://github.com/cheaper-inference/OmniRoute"
+}

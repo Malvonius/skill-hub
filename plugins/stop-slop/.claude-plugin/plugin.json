@@ -1,0 +1,7 @@
+{
+  "name": "stop-slop",
+  "description": "Remove AI-writing patterns from prose",
+  "version": "1.0.0",
+  "repository": "https://github.com/hardikpandya/stop-slop",
+  "homepage": "https://github.com/hardikpandya/stop-slop"
+}

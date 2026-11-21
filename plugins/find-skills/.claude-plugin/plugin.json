@@ -1,0 +1,7 @@
+{
+  "name": "find-skills",
+  "description": "Discover and install agent skills from skills.sh",
+  "version": "1.0.0",
+  "repository": "https://github.com/vercel-labs/skills",
+  "homepage": "https://github.com/vercel-labs/skills"
+}
