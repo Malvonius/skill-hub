@@ -6,8 +6,9 @@ set -uo pipefail
 command -v claude >/dev/null || { echo "skill-hub: claude CLI not found, skipping"; exit 0; }
 failed=()
 try() { "$@" >/dev/null 2>&1 || failed+=("$*"); }
+plugin_names() { python3 -c 'import json,sys;print(" ".join(x["name"] for x in json.load(open(sys.argv[1]))["plugins"]))' "$1"; }
 
-# Public third-party marketplaces: "owner/repo plugin@marketplace ..."
+# Public third-party marketplaces: "owner/repo plugin@marketplace ..." ("*@mkt" = every plugin it lists)
 MARKETPLACES=(
   "AvdLee/SwiftUI-Agent-Skill swiftui-expert@swiftui-expert-skill"
   "DietrichGebert/ponytail ponytail@ponytail"
@@ -28,10 +29,16 @@ MARKETPLACES=(
   "obsidianmd/obsidian-skills obsidian@obsidian-skills"
   "pbakaus/impeccable impeccable@impeccable"
   "zarazhangrui/frontend-slides frontend-slides@frontend-slides"
+  "supabase/agent-skills supabase@supabase-agent-skills postgres-best-practices@supabase-agent-skills"
+  "wshobson/agents *@claude-code-workflows"
 )
 for entry in "${MARKETPLACES[@]}"; do
   read -r repo plugins <<<"$entry"
   claude plugin marketplace add "$repo" >/dev/null 2>&1 || { failed+=("marketplace $repo"); continue; }
+  if [[ $plugins == \*@* ]]; then
+    mkt=${plugins#*@}
+    plugins=$(plugin_names "$HOME/.claude/plugins/marketplaces/$mkt/.claude-plugin/marketplace.json" | sed "s/[^ ]*/&@$mkt/g")
+  fi
   for p in $plugins; do try claude plugin install "$p" --scope user; done
 done
 
@@ -42,12 +49,12 @@ for d in "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)" "$PWD/s
 done
 if [ -n "$HUB" ]; then
   if claude plugin marketplace add "$HUB" >/dev/null 2>&1; then
-    for p in $(python3 -c 'import json,sys;print(" ".join(x["name"] for x in json.load(open(sys.argv[1]))["plugins"]))' "$HUB/.claude-plugin/marketplace.json"); do
+    for p in $(plugin_names "$HUB/.claude-plugin/marketplace.json"); do
       try claude plugin install "$p@skill-hub" --scope user
     done
   else failed+=("marketplace $HUB"); fi
 else
-  echo "skill-hub: no skill-hub checkout found, skipping its 15 plugins"
+  echo "skill-hub: no skill-hub checkout found, skipping its plugins"
 fi
 
 # Tool-based integrations: MarkItDown MCP server and Graphify skill.

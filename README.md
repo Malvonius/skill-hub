@@ -4,7 +4,7 @@ My Claude Code skill and plugin setup. Run `./setup.sh` to reproduce it. It is s
 
 ## What's installed
 
-**Third-party plugin marketplaces (installed as-is):** SwiftUI-Agent-Skill, ponytail, Understand-Anything, Motionsites, ECC, anthropics/skills (document-skills, example-skills, claude-api), claude-plugins-official (marketplace only, 300+ plugins to browse with `/plugin`), i-have-adhd, humanizer, diagram-design, marketingskills, higgsfield, lemo-opuscar, mattpocock/skills (includes `grill-me`), context-mode, ui-ux-pro-max, obsidian-skills, impeccable, frontend-slides.
+**Third-party plugin marketplaces (installed as-is):** SwiftUI-Agent-Skill, ponytail, Understand-Anything, Motionsites, ECC, anthropics/skills (document-skills, example-skills, claude-api), claude-plugins-official (marketplace only, 300+ plugins to browse with `/plugin`), i-have-adhd, humanizer, diagram-design, marketingskills, higgsfield, lemo-opuscar, mattpocock/skills (includes `grill-me`), context-mode, ui-ux-pro-max, obsidian-skills, impeccable, frontend-slides, supabase/agent-skills (supabase, postgres-best-practices), wshobson/agents (all 93 plugins, ~45k always-on tokens).
 
 **This repo's `skill-hub` marketplace** wraps repos that ship skills but no plugin manifest, one toggleable plugin per source:
 
@@ -25,6 +25,7 @@ My Claude Code skill and plugin setup. Run `./setup.sh` to reproduce it. It is s
 | gsap | greensock/gsap (skill authored here, no upstream skill) |
 | lenis | darkroomengineering/lenis (authored here) |
 | react-bits | DavidHDev/react-bits (authored here) |
+| planetscale-database | planetscale/database-skills |
 
 **Tools:** MarkItDown as an MCP server (`markitdown-mcp`), Graphify via `graphify install`.
 

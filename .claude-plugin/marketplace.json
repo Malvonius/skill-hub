@@ -62,6 +62,12 @@
       "homepage": "https://github.com/cheaper-inference/OmniRoute"
     },
     {
+      "name": "planetscale-database",
+      "description": "PlanetScale database skills: MySQL, Postgres, Vitess, Neki",
+      "source": "./plugins/planetscale-database",
+      "homepage": "https://github.com/planetscale/database-skills"
+    },
+    {
       "name": "prompt-master",
       "description": "Write precise prompts for any AI tool",
       "source": "./plugins/prompt-master",

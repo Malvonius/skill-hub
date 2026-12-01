@@ -1,0 +1,7 @@
+{
+  "name": "planetscale-database",
+  "description": "PlanetScale database skills: MySQL, Postgres, Vitess, Neki",
+  "version": "1.0.0",
+  "repository": "https://github.com/planetscale/database-skills",
+  "homepage": "https://github.com/planetscale/database-skills"
+}
