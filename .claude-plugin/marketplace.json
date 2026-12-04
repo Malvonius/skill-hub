@@ -32,6 +32,12 @@
       "homepage": "https://github.com/emilkowalski/skills"
     },
     {
+      "name": "extract-wisdom",
+      "description": "Extract insights, quotes and takeaways from YouTube videos or articles into research notes",
+      "source": "./plugins/extract-wisdom",
+      "homepage": "https://github.com/sammcj/agentic-coding"
+    },
+    {
       "name": "find-skills",
       "description": "Discover and install agent skills from skills.sh",
       "source": "./plugins/find-skills",
@@ -108,6 +114,12 @@
       "description": "Vibe-Trading finance research toolkit (backtests, factors, options)",
       "source": "./plugins/vibe-trading",
       "homepage": "https://github.com/HKUDS/Vibe-Trading"
+    },
+    {
+      "name": "youtube-watch",
+      "description": "Analyze videos locally (timestamped transcript + key frames) and search YouTube via yt-dlp, no API keys",
+      "source": "./plugins/youtube-watch",
+      "homepage": "https://github.com/mathews-tom/armory"
     }
   ]
 }

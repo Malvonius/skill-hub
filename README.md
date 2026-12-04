@@ -26,8 +26,19 @@ My Claude Code skill and plugin setup. Run `./setup.sh` to reproduce it. It is s
 | lenis | darkroomengineering/lenis (authored here) |
 | react-bits | DavidHDev/react-bits (authored here) |
 | planetscale-database | planetscale/database-skills |
+| youtube-watch | mathews-tom/armory (`watch`, `youtube-search`) |
+| extract-wisdom | sammcj/agentic-coding |
 
-**Tools:** MarkItDown as an MCP server (`markitdown-mcp`), Graphify via `graphify install`.
+**Tools:** MarkItDown as an MCP server (`markitdown-mcp`), Graphify via `graphify install`, yt-dlp, and Agent-Reach (Panniantong/Agent-Reach, read-only research across YouTube, Reddit, X, GitHub and more; `agent-reach setup` installs its own skill).
+
+## YouTube research
+
+| Need | Use |
+|---|---|
+| Find videos by keyword | `youtube-search` (yt-dlp, no key) |
+| Summarize a video, answer a question about it, read slides/code on screen | `watch`: timestamped transcript, plus key frames with `--engine local` (needs FFmpeg) |
+| Research notes with insights, quotes, takeaways, PDF/EPUB export | `extract-wisdom` |
+| Research across YouTube, Reddit, X, GitHub, Bilibili | `agent-reach` |
 
 **Not installable as skills** (these are standalone apps; run them yourself): dyad, Flowise, Hexabot, Compositor (macOS app), AutoHedge, FinceptTerminal, OpenMontage, freellmapi, openai/codex (a separate CLI agent).
 

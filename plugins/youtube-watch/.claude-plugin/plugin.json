@@ -1,0 +1,8 @@
+{
+  "name": "youtube-watch",
+  "description": "Analyze YouTube/videos locally (timestamped transcript + key frames) and search YouTube via yt-dlp, no API keys",
+  "version": "1.0.0",
+  "repository": "https://github.com/mathews-tom/armory",
+  "homepage": "https://github.com/mathews-tom/armory",
+  "license": "MIT"
+}
