@@ -32,10 +32,21 @@
       "homepage": "https://github.com/emilkowalski/skills"
     },
     {
+      "name": "extract-wisdom",
+      "description": "Extract insights, quotes and takeaways from YouTube videos or articles into research notes",
+      "source": "./plugins/extract-wisdom",
+      "homepage": "https://github.com/sammcj/agentic-coding"
+    },
+    {
       "name": "find-skills",
       "description": "Discover and install agent skills from skills.sh",
       "source": "./plugins/find-skills",
       "homepage": "https://github.com/vercel-labs/skills"
+    },
+    {
+      "name": "game-dev-knowledge",
+      "description": "UE5 game programming, game feel and incremental game design, distilled from 20+ YouTube talks (authored here)",
+      "source": "./plugins/game-dev-knowledge"
     },
     {
       "name": "gsap",
@@ -108,6 +119,12 @@
       "description": "Vibe-Trading finance research toolkit (backtests, factors, options)",
       "source": "./plugins/vibe-trading",
       "homepage": "https://github.com/HKUDS/Vibe-Trading"
+    },
+    {
+      "name": "youtube-watch",
+      "description": "Analyze videos locally (timestamped transcript + key frames) and search YouTube via yt-dlp, no API keys",
+      "source": "./plugins/youtube-watch",
+      "homepage": "https://github.com/mathews-tom/armory"
     }
   ]
 }

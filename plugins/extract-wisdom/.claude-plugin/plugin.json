@@ -1,0 +1,8 @@
+{
+  "name": "extract-wisdom",
+  "description": "Extract insights, quotes and actionable takeaways from YouTube videos, articles or text into research notes",
+  "version": "1.0.0",
+  "repository": "https://github.com/sammcj/agentic-coding",
+  "homepage": "https://github.com/sammcj/agentic-coding",
+  "license": "Apache-2.0"
+}

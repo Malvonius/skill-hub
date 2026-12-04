@@ -64,6 +64,17 @@ if pip install -q markitdown-mcp graphifyy >/dev/null 2>&1 \
   try graphify install
 else failed+=("pip install markitdown-mcp graphifyy"); fi
 
+# YouTube research: yt-dlp CLI (youtube-search skill) and Agent-Reach (generates its own skill on setup).
+# Agent-Reach's PyPI name is a different project, so install only from its GitHub release.
+if command -v uv >/dev/null; then
+  command -v yt-dlp >/dev/null || try uv tool install yt-dlp
+  ar_zip=https://github.com/Panniantong/Agent-Reach/releases/latest/download/agent-reach.zip
+  if ! command -v agent-reach >/dev/null; then
+    if uv tool install "$ar_zip" >/dev/null 2>&1; then try "$(uv tool dir --bin)/agent-reach" setup
+    else failed+=("uv tool install agent-reach"); fi
+  fi
+else failed+=("uv missing: yt-dlp, agent-reach"); fi
+
 # Godot MCP only where a Godot binary exists (your PC, not the cloud).
 if command -v godot >/dev/null && ! claude mcp get godot >/dev/null 2>&1; then
   try claude mcp add --scope user godot -e GODOT_PATH="$(command -v godot)" -- npx -y @coding-solo/godot-mcp
