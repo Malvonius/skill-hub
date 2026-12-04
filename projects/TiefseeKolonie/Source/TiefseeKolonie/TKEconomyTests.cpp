@@ -1,0 +1,55 @@
+#include "Misc/AutomationTest.h"
+#include "TKEconomy.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+// Run: Tools > Session Frontend > Automation, filter "TiefseeKolonie".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTKEconomyMathTest, "TiefseeKolonie.Economy.Math",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FTKEconomyMathTest::RunTest(const FString& Parameters)
+{
+	using namespace TKEcon;
+
+	// Closed-form bulk cost equals the summed single prices.
+	double Sum = 0.0;
+	for (int32 n = 5; n < 15; ++n)
+	{
+		Sum += NextCost(0, n);
+	}
+	TestTrue(TEXT("BulkCost matches sum"), FMath::IsNearlyEqual(BulkCost(0, 5, 10), Sum, Sum * 1e-9));
+
+	// MaxAffordable: exact boundary and one below it.
+	const double Exact = BulkCost(1, 3, 7);
+	TestEqual(TEXT("MaxAffordable at exact cost"), MaxAffordable(1, 3, Exact), 7);
+	TestEqual(TEXT("MaxAffordable just below"), MaxAffordable(1, 3, Exact * (1.0 - 1e-9)), 6);
+	TestEqual(TEXT("MaxAffordable broke"), MaxAffordable(0, 0, 1.0), 0);
+
+	TestEqual(TEXT("Milestones"), MilestoneMult(49), 2.0);
+	TestEqual(TEXT("Next milestone"), NextMilestone(25), 50);
+
+	TestEqual(TEXT("Light 30 = x1"), LightMult(30.0, false), 1.0);
+	TestEqual(TEXT("Light 0 = x0.5"), LightMult(0.0, false), 0.5);
+	TestEqual(TEXT("Light 100 bio = x2"), LightMult(100.0, true), 2.0);
+
+	TestEqual(TEXT("Lava at eruption threshold"), LavaGain(4e7), MinLavaForEruption);
+	TestEqual(TEXT("4x plankton = 2x lava"), LavaGain(16e7), 2 * LavaGain(4e7));
+	TestEqual(TEXT("No lava for nothing"), LavaGain(0.0), 0);
+
+	TestEqual(TEXT("Format small"), FormatNumber(999.9), FString(TEXT("999")));
+	TestEqual(TEXT("Format K"), FormatNumber(1500.0), FString(TEXT("1.50K")));
+	TestEqual(TEXT("Format rollover"), FormatNumber(999999.0), FString(TEXT("1.00M")));
+	TestEqual(TEXT("Format time"), FormatTime(125.0), FString(TEXT("2m 05s")));
+
+	FTKEconomyState Bad;
+	Bad.Cash = -5.0;
+	Bad.Owned.SetNum(2);
+	Bad.Light = 400.0;
+	Bad.Sanitize();
+	TestEqual(TEXT("Sanitize cash"), Bad.Cash, StartCash);
+	TestEqual(TEXT("Sanitize tiers"), Bad.Owned.Num(), NumTiers);
+	TestEqual(TEXT("Sanitize light"), Bad.Light, 100.0);
+	return true;
+}
+
+#endif

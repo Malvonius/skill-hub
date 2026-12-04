@@ -1,0 +1,88 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "TKEconomy.generated.h"
+
+/** Pure economy math and static game data. No UObject state: easy to test. */
+namespace TKEcon
+{
+	constexpr int32 NumTiers = 5;
+	constexpr int32 NumUpgrades = 7;
+	constexpr double StartCash = 15.0;
+
+	struct FTierDef
+	{
+		const TCHAR* Name;
+		const TCHAR* Blurb;
+		double BaseCost;
+		double CostRate;   // cost(n) = BaseCost * CostRate^n
+		double BaseProd;   // plankton per second per unit
+		FLinearColor Color;
+	};
+
+	enum EUpgrade : int32
+	{
+		Up_Lanterns = 0,     // light decays 50% slower
+		Up_EchoPing,         // heart click = 5 s of production
+		Up_CurrentNet,       // golden swarms appear
+		Up_KrillSymbiosis,   // krill x4
+		Up_PressureHull,     // offline cap 24 h, offline rate 100%
+		Up_Bioluminescence,  // light bonus up to x2
+		Up_CathedralChoir    // cathedrals x3
+	};
+
+	struct FUpgradeDef
+	{
+		const TCHAR* Name;
+		const TCHAR* Desc;
+		double Cost;
+		int32 RequiredTier; // shown once the player owns one unit of this tier
+	};
+
+	const FTierDef& Tier(int32 Index);
+	const FUpgradeDef& Upgrade(int32 Index);
+
+	double NextCost(int32 TierIndex, int32 Owned);
+	/** Cost of buying Count units starting at Owned (closed-form geometric sum). */
+	double BulkCost(int32 TierIndex, int32 Owned, int32 Count);
+	/** Largest Count with BulkCost <= Cash. */
+	int32 MaxAffordable(int32 TierIndex, int32 Owned, double Cash);
+
+	/** x2 per reached threshold (25, 50, 100, 200, ...). */
+	double MilestoneMult(int32 Owned);
+	/** Next threshold above Owned, or 0 when none is left. */
+	int32 NextMilestone(int32 Owned);
+
+	/** Light 0..100. Below 30 production drops to x0.5, above it rises to x(1+Bonus). */
+	double LightMult(double Light, bool bBioluminescence);
+
+	/** Prestige currency for a run: sublinear, doubling needs 4x lifetime plankton. */
+	int32 LavaGain(double LifetimeRun);
+	double LavaMult(double Lava);
+	constexpr int32 MinLavaForEruption = 2;
+
+	FString FormatNumber(double Value);
+	FString FormatRate(double Value);
+	FString FormatTime(double Seconds);
+}
+
+/** Everything that is saved. Plain data; rules live in UTKEconomySubsystem. */
+USTRUCT()
+struct FTKEconomyState
+{
+	GENERATED_BODY()
+
+	UPROPERTY() double Cash = TKEcon::StartCash;
+	UPROPERTY() double LifetimeRun = 0.0;
+	UPROPERTY() double LifetimeTotal = 0.0;
+	UPROPERTY() TArray<int32> Owned;
+	UPROPERTY() int32 UpgradeMask = 0;
+	UPROPERTY() double Light = 100.0;
+	UPROPERTY() double Lava = 0.0;
+	UPROPERTY() int32 Eruptions = 0;
+
+	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
+
+	/** Repairs data read from disk (trust boundary). */
+	void Sanitize();
+};
