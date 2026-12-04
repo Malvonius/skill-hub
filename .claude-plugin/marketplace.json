@@ -8,6 +8,12 @@
   },
   "plugins": [
     {
+      "name": "ace-step",
+      "description": "ACE-Step 1.5 music generation: songs, lyrics, remix, MV (needs api.acemusic.ai or local server)",
+      "source": "./plugins/ace-step",
+      "homepage": "https://github.com/ACE-Music/ACE-Step-1.5"
+    },
+    {
       "name": "agent-desktop",
       "description": "Drive native desktop apps via accessibility trees (macOS/Windows/Linux)",
       "source": "./plugins/agent-desktop",

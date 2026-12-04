@@ -32,3 +32,12 @@ My Claude Code skill and plugin setup. Run `./setup.sh` to reproduce it. It is s
 **Not installable as skills** (these are standalone apps; run them yourself): dyad, Flowise, Hexabot, Compositor (macOS app), AutoHedge, FinceptTerminal, OpenMontage, freellmapi, openai/codex (a separate CLI agent).
 
 Upstream skills are snapshots from 2026-11-21. Re-copy them from source to update.
+
+## Game dev
+
+| Repo | Where it runs | How |
+|---|---|---|
+| ACE-Step 1.5 | anywhere | `ace-step` plugin (6 skills). Generation needs api.acemusic.ai or a local ACE-Step server (GPU, 4 GB+ VRAM). |
+| claude-code-game-studios | inside a game project | Project template, not a global plugin: its skills read `.claude/docs` of the project. Start a game: `cp -r templates/claude-code-game-studios/. my-game/` |
+| godot-mcp | your PC with Godot | `setup.sh` adds the MCP server automatically when `godot` is on PATH. |
+| UnrealClaude | your PC with Unreal Engine 5.7 | Editor plugin (C++). Clone https://github.com/Natfii/UnrealClaude into `YourProject/Plugins/UnrealClaude`, rebuild the project, then follow its README. |

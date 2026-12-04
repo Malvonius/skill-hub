@@ -64,5 +64,10 @@ if pip install -q markitdown-mcp graphifyy >/dev/null 2>&1 \
   try graphify install
 else failed+=("pip install markitdown-mcp graphifyy"); fi
 
+# Godot MCP only where a Godot binary exists (your PC, not the cloud).
+if command -v godot >/dev/null && ! claude mcp get godot >/dev/null 2>&1; then
+  try claude mcp add --scope user godot -e GODOT_PATH="$(command -v godot)" -- npx -y @coding-solo/godot-mcp
+fi
+
 if ((${#failed[@]})); then printf 'skill-hub FAILED: %s\n' "${failed[@]}"; else echo "skill-hub: all installed"; fi
 exit 0

@@ -1,0 +1,7 @@
+{
+  "name": "ace-step",
+  "description": "ACE-Step 1.5 music generation: songs, lyrics, remix, MV (needs api.acemusic.ai or local server)",
+  "version": "1.0.0",
+  "repository": "https://github.com/ACE-Music/ACE-Step-1.5",
+  "homepage": "https://github.com/ACE-Music/ACE-Step-1.5"
+}
