@@ -79,6 +79,8 @@ More: `references/gas.md`.
 
 - Asset dump project: import huge marketplace packs there and **Migrate** only what you use.
 - Folder structure + naming conventions (`BP_`, `SM_`, `M_`, `MI_`, `T_`, `WBP_`, `ABP_`, `GA_`, `GE_`) from the start. Comment BP graphs (C key).
+- Editor slow? `t.MaxFPS 30` while building content; lower Engine Scalability. Bulk-cap texture sizes (Property Matrix → Max Texture Size 2048); check the map's Size Map; Migrate finished levels into a clean project.
+- Light mobility cost: Static (baked) < Stationary < Movable. Bake what doesn't move.
 - Lock exposure (min = max) or disable auto exposure while lighting. If Lumen splotches, raise Final Gather Quality.
 - Keys: Shift-drag moves the camera with the actor, Alt-drag duplicates, End snaps to floor, Ctrl+0-9 bookmarks, G game view, H hide / Ctrl+H unhide, F focus, Ctrl+B find in Content Browser.
 - Keybinds: default to standard keys (I = inventory), support AZERTY/QWERTZ via Enhanced Input remapping.

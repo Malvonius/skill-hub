@@ -64,7 +64,17 @@ Expect rapid-acceleration stretches and slow stretches. That variety is good. Pl
 - **Rev the power engine**: let the player feel overpowered, then a new zone with exponentially tougher enemies pulls them back (damage-vs-health archetype).
 - **Interesting decisions** keep idle games engaging: one currency spent three ways (Exoplanet), two currencies feeding one skill tree (Incredicer), risk/reward fight choice with a visible timeline (How Many Dudes), money vs targeted XP (Magic Archery).
 - Playtest question: "Was there a moment you wanted to stop?" Add novelty there.
-- An ending is OK (Paperclips, the duck game's 1B goal invites speedruns). Call the game done when the mechanics are explored.
+- An ending is OK (Paperclips, the duck game's 1B goal invites speedruns). Games completable in a few hours get replayed and recommended. Call the game done when the mechanics are explored.
+
+## Anti-patterns (how to fail)
+
+- A tedious core loop that only exists to be automated. Make the base action fun on its own.
+- Numbers so big so fast that they mean nothing. Keep growth comprehensible early.
+- Upgrades that are only "+1%". Prefer upgrades that change how you play and fit the theme.
+- No theme (just colored bars). Theme and humor sell the game.
+- Prestige as padding for a game without substance.
+- "Idle" that stops when the tab loses focus. Real idle progresses offline.
+- Clutter, hidden goals, ad-watching simulators, pay-or-wait walls.
 
 ## Making it feel like a game, not a spreadsheet
 
@@ -99,7 +109,7 @@ Expect rapid-acceleration stretches and slow stretches. That variety is good. Pl
 
 ## Monetization and live ops
 
-- **Premium Steam/PC**: $3-10, no ads, no pay-to-skip. Players punish cash grabs. Demo + Next Fest + itch validation.
+- **Premium Steam/PC**: $3-10, no ads, no pay-to-skip. Players punish cash grabs. Ship a free **browser build on itch.io** early for feedback and wishlists (Tower Wizard's path to Steam), then a demo + Next Fest. Incrementals are an ideal first game: only variables, functions and signals, and they scale with your art skills.
 - **F2P (mobile/web)**, keep monetization off center stage:
   - Opt-in rewarded ads: 2x/3x offline earnings (top placement), temporary boosts, skip a slow stretch. Limit frequency to avoid fatigue. No forced interstitials mid-play (only at big transitions, if ever).
   - IAP: time warps (instant N hours of earnings + cooldowns), permanent multipliers (x3, x12... AdVenture Capitalist sold up to x501 for whales), premium currency, starter packs.
