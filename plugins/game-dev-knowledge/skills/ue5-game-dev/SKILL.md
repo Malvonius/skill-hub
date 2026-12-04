@@ -5,7 +5,7 @@ description: Use when building, structuring, reviewing or optimizing a game in U
 
 # Unreal Engine 5 game development
 
-Distilled from 20+ YouTube talks and tutorials (Epic's own Unreal Fest talks, Alex Forsythe, Ali Elzoheiry, Unreal University and others); see `references/sources.md`. Prefer what Epic engineers measured over forum folklore.
+Distilled from 19 YouTube talk transcripts and tutorials (Epic's own Unreal Fest talks, Alex Forsythe, Ali Elzoheiry, Unreal University and others); see `references/sources.md`. Prefer what Epic engineers measured over forum folklore.
 
 ## Golden rules
 
