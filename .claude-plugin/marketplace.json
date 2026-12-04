@@ -44,6 +44,11 @@
       "homepage": "https://github.com/vercel-labs/skills"
     },
     {
+      "name": "game-dev-knowledge",
+      "description": "UE5 game programming, game feel and incremental game design, distilled from 20+ YouTube talks (authored here)",
+      "source": "./plugins/game-dev-knowledge"
+    },
+    {
       "name": "gsap",
       "description": "GSAP 3 animation reference: tweens, timelines, ScrollTrigger, React, cleanup",
       "source": "./plugins/gsap",
