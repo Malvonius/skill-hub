@@ -37,6 +37,7 @@ void UTKEconomySubsystem::Deinitialize()
 	OnEruption.Clear();
 	OnRelicFound.Clear();
 	OnReset.Clear();
+	OnDrift.Clear();
 	Super::Deinitialize();
 }
 
@@ -54,7 +55,7 @@ void UTKEconomySubsystem::Advance(double Dt)
 	if (IsLightUnlocked())
 	{
 		// Deeper colony = darker water. Jellyfish make light; lanterns slow the loss.
-		const double Decay = (0.3 + 0.35 * GetDeepestTier()) * (HasUpgrade(TKEcon::Up_Lanterns) ? 0.5 : 1.0);
+		const double Decay = (0.3 + 0.35 * FMath::Min(GetDeepestTier(), 4)) * (HasUpgrade(TKEcon::Up_Lanterns) ? 0.5 : 1.0);
 		const double Regen = 0.025 * State.Owned[1];
 		const double Floor = HasRelic(TKEcon::Re_BrassLantern) ? LanternLightFloor : 0.0;
 		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, Floor, 100.0);
@@ -121,9 +122,15 @@ double UTKEconomySubsystem::GetTierMult(int32 Tier) const
 	{
 		Mult *= 4.0;
 	}
-	if (Tier == 4 && HasUpgrade(TKEcon::Up_CathedralChoir))
+	if ((Tier == 4 && HasUpgrade(TKEcon::Up_CathedralChoir))
+		|| (Tier == 5 && HasUpgrade(TKEcon::Up_TrenchFertilizer))
+		|| (Tier == 6 && HasUpgrade(TKEcon::Up_ForgeGlow)))
 	{
 		Mult *= 3.0;
+	}
+	if (HasUpgrade(TKEcon::Up_LeviathanSong))
+	{
+		Mult *= 2.0;
 	}
 	return Mult;
 }
@@ -140,7 +147,7 @@ double UTKEconomySubsystem::ComputeProduction(bool bIncludeTransient) const
 	{
 		Sum += TKEcon::Tier(Tier).BaseProd * State.Owned[Tier] * GetTierMult(Tier);
 	}
-	Sum *= GetLavaMult(State.Lava);
+	Sum *= GetLavaMult(State.Lava) * TKEcon::PlateMult(State.Plates);
 	if (bIncludeTransient)
 	{
 		Sum *= GetLightMultiplier() * (RauschLeft > 0.0 ? RauschMult : 1.0);
@@ -153,6 +160,10 @@ int32 UTKEconomySubsystem::Buy(int32 Tier, int32 Count)
 	if (Tier < 0 || Tier >= TKEcon::NumTiers)
 	{
 		UE_LOG(LogTiefsee, Error, TEXT("Buy: invalid tier %d"), Tier);
+		return 0;
+	}
+	if (!IsTierOpen(Tier))
+	{
 		return 0;
 	}
 	const int32 Owned = State.Owned[Tier];
@@ -258,11 +269,38 @@ bool UTKEconomySubsystem::Erupt()
 	}
 	FTKEconomyState Fresh;
 	Fresh.Lava = State.Lava + Gain;
-	Fresh.Eruptions = State.Eruptions + 1;
-	Fresh.LifetimeTotal = State.LifetimeTotal;
-	Fresh.RelicMask = State.RelicMask;
 	Fresh.LavaNodeMask = State.LavaNodeMask;
 	Fresh.LavaSpent = State.LavaSpent;
+	StartRun(MoveTemp(Fresh));
+	OnEruption.Broadcast(Gain);
+	return true;
+}
+
+bool UTKEconomySubsystem::Drift()
+{
+	const int32 Gain = GetPlateGainNow();
+	if (Gain < 1)
+	{
+		return false;
+	}
+	FTKEconomyState Fresh; // lava and veins start over
+	Fresh.Plates = State.Plates + Gain;
+	Fresh.Drifts = State.Drifts + 1;
+	StartRun(MoveTemp(Fresh));
+	OnDrift.Broadcast(Gain);
+	return true;
+}
+
+void UTKEconomySubsystem::StartRun(FTKEconomyState&& Fresh)
+{
+	Fresh.Eruptions = State.Eruptions + 1; // a drift also ends a run (keeps wrecks unlocked)
+	Fresh.LifetimeTotal = State.LifetimeTotal;
+	Fresh.RelicMask = State.RelicMask;
+	if (Fresh.Plates <= 0.0)
+	{
+		Fresh.Plates = State.Plates;
+		Fresh.Drifts = State.Drifts;
+	}
 	if (Fresh.RelicMask & (1 << TKEcon::Re_TreasureChest))
 	{
 		Fresh.Owned[0] = ChestStartKrill;
@@ -274,8 +312,6 @@ bool UTKEconomySubsystem::Erupt()
 	}
 	RauschLeft = 0.0;
 	Save(true);
-	OnEruption.Broadcast(Gain);
-	return true;
 }
 
 int32 UTKEconomySubsystem::OpenWreck()

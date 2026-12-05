@@ -196,6 +196,7 @@ void ATKOceanDirector::BeginPlay()
 	Econ->OnEruption.AddUObject(this, &ATKOceanDirector::HandleEruption);
 	Econ->OnRelicFound.AddUObject(this, &ATKOceanDirector::HandleRelicFound);
 	Econ->OnReset.AddUObject(this, &ATKOceanDirector::HandleReset);
+	Econ->OnDrift.AddUObject(this, &ATKOceanDirector::HandleDrift);
 
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
@@ -203,7 +204,7 @@ void ATKOceanDirector::BeginPlay()
 	}
 
 	// Creature pools: one ISM per tier, shapes chosen to read differently at a glance.
-	UStaticMesh* TierMesh[TKEcon::NumTiers] = { ConeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), ConeMesh.Get(), CubeMesh.Get() };
+	UStaticMesh* TierMesh[TKEcon::NumTiers] = { ConeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), ConeMesh.Get(), CubeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), SphereMesh.Get() };
 	TierVisuals.SetNum(TKEcon::NumTiers);
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
@@ -276,6 +277,7 @@ void ATKOceanDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Econ->OnEruption.RemoveAll(this);
 		Econ->OnRelicFound.RemoveAll(this);
 		Econ->OnReset.RemoveAll(this);
+		Econ->OnDrift.RemoveAll(this);
 	}
 	Synth->Stop(); // no queued sound command may outlive this actor
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
@@ -331,11 +333,10 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateFish(DeltaSeconds, Time);
 	UpdateWreck(DeltaSeconds, Time);
 	UpdateAtmosphere(DeltaSeconds);
-	if (const ATKHUD* HUD = GetTKHUD(); HUD && HUD->SoundLevel != AppliedSoundLevel)
+	if (const ATKHUD* HUD = GetTKHUD(); HUD && HUD->SoundVolume != AppliedSoundVolume)
 	{
-		AppliedSoundLevel = HUD->SoundLevel;
-		static constexpr float Volumes[] = { 0.f, 0.35f, 1.f };
-		Synth->SetVolumeMultiplier(Volumes[FMath::Clamp(AppliedSoundLevel, 0, 2)]);
+		AppliedSoundVolume = FMath::Clamp(HUD->SoundVolume, 0.f, 1.f);
+		Synth->SetVolumeMultiplier(AppliedSoundVolume * AppliedSoundVolume); // squared: feels linear to the ear
 	}
 }
 
@@ -673,8 +674,23 @@ void ATKOceanDirector::HandleEruption(int32 LavaGained)
 			SpawnBubbles(TierAnchor(Tier), 18, 500.f);
 		}
 	}
-	Popup(HeartLocation() + FVector(0.f, 400.f, 100.f), FString::Printf(TEXT("VULKAN! +%d Lava"), LavaGained), TKLook::LavaGlow, 2.2f);
+	if (LavaGained > 0) // 0 = called by HandleDrift, which shows its own text
+	{
+		Popup(HeartLocation() + FVector(0.f, 400.f, 100.f), FString::Printf(TEXT("VULKAN! +%d Lava"), LavaGained), TKLook::LavaGlow, 2.2f);
+	}
 	RefreshDrone();
+}
+
+void ATKOceanDirector::HandleDrift(int32 PlatesGained)
+{
+	HandleEruption(0); // same quake, bubbles, fog flash and swarm/wreck handling
+	Synth->PlayWhalePing();
+	AddTrauma(1.f);
+	if (ATKHUD* HUD = GetTKHUD())
+	{
+		HUD->Flash(FLinearColor(0.4f, 0.8f, 1.f), 0.9f);
+	}
+	Popup(HeartLocation() + FVector(0.f, 400.f, -60.f), FString::Printf(TEXT("KONTINENTALDRIFT! +%d Platten"), PlatesGained), FLinearColor(0.5f, 0.85f, 1.f), 2.4f);
 }
 
 void ATKOceanDirector::HandleReset()

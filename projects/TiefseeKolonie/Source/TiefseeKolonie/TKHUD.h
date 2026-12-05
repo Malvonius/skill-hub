@@ -28,8 +28,8 @@ public:
 	/** Accessibility toggle (flashes); the director reads it for screen shake too. */
 	bool bIntenseEffects = true;
 
-	/** Master volume step: 2 = full, 1 = quiet, 0 = mute. The director applies it to the synth. */
-	int32 SoundLevel = 2;
+	/** Master volume 0..1 from the UI slider. The director applies it to the synth. */
+	float SoundVolume = 1.f;
 
 	virtual void DrawHUD() override;
 
