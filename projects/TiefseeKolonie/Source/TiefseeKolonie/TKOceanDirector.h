@@ -143,6 +143,7 @@ private:
 	float WreckCountdown = 30.f; // seconds until the next wreck
 	float WreckY = 0.f;
 	int32 BuyStreak = 0;
+	int32 AppliedSoundLevel = 2;
 	double LastBuyTime = -10.0;
 	double HitStopEndRealTime = 0.0;
 };

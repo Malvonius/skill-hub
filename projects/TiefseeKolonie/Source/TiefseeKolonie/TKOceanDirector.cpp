@@ -331,6 +331,12 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateFish(DeltaSeconds, Time);
 	UpdateWreck(DeltaSeconds, Time);
 	UpdateAtmosphere(DeltaSeconds);
+	if (const ATKHUD* HUD = GetTKHUD(); HUD && HUD->SoundLevel != AppliedSoundLevel)
+	{
+		AppliedSoundLevel = HUD->SoundLevel;
+		static constexpr float Volumes[] = { 0.f, 0.35f, 1.f };
+		Synth->SetVolumeMultiplier(Volumes[FMath::Clamp(AppliedSoundLevel, 0, 2)]);
+	}
 }
 
 void ATKOceanDirector::UpdateCamera(float Dt, float Time)
