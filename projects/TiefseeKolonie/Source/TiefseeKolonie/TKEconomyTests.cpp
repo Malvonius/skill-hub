@@ -35,6 +35,9 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lava at eruption threshold"), LavaGain(4e7), MinLavaForEruption);
 	TestEqual(TEXT("4x plankton = 2x lava"), LavaGain(16e7), 2 * LavaGain(4e7));
 	TestEqual(TEXT("No lava for nothing"), LavaGain(0.0), 0);
+	TestEqual(TEXT("Glow core lava"), LavaMult(10.0, true), 4.5);
+	TestEqual(TEXT("First vein costs 1"), LavaNodeCost(0), 1);
+	TestEqual(TEXT("Vein cost clamps"), LavaNodeCost(99), LavaNodeCost(NumLavaNodes - 1));
 
 	TestEqual(TEXT("Format small"), FormatNumber(999.9), FString(TEXT("999")));
 	TestEqual(TEXT("Format K"), FormatNumber(1500.0), FString(TEXT("1.50K")));
@@ -46,11 +49,16 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	Bad.Owned.SetNum(2);
 	Bad.Light = 400.0;
 	Bad.RelicMask = -1;
+	Bad.LavaNodeMask = -1;
+	Bad.Lava = 3.0;
+	Bad.LavaSpent = 9.0;
 	Bad.Sanitize();
 	TestEqual(TEXT("Sanitize cash"), Bad.Cash, StartCash);
 	TestEqual(TEXT("Sanitize tiers"), Bad.Owned.Num(), NumTiers);
 	TestEqual(TEXT("Sanitize light"), Bad.Light, 100.0);
 	TestEqual(TEXT("Sanitize relics"), Bad.RelicMask, (1 << NumRelics) - 1);
+	TestEqual(TEXT("Sanitize veins"), Bad.LavaNodeMask, (1 << NumLavaNodes) - 1);
+	TestEqual(TEXT("Sanitize spent lava"), Bad.LavaSpent, 3.0);
 	for (int32 Id = 0; Id < NumRelics; ++Id)
 	{
 		TestTrue(TEXT("Relic has name and text"), FCString::Strlen(Relic(Id).Name) > 0 && FCString::Strlen(Relic(Id).Desc) > 0);

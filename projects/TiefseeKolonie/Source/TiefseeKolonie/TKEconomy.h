@@ -9,6 +9,7 @@ namespace TKEcon
 	constexpr int32 NumTiers = 5;
 	constexpr int32 NumUpgrades = 7;
 	constexpr int32 NumRelics = 6;
+	constexpr int32 NumLavaNodes = 5;
 	constexpr double StartCash = 15.0;
 
 	struct FTierDef
@@ -57,6 +58,26 @@ namespace TKEcon
 		const TCHAR* Desc;
 	};
 
+	/** Lava veins: bought with lava. Spending keeps the lava bonus (it counts all lava ever earned). */
+	enum ELavaNode : int32
+	{
+		Ln_MagmaPulse = 0,   // heart beats by itself every 2 s
+		Ln_CurrentMemory,    // runs start with the first three upgrades
+		Ln_GlowCore,         // each lava +35% instead of +25%
+		Ln_SwarmCall,        // golden swarms twice as often
+		Ln_WreckMagnet       // wrecks twice as often
+	};
+
+	struct FLavaNodeDef
+	{
+		const TCHAR* Name;
+		const TCHAR* Desc;
+	};
+
+	const FLavaNodeDef& LavaNode(int32 Index);
+	/** Price of the next vein: 1, 2, 4, 7, 12 lava by number already bought. */
+	int32 LavaNodeCost(int32 NodesOwned);
+
 	const FTierDef& Tier(int32 Index);
 	const FRelicDef& Relic(int32 Index);
 	const FUpgradeDef& Upgrade(int32 Index);
@@ -77,7 +98,7 @@ namespace TKEcon
 
 	/** Prestige currency for a run: sublinear, doubling needs 4x lifetime plankton. */
 	int32 LavaGain(double LifetimeRun);
-	double LavaMult(double Lava);
+	double LavaMult(double Lava, bool bGlowCore = false);
 	constexpr int32 MinLavaForEruption = 2;
 
 	FString FormatNumber(double Value);
@@ -100,6 +121,8 @@ struct FTKEconomyState
 	UPROPERTY() double Lava = 0.0;
 	UPROPERTY() int32 Eruptions = 0;
 	UPROPERTY() int32 RelicMask = 0;   // kept through eruptions
+	UPROPERTY() int32 LavaNodeMask = 0; // kept through eruptions
+	UPROPERTY() double LavaSpent = 0.0; // Lava stays the lifetime total
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
 

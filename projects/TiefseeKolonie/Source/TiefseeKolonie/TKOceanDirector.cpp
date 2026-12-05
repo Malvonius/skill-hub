@@ -502,7 +502,7 @@ void ATKOceanDirector::UpdateFish(float Dt, float Time)
 			FishCountdown -= Dt;
 			if (FishCountdown <= 0.f)
 			{
-				FishCountdown = FMath::FRandRange(40.f, 80.f);
+				FishCountdown = FMath::FRandRange(40.f, 80.f) * (Econ->HasLavaNode(TKEcon::Ln_SwarmCall) ? 0.5f : 1.f);
 				SetFishActive(true);
 			}
 		}
@@ -547,7 +547,7 @@ void ATKOceanDirector::UpdateWreck(float Dt, float Time)
 			WreckCountdown -= Dt;
 			if (WreckCountdown <= 0.f)
 			{
-				WreckCountdown = FMath::FRandRange(90.f, 150.f);
+				WreckCountdown = FMath::FRandRange(90.f, 150.f) * (Econ->HasLavaNode(TKEcon::Ln_WreckMagnet) ? 0.5f : 1.f);
 				SetWreckActive(true);
 			}
 		}
@@ -633,7 +633,7 @@ void ATKOceanDirector::HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTie
 void ATKOceanDirector::HandleUpgrade(int32 UpgradeId)
 {
 	Synth->PlayUpgrade();
-	Popup(HeartLocation() + FVector(0.f, 250.f, 150.f), FString::Printf(TEXT("%s!"), TKEcon::Upgrade(UpgradeId).Name), FLinearColor(0.5f, 1.f, 1.f), 1.3f);
+	Popup(HeartLocation() + FVector(0.f, 250.f, 150.f), FString::Printf(TEXT("%s!"), UpgradeId < 0 ? TEXT("Lava-Ader") : TKEcon::Upgrade(UpgradeId).Name), FLinearColor(0.5f, 1.f, 1.f), 1.3f);
 	SpawnBubbles(HeartLocation(), 12, 80.f);
 	if (ATKHUD* HUD = GetTKHUD())
 	{
