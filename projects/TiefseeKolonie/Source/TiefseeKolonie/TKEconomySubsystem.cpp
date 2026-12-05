@@ -1,0 +1,273 @@
+#include "TKEconomySubsystem.h"
+
+#include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
+#include "TKSaveGame.h"
+#include "TiefseeKolonie.h"
+
+const FString UTKEconomySubsystem::SlotName = TEXT("TiefseeKolonie");
+
+namespace
+{
+	constexpr float TickInterval = 0.1f;
+	constexpr double AutosaveInterval = 15.0;
+	constexpr double MaxTickDelta = 3600.0;   // OS sleep etc.; offline grant covers real quits
+	constexpr double RauschDuration = 12.0;
+	constexpr double HeartLightBoost = 10.0;
+}
+
+void UTKEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	SaveObject = NewObject<UTKSaveGame>(this);
+	LoadAndApplyOffline();
+	LastTickTime = FPlatformTime::Seconds();
+	TickHandle = FTSTicker::GetCoreTicker().AddTicker(
+		FTickerDelegate::CreateUObject(this, &UTKEconomySubsystem::HandleTick), TickInterval);
+}
+
+void UTKEconomySubsystem::Deinitialize()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+	Save(false);
+	OnPurchased.Clear();
+	OnUpgradeBought.Clear();
+	OnEruption.Clear();
+	Super::Deinitialize();
+}
+
+bool UTKEconomySubsystem::HandleTick(float /*DeltaSeconds*/)
+{
+	const double Now = FPlatformTime::Seconds();
+	const double Dt = FMath::Clamp(Now - LastTickTime, 0.0, MaxTickDelta);
+	LastTickTime = Now;
+	Advance(Dt);
+	return true; // keep ticking
+}
+
+void UTKEconomySubsystem::Advance(double Dt)
+{
+	if (IsLightUnlocked())
+	{
+		// Deeper colony = darker water. Jellyfish make light; lanterns slow the loss.
+		const double Decay = (0.3 + 0.35 * GetDeepestTier()) * (HasUpgrade(TKEcon::Up_Lanterns) ? 0.5 : 1.0);
+		const double Regen = 0.025 * State.Owned[1];
+		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, 0.0, 100.0);
+	}
+	RauschLeft = FMath::Max(0.0, RauschLeft - Dt);
+	Earn(ComputeProduction(true) * Dt);
+
+	SaveTimer += Dt;
+	if (SaveTimer >= AutosaveInterval)
+	{
+		SaveTimer = 0.0;
+		Save(true);
+	}
+}
+
+void UTKEconomySubsystem::Earn(double Amount)
+{
+	if (FMath::IsFinite(Amount) && Amount > 0.0)
+	{
+		State.Cash += Amount;
+		State.LifetimeRun += Amount;
+		State.LifetimeTotal += Amount;
+	}
+}
+
+int32 UTKEconomySubsystem::GetDeepestTier() const
+{
+	for (int32 Tier = TKEcon::NumTiers - 1; Tier >= 0; --Tier)
+	{
+		if (State.Owned[Tier] > 0)
+		{
+			return Tier;
+		}
+	}
+	return -1;
+}
+
+int32 UTKEconomySubsystem::GetTotalOwned() const
+{
+	int32 Total = 0;
+	for (const int32 N : State.Owned)
+	{
+		Total += N;
+	}
+	return Total;
+}
+
+double UTKEconomySubsystem::GetTierMult(int32 Tier) const
+{
+	double Mult = TKEcon::MilestoneMult(State.Owned[Tier]);
+	if (Tier == 0 && HasUpgrade(TKEcon::Up_KrillSymbiosis))
+	{
+		Mult *= 4.0;
+	}
+	if (Tier == 4 && HasUpgrade(TKEcon::Up_CathedralChoir))
+	{
+		Mult *= 3.0;
+	}
+	return Mult;
+}
+
+double UTKEconomySubsystem::GetLightMultiplier() const
+{
+	return IsLightUnlocked() ? TKEcon::LightMult(State.Light, HasUpgrade(TKEcon::Up_Bioluminescence)) : 1.0;
+}
+
+double UTKEconomySubsystem::ComputeProduction(bool bIncludeTransient) const
+{
+	double Sum = 0.0;
+	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
+	{
+		Sum += TKEcon::Tier(Tier).BaseProd * State.Owned[Tier] * GetTierMult(Tier);
+	}
+	Sum *= TKEcon::LavaMult(State.Lava);
+	if (bIncludeTransient)
+	{
+		Sum *= GetLightMultiplier() * (RauschLeft > 0.0 ? RauschMult : 1.0);
+	}
+	return Sum;
+}
+
+int32 UTKEconomySubsystem::Buy(int32 Tier, int32 Count)
+{
+	if (Tier < 0 || Tier >= TKEcon::NumTiers)
+	{
+		UE_LOG(LogTiefsee, Error, TEXT("Buy: invalid tier %d"), Tier);
+		return 0;
+	}
+	const int32 Owned = State.Owned[Tier];
+	const int32 ToBuy = Count < 0 ? TKEcon::MaxAffordable(Tier, Owned, State.Cash) : Count;
+	if (ToBuy <= 0)
+	{
+		return 0;
+	}
+	const double Cost = TKEcon::BulkCost(Tier, Owned, ToBuy);
+	if (!FMath::IsFinite(Cost) || Cost > State.Cash)
+	{
+		return 0;
+	}
+	State.Cash = FMath::Max(0.0, State.Cash - Cost);
+	State.Owned[Tier] = Owned + ToBuy;
+	if (Tier == 1 && Owned == 0)
+	{
+		State.Light = 100.0; // light mechanic starts full
+	}
+	OnPurchased.Broadcast(Tier, ToBuy, Owned == 0);
+	return ToBuy;
+}
+
+bool UTKEconomySubsystem::BuyUpgrade(int32 Id)
+{
+	if (Id < 0 || Id >= TKEcon::NumUpgrades || HasUpgrade(Id))
+	{
+		return false;
+	}
+	const double Cost = TKEcon::Upgrade(Id).Cost;
+	if (State.Cash < Cost)
+	{
+		return false;
+	}
+	State.Cash -= Cost;
+	State.UpgradeMask |= (1 << Id);
+	OnUpgradeBought.Broadcast(Id);
+	return true;
+}
+
+double UTKEconomySubsystem::ClickHeart()
+{
+	const double Seconds = HasUpgrade(TKEcon::Up_EchoPing) ? 5.0 : 1.0;
+	const double Gain = FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true) * Seconds);
+	Earn(Gain);
+	if (IsLightUnlocked())
+	{
+		State.Light = FMath::Min(100.0, State.Light + HeartLightBoost);
+	}
+	return Gain;
+}
+
+double UTKEconomySubsystem::CatchSwarm()
+{
+	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 8.0);
+	Earn(Gain);
+	RauschLeft = RauschDuration;
+	return Gain;
+}
+
+bool UTKEconomySubsystem::Erupt()
+{
+	const int32 Gain = GetLavaGainNow();
+	if (Gain < TKEcon::MinLavaForEruption)
+	{
+		return false;
+	}
+	FTKEconomyState Fresh;
+	Fresh.Lava = State.Lava + Gain;
+	Fresh.Eruptions = State.Eruptions + 1;
+	Fresh.LifetimeTotal = State.LifetimeTotal;
+	State = MoveTemp(Fresh);
+	RauschLeft = 0.0;
+	Save(true);
+	OnEruption.Broadcast(Gain);
+	return true;
+}
+
+void UTKEconomySubsystem::ResetEverything()
+{
+	State = FTKEconomyState();
+	RauschLeft = 0.0;
+	ClearOfflineGain();
+	Save(false);
+}
+
+void UTKEconomySubsystem::Save(bool bAsync)
+{
+	if (!SaveObject)
+	{
+		return;
+	}
+	SaveObject->State = State;
+	SaveObject->SavedUtc = FDateTime::UtcNow();
+	if (bAsync)
+	{
+		// Serializes now on the game thread, writes on a worker thread.
+		UGameplayStatics::AsyncSaveGameToSlot(SaveObject, SlotName, 0);
+	}
+	else if (!UGameplayStatics::SaveGameToSlot(SaveObject, SlotName, 0))
+	{
+		UE_LOG(LogTiefsee, Warning, TEXT("Save to slot '%s' failed"), *SlotName);
+	}
+}
+
+void UTKEconomySubsystem::LoadAndApplyOffline()
+{
+	if (!UGameplayStatics::DoesSaveGameExist(SlotName, 0))
+	{
+		return;
+	}
+	const UTKSaveGame* Loaded = Cast<UTKSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
+	if (!Loaded)
+	{
+		UE_LOG(LogTiefsee, Warning, TEXT("Save slot '%s' unreadable, starting fresh"), *SlotName);
+		return;
+	}
+	State = Loaded->State;
+	State.Sanitize();
+
+	const double Elapsed = (FDateTime::UtcNow() - Loaded->SavedUtc).GetTotalSeconds();
+	if (!FMath::IsFinite(Elapsed) || Elapsed < 1.0)
+	{
+		return; // clock moved backwards or no real time passed: grant nothing
+	}
+	const bool bHull = HasUpgrade(TKEcon::Up_PressureHull);
+	const double Capped = FMath::Min(Elapsed, (bHull ? 24.0 : 8.0) * 3600.0);
+	const double Gain = ComputeProduction(false) * Capped * (bHull ? 1.0 : 0.5);
+	if (Gain > 0.0)
+	{
+		Earn(Gain);
+		OfflineGain = Gain;
+		OfflineSeconds = Capped;
+	}
+}

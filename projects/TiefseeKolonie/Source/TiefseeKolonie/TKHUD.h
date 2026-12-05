@@ -1,0 +1,40 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "TKHUD.generated.h"
+
+struct FTKPopup
+{
+	FVector WorldPos;
+	FString Text;
+	FLinearColor Color;
+	float Scale = 1.f;
+	float Age = 0.f;
+	float XJitter = 0.f;
+};
+
+
+/** Immediate-mode juice layer: floating "+N" popups at world positions and full-screen flashes. */
+UCLASS()
+class ATKHUD : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	void AddPopup(const FVector& WorldPos, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
+	void Flash(const FLinearColor& Color, float Alpha);
+
+	/** Accessibility toggle (flashes); the director reads it for screen shake too. */
+	bool bIntenseEffects = true;
+
+	virtual void DrawHUD() override;
+
+private:
+	static constexpr int32 MaxPopups = 48;
+	static constexpr float PopupLife = 1.4f;
+
+	TArray<FTKPopup> Popups;
+	FLinearColor FlashColor = FLinearColor::White;
+	float FlashAlpha = 0.f;
+};

@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.7",
+	"Category": "",
+	"Description": "Tiefsee-Kolonie: incremental game, built downward into the deep sea",
+	"Modules": [
+		{
+			"Name": "TiefseeKolonie",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
