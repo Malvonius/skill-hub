@@ -531,6 +531,30 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 					})
 				]
 			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				SNew(SButton)
+				.OnClicked_Lambda([Self]()
+				{
+					if (Self.IsValid())
+					{
+						if (ATKHUD* HUD = Cast<ATKHUD>(Self->GetHUD()))
+						{
+							HUD->SoundLevel = (HUD->SoundLevel + 2) % 3; // full -> quiet -> mute -> full
+						}
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Font(UIFont(11, "Regular"))
+					.Text_Lambda([Self]()
+					{
+						const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
+						const int32 Level = HUD ? HUD->SoundLevel : 2;
+						return Txt(Level == 2 ? TEXT("Ton: laut") : Level == 1 ? TEXT("Ton: leise") : TEXT("Ton: aus"));
+					})
+				]
+			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
 				SNew(SButton)
