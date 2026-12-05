@@ -23,7 +23,7 @@ namespace
 {
 	FSlateFontInfo UIFont(float Size, const char* Style = "Bold")
 	{
-		return FCoreStyle::GetDefaultFontStyle(Style, Size);
+		return FCoreStyle::GetDefaultFontStyle(FName(Style), FMath::RoundToInt(Size));
 	}
 
 	FText Txt(const FString& S) { return FText::FromString(S); }
