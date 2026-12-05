@@ -36,13 +36,17 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("4x plankton = 2x lava"), LavaGain(16e7), 2 * LavaGain(4e7));
 	TestEqual(TEXT("No lava for nothing"), LavaGain(0.0), 0);
 	TestEqual(TEXT("Plates boost lava"), LavaGain(4e7, 1.0), 2 * LavaGain(4e7));
+	TestEqual(TEXT("Plate boost is sqrt"), LavaGain(4e8, 4.0), 3 * LavaGain(4e8));
+	TestEqual(TEXT("Magma stream x1.5"), LavaGain(16e7, 0.0, true), 6);
+	TestTrue(TEXT("Milestone hints end"), NextLavaMilestoneText(EternalLightLava).IsEmpty() && !NextLavaMilestoneText(0.0).IsEmpty());
 	TestEqual(TEXT("Lava x(1+sqrt)"), LavaMult(4.0, false), 3.0);
 	TestEqual(TEXT("Glow core lava"), LavaMult(4.0, true), 3.8);
 	TestEqual(TEXT("First plate"), PlateGain(LavaPerPlate), 1);
 	TestEqual(TEXT("No plate early"), PlateGain(LavaPerPlate * 0.99), 0);
 	TestEqual(TEXT("Plate mult"), PlateMult(4.0), 3.0);
 	TestTrue(TEXT("Tier 5 opens with lava"), IsTierOpen(5, 100.0, 0) && !IsTierOpen(5, 99.0, 0));
-	TestTrue(TEXT("Tier 7 needs two drifts"), IsTierOpen(7, 0.0, 2) && !IsTierOpen(7, 1e9, 1));
+	TestTrue(TEXT("Tier 6 opens at 5000 lava"), IsTierOpen(6, HadalLava, 0) && !IsTierOpen(6, HadalLava - 1.0, 0) && IsTierOpen(6, 0.0, 1));
+	TestTrue(TEXT("Tier 7 needs a drift"), IsTierOpen(7, 0.0, 1) && !IsTierOpen(7, 1e9, 0));
 	TestFalse(TEXT("Bad tier closed"), IsTierOpen(NumTiers, 0.0, 9));
 	TestEqual(TEXT("First vein costs 1"), LavaNodeCost(0), 1);
 	TestEqual(TEXT("Vein cost clamps"), LavaNodeCost(99), LavaNodeCost(NumLavaNodes - 1));

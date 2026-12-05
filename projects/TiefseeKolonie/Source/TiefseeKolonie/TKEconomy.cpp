@@ -28,6 +28,11 @@ namespace TKEcon
 		{ TEXT("Graben-Dünger"),     TEXT("Graben-Gärten x3."),                                2e10, 5 },
 		{ TEXT("Schmiede-Glut"),     TEXT("Hadal-Schmieden x3."),                              1e12, 6 },
 		{ TEXT("Leviathan-Lied"),    TEXT("Alle Kreaturen x2."),                               8e13, 7 },
+		{ TEXT("Tiefen-Sonar"),      TEXT("Forschung I: alle Kreaturen x2."),                  1e14, 5 },
+		{ TEXT("Druck-Genom"),       TEXT("Forschung II: alle Kreaturen x2."),                 1e15, 5 },
+		{ TEXT("Abyss-Kristall"),    TEXT("Forschung III: alle Kreaturen x2."),                1e16, 5 },
+		{ TEXT("Gezeiten-Motor"),    TEXT("Forschung IV: alle Kreaturen x2."),                 1e17, 5 },
+		{ TEXT("Urmeer-Code"),       TEXT("Forschung V: alle Kreaturen x2."),                  1e18, 5 },
 	};
 
 	static const FRelicDef GRelics[NumRelics] =
@@ -155,13 +160,13 @@ namespace TKEcon
 		return 1.0 + Bonus * (L - 30.0) / 70.0;
 	}
 
-	int32 LavaGain(double LifetimeRun, double Plates)
+	int32 LavaGain(double LifetimeRun, double Plates, bool bMagmaStream)
 	{
 		if (!(LifetimeRun > 0.0) || !FMath::IsFinite(LifetimeRun))
 		{
 			return 0;
 		}
-		const double Gain = FMath::Sqrt(LifetimeRun / 1e7) * (1.0 + FMath::Max(0.0, Plates));
+		const double Gain = FMath::Sqrt(LifetimeRun / 1e7) * PlateMult(Plates) * (bMagmaStream ? 1.5 : 1.0);
 		return FMath::FloorToInt(FMath::Min(Gain, 2.0e9)); // no int32 overflow
 	}
 
@@ -184,13 +189,13 @@ namespace TKEcon
 		return 1.0 + FMath::Sqrt(FMath::Max(0.0, Plates));
 	}
 
-	bool IsTierOpen(int32 TierIndex, double Lava, int32 Drifts)
+	bool IsTierOpen(int32 TierIndex, double BestLava, int32 Drifts)
 	{
 		switch (TierIndex)
 		{
-		case 5:  return Lava >= 100.0 || Drifts > 0;
-		case 6:  return Drifts >= 1;
-		case 7:  return Drifts >= 2;
+		case 5:  return BestLava >= 100.0 || Drifts > 0;
+		case 6:  return BestLava >= HadalLava || Drifts > 0;
+		case 7:  return Drifts > 0;
 		default: return TierIndex >= 0 && TierIndex < NumTiers;
 		}
 	}
@@ -200,10 +205,18 @@ namespace TKEcon
 		switch (TierIndex)
 		{
 		case 5:  return TEXT("Der Tiefseegraben öffnet sich bei 100 Lava.");
-		case 6:  return TEXT("Die Hadal-Zone öffnet erst eine Kontinentaldrift.");
-		case 7:  return TEXT("Das Leviathan-Herz ruht unter der zweiten Kontinentaldrift.");
+		case 6:  return TEXT("Die Hadal-Zone öffnet sich bei 5000 Lava.");
+		case 7:  return TEXT("Das Leviathan-Herz ruht unter der Kontinentaldrift.");
 		default: return FString();
 		}
+	}
+
+	FString NextLavaMilestoneText(double BestLava)
+	{
+		if (BestLava < MagmaStreamLava)  return TEXT("Bei 1500 Lava: Magma-Strom, Lava-Ertrag x1.5 für immer.");
+		if (BestLava < HadalLava)        return TEXT("Bei 5000 Lava: die Hadal-Zone öffnet sich.");
+		if (BestLava < EternalLightLava) return TEXT("Bei 10000 Lava: Ewiges Licht, Licht bleibt immer voll.");
+		return FString();
 	}
 
 	FString FormatNumber(double Value)
@@ -283,6 +296,9 @@ void FTKEconomyState::Sanitize()
 	Fix(LavaSpent, 0.0);
 	Fix(Plates, 0.0);
 	Drifts = FMath::Max(0, Drifts);
+	Fix(BestLava, 0.0);
+	// Old saves have no BestLava; a past drift needed far more lava than every milestone.
+	BestLava = FMath::Max3(BestLava, Lava, Drifts > 0 ? TKEcon::EternalLightLava : 0.0);
 	WrecksThisRun = FMath::Clamp(WrecksThisRun, 0, 2);
 	LavaSpent = FMath::Min(LavaSpent, Lava);
 	Eruptions = FMath::Max(0, Eruptions);
