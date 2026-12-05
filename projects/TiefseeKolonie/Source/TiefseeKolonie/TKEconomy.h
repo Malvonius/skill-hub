@@ -100,7 +100,8 @@ namespace TKEcon
 	double LightMult(double Light, bool bBioluminescence);
 
 	/** Prestige currency for a run: sublinear, doubling needs 4x lifetime plankton. */
-	int32 LavaGain(double LifetimeRun);
+	/** Plates multiply lava gain, so the run after a drift rebuilds lava fast. */
+	int32 LavaGain(double LifetimeRun, double Plates = 0.0);
 	/** 1 + sqrt(lava): strong early, never runs away (a linear bonus made late runs last seconds). */
 	double LavaMult(double Lava, bool bGlowCore = false);
 

@@ -51,9 +51,10 @@ public:
 	double GetProductionPerSecond() const { return ComputeProduction(true); }
 	double GetRauschSecondsLeft() const { return RauschLeft; }
 	static constexpr double RauschMult = 5.0;
-	int32 GetLavaGainNow() const { return TKEcon::LavaGain(State.LifetimeRun); }
+	int32 GetLavaGainNow() const { return TKEcon::LavaGain(State.LifetimeRun, State.Plates); }
 	bool CanErupt() const { return GetLavaGainNow() >= TKEcon::MinLavaForEruption; }
-	int32 GetPlateGainNow() const { return TKEcon::PlateGain(State.Lava); }
+	/** Counts the lava this run would give too, so drifting never wastes a finished run. */
+	int32 GetPlateGainNow() const { return TKEcon::PlateGain(State.Lava + GetLavaGainNow()); }
 	bool CanDrift() const { return GetPlateGainNow() >= 1; }
 	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, State.Lava, State.Drifts); }
 	double GetOfflineGain() const { return OfflineGain; }

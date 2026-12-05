@@ -140,7 +140,9 @@ FString ATKPlayerController::GoalText() const
 				}
 				if (!Econ->CanErupt())
 				{
-					return TierGateText(TierIndex);
+					return TierIndex >= 6
+						? FString::Printf(TEXT("%s Dafür brauchst du %s Lava (jetzt %s)."), *TierGateText(TierIndex), *FormatNumber(LavaPerPlate), *FormatNumber(S.Lava))
+						: TierGateText(TierIndex);
 				}
 				break; // the eruption goal below is the way forward
 			}
@@ -152,14 +154,15 @@ FString ATKPlayerController::GoalText() const
 	}
 	if (!Econ->CanErupt())
 	{
-		const double Need = 1e7 * MinLavaForEruption * MinLavaForEruption; // inverse of LavaGain
+		const double Scale = MinLavaForEruption / (1.0 + S.Plates);
+		const double Need = 1e7 * Scale * Scale; // inverse of LavaGain
 		return FString::Printf(TEXT("Der Vulkan erwacht bei %s Plankton in diesem Lauf (jetzt %s)."), *FormatNumber(Need), *FormatNumber(S.LifetimeRun));
 	}
 	if (S.Eruptions == 0)
 	{
 		return TEXT("Der Vulkan grollt! Ausbruch: Kolonie weg, Lava bleibt. Mehr Lava = mehr Ertrag, für immer. Danach sinken Wracks mit Fundstücken herab.");
 	}
-	if (S.Drifts == 0 && S.Lava >= 1000.0)
+	if (S.Drifts < 2 && S.Lava >= 1000.0)
 	{
 		return FString::Printf(TEXT("Nächster Ausbruch: +%d Lava. Bei %s Lava kannst du die Kontinente verschieben (jetzt %s)."),
 			Econ->GetLavaGainNow(), *FormatNumber(LavaPerPlate), *FormatNumber(S.Lava));

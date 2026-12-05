@@ -155,13 +155,14 @@ namespace TKEcon
 		return 1.0 + Bonus * (L - 30.0) / 70.0;
 	}
 
-	int32 LavaGain(double LifetimeRun)
+	int32 LavaGain(double LifetimeRun, double Plates)
 	{
 		if (!(LifetimeRun > 0.0) || !FMath::IsFinite(LifetimeRun))
 		{
 			return 0;
 		}
-		return FMath::FloorToInt(FMath::Min(FMath::Sqrt(LifetimeRun / 1e7), 2.0e9)); // no int32 overflow
+		const double Gain = FMath::Sqrt(LifetimeRun / 1e7) * (1.0 + FMath::Max(0.0, Plates));
+		return FMath::FloorToInt(FMath::Min(Gain, 2.0e9)); // no int32 overflow
 	}
 
 	double LavaMult(double Lava, bool bGlowCore)

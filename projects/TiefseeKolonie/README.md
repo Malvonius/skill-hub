@@ -23,7 +23,7 @@ If the build fails, send the first error from the Output Log or the Visual Studi
 | Light | Starts with the first jellyfish. Deeper = faster loss. Below 30% production halves; at 100% it gives up to x1.25 (x2 with an upgrade). Jellyfish refill it. Clicking the heart tops it up |
 | Golden swarm | After "Strömungs-Netz": swims by every 40-80 s. Click = RAUSCH x5 for 12 s |
 | Volcano (prestige 1) | From 40M plankton per run. Resets the colony; lava stays. Production x(1 + sqrt(lava)). Lava = floor(sqrt(run plankton / 1e7)) |
-| Continental drift (prestige 2) | From 25K lava. Resets lava, veins and colony; finds stay. Plates = floor(sqrt(lava / 25000)), production x(1 + sqrt(plates)). Each of the first two drifts opens a new depth |
+| Continental drift (prestige 2) | From 25K lava. Resets lava, veins and colony; finds stay. Plates = floor(sqrt(lava / 25000)), production x(1 + sqrt(plates)), lava gain x(1 + plates). Each of the first two drifts opens a new depth |
 | Wreck finds | After the first volcano, one wreck crate per run sinks through the view a few minutes in. Click it before it sinks: one of 6 finds, a permanent rule change that survives every volcano (all creatures x1.5, light never below 30%, offline always 100%, heart x3, Rausch 24 s, runs start with 10 krill nets) |
 | Lava veins | Spend lava on 5 permanent veins (cost 1, 2, 4, 7, 12). Spent lava still counts for the production bonus. heart beats by itself every 2 s (1 s of production), runs start with the first three upgrades, lava bonus x1.4, swarms twice as often, two wrecks per run |
 | Offline | Up to 8 h at 50% (24 h at 100% with "Druckhülle"), shown in a welcome-back panel |
