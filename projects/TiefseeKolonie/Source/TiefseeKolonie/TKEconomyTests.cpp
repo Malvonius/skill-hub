@@ -45,10 +45,16 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	Bad.Cash = -5.0;
 	Bad.Owned.SetNum(2);
 	Bad.Light = 400.0;
+	Bad.RelicMask = -1;
 	Bad.Sanitize();
 	TestEqual(TEXT("Sanitize cash"), Bad.Cash, StartCash);
 	TestEqual(TEXT("Sanitize tiers"), Bad.Owned.Num(), NumTiers);
 	TestEqual(TEXT("Sanitize light"), Bad.Light, 100.0);
+	TestEqual(TEXT("Sanitize relics"), Bad.RelicMask, (1 << NumRelics) - 1);
+	for (int32 Id = 0; Id < NumRelics; ++Id)
+	{
+		TestTrue(TEXT("Relic has name and text"), FCString::Strlen(Relic(Id).Name) > 0 && FCString::Strlen(Relic(Id).Desc) > 0);
+	}
 	return true;
 }
 

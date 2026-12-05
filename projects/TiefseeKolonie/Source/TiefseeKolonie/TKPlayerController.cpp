@@ -143,7 +143,7 @@ FString ATKPlayerController::GoalText() const
 	}
 	if (S.Eruptions == 0)
 	{
-		return TEXT("Der Vulkan grollt! Ausbruch: Kolonie weg, Lava bleibt. Jede Lava = +25% Ertrag, für immer.");
+		return TEXT("Der Vulkan grollt! Ausbruch: Kolonie weg, Lava bleibt. Jede Lava = +25% Ertrag, für immer. Danach sinken Wracks mit Fundstücken herab.");
 	}
 	return FString::Printf(TEXT("Nächster Ausbruch bringt +%d Lava. Mehr Plankton = mehr Lava (4x Plankton = 2x Lava)."), Econ->GetLavaGainNow());
 }
@@ -382,6 +382,31 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 						const UTKEconomySubsystem* E = Econ();
 						return Txt(E ? FString::Printf(TEXT("Lava: %.0f  (Ertrag x%.2f)"), E->GetState().Lava, LavaMult(E->GetState().Lava)) : FString());
 					})
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+				[
+					SNew(SBox).WidthOverride(360.f)
+					[
+						SNew(STextBlock).Font(UIFont(12, "Regular")).AutoWrapText(true).ColorAndOpacity(FLinearColor(0.55f, 1.f, 0.75f))
+						.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetState().Eruptions > 0 ? EVisibility::Visible : EVisibility::Collapsed; })
+						.Text_Lambda([Econ]()
+						{
+							const UTKEconomySubsystem* E = Econ();
+							if (!E)
+							{
+								return FText::GetEmpty();
+							}
+							FString Line = FString::Printf(TEXT("Fundstücke %d/%d"), E->GetRelicCount(), NumRelics);
+							for (int32 Id = 0; Id < NumRelics; ++Id)
+							{
+								if (E->HasRelic(Id))
+								{
+									Line += FString::Printf(TEXT("\n• %s: %s"), Relic(Id).Name, Relic(Id).Desc);
+								}
+							}
+							return Txt(Line);
+						})
+					]
 				]
 			)
 		]

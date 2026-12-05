@@ -14,6 +14,8 @@ namespace
 	constexpr double MaxTickDelta = 3600.0;   // OS sleep etc.; offline grant covers real quits
 	constexpr double RauschDuration = 12.0;
 	constexpr double HeartLightBoost = 10.0;
+	constexpr double LanternLightFloor = 30.0;
+	constexpr int32 ChestStartKrill = 10;
 }
 
 void UTKEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -33,6 +35,7 @@ void UTKEconomySubsystem::Deinitialize()
 	OnPurchased.Clear();
 	OnUpgradeBought.Clear();
 	OnEruption.Clear();
+	OnRelicFound.Clear();
 	Super::Deinitialize();
 }
 
@@ -52,7 +55,8 @@ void UTKEconomySubsystem::Advance(double Dt)
 		// Deeper colony = darker water. Jellyfish make light; lanterns slow the loss.
 		const double Decay = (0.3 + 0.35 * GetDeepestTier()) * (HasUpgrade(TKEcon::Up_Lanterns) ? 0.5 : 1.0);
 		const double Regen = 0.025 * State.Owned[1];
-		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, 0.0, 100.0);
+		const double Floor = HasRelic(TKEcon::Re_BrassLantern) ? LanternLightFloor : 0.0;
+		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, Floor, 100.0);
 	}
 	RauschLeft = FMath::Max(0.0, RauschLeft - Dt);
 	Earn(ComputeProduction(true) * Dt);
@@ -100,6 +104,10 @@ int32 UTKEconomySubsystem::GetTotalOwned() const
 double UTKEconomySubsystem::GetTierMult(int32 Tier) const
 {
 	double Mult = TKEcon::MilestoneMult(State.Owned[Tier]);
+	if (HasRelic(TKEcon::Re_Figurehead))
+	{
+		Mult *= 1.5;
+	}
 	if (Tier == 0 && HasUpgrade(TKEcon::Up_KrillSymbiosis))
 	{
 		Mult *= 4.0;
@@ -178,12 +186,13 @@ bool UTKEconomySubsystem::BuyUpgrade(int32 Id)
 
 double UTKEconomySubsystem::ClickHeart()
 {
+	const bool bBell = HasRelic(TKEcon::Re_ShipBell);
 	const double Seconds = HasUpgrade(TKEcon::Up_EchoPing) ? 5.0 : 1.0;
-	const double Gain = FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true) * Seconds);
+	const double Gain = FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true) * Seconds) * (bBell ? 3.0 : 1.0);
 	Earn(Gain);
 	if (IsLightUnlocked())
 	{
-		State.Light = FMath::Min(100.0, State.Light + HeartLightBoost);
+		State.Light = FMath::Min(100.0, State.Light + (bBell ? 25.0 : HeartLightBoost));
 	}
 	return Gain;
 }
@@ -192,7 +201,7 @@ double UTKEconomySubsystem::CatchSwarm()
 {
 	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 8.0);
 	Earn(Gain);
-	RauschLeft = RauschDuration;
+	RauschLeft = RauschDuration * (HasRelic(TKEcon::Re_Compass) ? 2.0 : 1.0);
 	return Gain;
 }
 
@@ -207,11 +216,37 @@ bool UTKEconomySubsystem::Erupt()
 	Fresh.Lava = State.Lava + Gain;
 	Fresh.Eruptions = State.Eruptions + 1;
 	Fresh.LifetimeTotal = State.LifetimeTotal;
+	Fresh.RelicMask = State.RelicMask;
+	if (Fresh.RelicMask & (1 << TKEcon::Re_TreasureChest))
+	{
+		Fresh.Owned[0] = ChestStartKrill;
+	}
 	State = MoveTemp(Fresh);
 	RauschLeft = 0.0;
 	Save(true);
 	OnEruption.Broadcast(Gain);
 	return true;
+}
+
+int32 UTKEconomySubsystem::OpenWreck()
+{
+	if (!IsWreckUnlocked())
+	{
+		return -1;
+	}
+	TArray<int32, TInlineAllocator<TKEcon::NumRelics>> Missing;
+	for (int32 Id = 0; Id < TKEcon::NumRelics; ++Id)
+	{
+		if (!HasRelic(Id))
+		{
+			Missing.Add(Id);
+		}
+	}
+	const int32 Found = Missing[FMath::RandRange(0, Missing.Num() - 1)];
+	State.RelicMask |= (1 << Found);
+	Save(true);
+	OnRelicFound.Broadcast(Found);
+	return Found;
 }
 
 void UTKEconomySubsystem::ResetEverything()
@@ -263,7 +298,8 @@ void UTKEconomySubsystem::LoadAndApplyOffline()
 	}
 	const bool bHull = HasUpgrade(TKEcon::Up_PressureHull);
 	const double Capped = FMath::Min(Elapsed, (bHull ? 24.0 : 8.0) * 3600.0);
-	const double Gain = ComputeProduction(false) * Capped * (bHull ? 1.0 : 0.5);
+	const bool bFullRate = bHull || HasRelic(TKEcon::Re_Logbook);
+	const double Gain = ComputeProduction(false) * Capped * (bFullRate ? 1.0 : 0.5);
 	if (Gain > 0.0)
 	{
 		Earn(Gain);
