@@ -644,7 +644,10 @@ void ATKOceanDirector::HandleUpgrade(int32 UpgradeId)
 void ATKOceanDirector::HandleEruption(int32 LavaGained)
 {
 	Synth->PlayEruption();
-	SetFishActive(false); // upgrades are gone, so the swarm is too
+	if (const UTKEconomySubsystem* Econ = GetEconomy(); Econ && !Econ->HasUpgrade(TKEcon::Up_CurrentNet))
+	{
+		SetFishActive(false); // swarm upgrade lost (kept with Strömungs-Gedächtnis)
+	}
 	AddTrauma(1.f);
 	FogFlash = 1.f;
 	if (IntenseEffects())
@@ -725,6 +728,11 @@ void ATKOceanDirector::HandleFishClicked(UPrimitiveComponent* /*TouchedComponent
 	}
 	const FVector At = Fish->GetComponentLocation();
 	const double Gain = Econ->CatchSwarm();
+	if (Gain <= 0.0)
+	{
+		SetFishActive(false);
+		return;
+	}
 	SetFishActive(false);
 	Synth->PlaySwarm();
 	AddTrauma(0.2f);

@@ -89,6 +89,7 @@ private:
 	double SaveTimer = 0.0;
 	double PulseTimer = 0.0;
 	bool bSaveInFlight = false;
+	bool bSavePending = false;
 	double LastTickTime = 0.0;
 	FTSTicker::FDelegateHandle TickHandle;
 
