@@ -65,7 +65,7 @@ namespace TKEcon
 		Ln_CurrentMemory,    // runs start with the first three upgrades
 		Ln_GlowCore,         // each lava +35% instead of +25%
 		Ln_SwarmCall,        // golden swarms twice as often
-		Ln_WreckMagnet       // wrecks twice as often
+		Ln_WreckMagnet       // two wrecks per run instead of one
 	};
 
 	struct FLavaNodeDef
@@ -123,6 +123,7 @@ struct FTKEconomyState
 	UPROPERTY() int32 RelicMask = 0;   // kept through eruptions
 	UPROPERTY() int32 LavaNodeMask = 0; // kept through eruptions
 	UPROPERTY() double LavaSpent = 0.0; // Lava stays the lifetime total
+	UPROPERTY() int32 WrecksThisRun = 0; // opened wrecks; reset by an eruption
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
 

@@ -36,11 +36,11 @@ namespace TKEcon
 
 	static const FLavaNodeDef GLavaNodes[NumLavaNodes] =
 	{
-		{ TEXT("Magma-Puls"),            TEXT("Das Herz schlägt alle 2 s von selbst.") },
+		{ TEXT("Magma-Puls"),            TEXT("Das Herz schlägt alle 2 s von selbst (1 s Ertrag).") },
 		{ TEXT("Strömungs-Gedächtnis"),  TEXT("Jeder Lauf startet mit Laternen-Ranken, Echo-Ping und Strömungs-Netz.") },
 		{ TEXT("Glut-Kern"),             TEXT("Jede Lava +35% statt +25%.") },
 		{ TEXT("Schwarm-Ruf"),           TEXT("Goldene Schwärme kommen doppelt so oft.") },
-		{ TEXT("Wrack-Magnet"),          TEXT("Wracks kommen doppelt so oft.") },
+		{ TEXT("Wrack-Magnet"),          TEXT("Zwei Wracks pro Lauf statt einem.") },
 	};
 
 	static constexpr int32 GMilestones[] = { 25, 50, 100, 200, 300, 400, 500, 750, 1000 };
@@ -238,6 +238,7 @@ void FTKEconomyState::Sanitize()
 	RelicMask &= (1 << TKEcon::NumRelics) - 1;
 	LavaNodeMask &= (1 << TKEcon::NumLavaNodes) - 1;
 	Fix(LavaSpent, 0.0);
+	WrecksThisRun = FMath::Clamp(WrecksThisRun, 0, 2);
 	LavaSpent = FMath::Min(LavaSpent, Lava);
 	Eruptions = FMath::Max(0, Eruptions);
 }
