@@ -36,6 +36,7 @@ void UTKEconomySubsystem::Deinitialize()
 	OnUpgradeBought.Clear();
 	OnEruption.Clear();
 	OnRelicFound.Clear();
+	OnReset.Clear();
 	Super::Deinitialize();
 }
 
@@ -199,6 +200,10 @@ double UTKEconomySubsystem::ClickHeart()
 
 double UTKEconomySubsystem::CatchSwarm()
 {
+	if (!HasUpgrade(TKEcon::Up_CurrentNet))
+	{
+		return 0.0; // upgrade lost in an eruption while a swarm was on screen
+	}
 	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 8.0);
 	Earn(Gain);
 	RauschLeft = RauschDuration * (HasRelic(TKEcon::Re_Compass) ? 2.0 : 1.0);
@@ -255,6 +260,7 @@ void UTKEconomySubsystem::ResetEverything()
 	RauschLeft = 0.0;
 	ClearOfflineGain();
 	Save(false);
+	OnReset.Broadcast();
 }
 
 void UTKEconomySubsystem::Save(bool bAsync)
