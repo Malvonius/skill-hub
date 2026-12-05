@@ -70,6 +70,7 @@ private:
 	void HandleEruption(int32 LavaGained);
 	void HandleRelicFound(int32 RelicId);
 	void HandleReset();
+	void HandleDrift(int32 PlatesGained);
 
 	UFUNCTION()
 	void HandleHeartClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
@@ -143,7 +144,7 @@ private:
 	float WreckCountdown = 30.f; // seconds until the next wreck
 	float WreckY = 0.f;
 	int32 BuyStreak = 0;
-	int32 AppliedSoundLevel = 2;
+	float AppliedSoundVolume = 1.f;
 	double LastBuyTime = -10.0;
 	double HitStopEndRealTime = 0.0;
 };

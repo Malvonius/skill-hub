@@ -6,8 +6,8 @@
 /** Pure economy math and static game data. No UObject state: easy to test. */
 namespace TKEcon
 {
-	constexpr int32 NumTiers = 5;
-	constexpr int32 NumUpgrades = 7;
+	constexpr int32 NumTiers = 8;
+	constexpr int32 NumUpgrades = 10;
 	constexpr int32 NumRelics = 6;
 	constexpr int32 NumLavaNodes = 5;
 	constexpr double StartCash = 15.0;
@@ -30,7 +30,10 @@ namespace TKEcon
 		Up_KrillSymbiosis,   // krill x4
 		Up_PressureHull,     // offline cap 24 h, offline rate 100%
 		Up_Bioluminescence,  // light bonus up to x2
-		Up_CathedralChoir    // cathedrals x3
+		Up_CathedralChoir,   // cathedrals x3
+		Up_TrenchFertilizer, // trench gardens x3
+		Up_ForgeGlow,        // hadal forges x3
+		Up_LeviathanSong     // everything x2
 	};
 
 	struct FUpgradeDef
@@ -98,7 +101,17 @@ namespace TKEcon
 
 	/** Prestige currency for a run: sublinear, doubling needs 4x lifetime plankton. */
 	int32 LavaGain(double LifetimeRun);
+	/** 1 + sqrt(lava): strong early, never runs away (a linear bonus made late runs last seconds). */
 	double LavaMult(double Lava, bool bGlowCore = false);
+
+	/** Second prestige: drift resets lava and veins for Platten (plates). */
+	constexpr double LavaPerPlate = 25000.0;
+	int32 PlateGain(double Lava);
+	double PlateMult(double Plates);
+	/** Deeper tiers open with progress: tier 5 at 100 lava (or any drift), 6 and 7 with drifts 1 and 2. */
+	bool IsTierOpen(int32 TierIndex, double Lava, int32 Drifts);
+	/** Short German hint how a closed tier opens. */
+	FString TierGateText(int32 TierIndex);
 	constexpr int32 MinLavaForEruption = 2;
 
 	FString FormatNumber(double Value);
@@ -124,6 +137,8 @@ struct FTKEconomyState
 	UPROPERTY() int32 LavaNodeMask = 0; // kept through eruptions
 	UPROPERTY() double LavaSpent = 0.0; // Lava stays the lifetime total
 	UPROPERTY() int32 WrecksThisRun = 0; // opened wrecks; reset by an eruption
+	UPROPERTY() double Plates = 0.0;     // kept through everything
+	UPROPERTY() int32 Drifts = 0;
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
 

@@ -6,6 +6,7 @@
 #include "HAL/PlatformTime.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -130,6 +131,19 @@ FString ATKPlayerController::GoalText() const
 	{
 		if (S.Owned[TierIndex] == 0)
 		{
+			if (!Econ->IsTierOpen(TierIndex))
+			{
+				if (Econ->CanDrift())
+				{
+					return FString::Printf(TEXT("KONTINENTALDRIFT bereit: +%d Platten. Lava und Adern starten neu, Platten bleiben (Ertrag x%.2f). %s"),
+						Econ->GetPlateGainNow(), PlateMult(S.Plates + Econ->GetPlateGainNow()), *TierGateText(TierIndex));
+				}
+				if (!Econ->CanErupt())
+				{
+					return TierGateText(TierIndex);
+				}
+				break; // the eruption goal below is the way forward
+			}
 			const double Cost = NextCost(TierIndex, 0);
 			const double Prod = Econ->GetProductionPerSecond();
 			FString Eta = (S.Cash < Cost && Prod > 0.0) ? FString::Printf(TEXT("  (in %s)"), *FormatTime((Cost - S.Cash) / Prod)) : FString();
@@ -143,7 +157,12 @@ FString ATKPlayerController::GoalText() const
 	}
 	if (S.Eruptions == 0)
 	{
-		return TEXT("Der Vulkan grollt! Ausbruch: Kolonie weg, Lava bleibt. Jede Lava = +25% Ertrag, für immer. Danach sinken Wracks mit Fundstücken herab.");
+		return TEXT("Der Vulkan grollt! Ausbruch: Kolonie weg, Lava bleibt. Mehr Lava = mehr Ertrag, für immer. Danach sinken Wracks mit Fundstücken herab.");
+	}
+	if (S.Drifts == 0 && S.Lava >= 1000.0)
+	{
+		return FString::Printf(TEXT("Nächster Ausbruch: +%d Lava. Bei %s Lava kannst du die Kontinente verschieben (jetzt %s)."),
+			Econ->GetLavaGainNow(), *FormatNumber(LavaPerPlate), *FormatNumber(S.Lava));
 	}
 	return FString::Printf(TEXT("Nächster Ausbruch bringt +%d Lava. Mehr Plankton = mehr Lava (4x Plankton = 2x Lava)."), Econ->GetLavaGainNow());
 }
@@ -176,7 +195,8 @@ TSharedRef<SWidget> ATKPlayerController::BuildTierButton(int32 TierIndex)
 		.Visibility_Lambda([Econ, TierIndex]()
 		{
 			const UTKEconomySubsystem* E = Econ();
-			const bool bShow = E && (TierIndex == 0 || E->GetState().Owned[TierIndex - 1] > 0 || E->GetState().Owned[TierIndex] > 0);
+			const bool bShow = E && E->IsTierOpen(TierIndex)
+				&& (TierIndex == 0 || E->GetState().Owned[TierIndex - 1] > 0 || E->GetState().Owned[TierIndex] > 0);
 			return bShow ? EVisibility::Visible : EVisibility::Collapsed; // unlock UI gradually
 		})
 		.IsEnabled_Lambda(Affordable)
@@ -430,7 +450,16 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 					.Text_Lambda([Econ]()
 					{
 						const UTKEconomySubsystem* E = Econ();
-						return Txt(E ? FString::Printf(TEXT("Lava: %.0f  (Ertrag x%.2f)"), E->GetState().Lava, E->GetLavaMult(E->GetState().Lava)) : FString());
+						if (!E)
+						{
+							return FText::GetEmpty();
+						}
+						FString Line = FString::Printf(TEXT("Lava: %s  (Ertrag x%.2f)"), *FormatNumber(E->GetState().Lava), E->GetLavaMult(E->GetState().Lava));
+						if (E->GetState().Plates > 0.0)
+						{
+							Line += FString::Printf(TEXT("\nPlatten: %s  (Ertrag x%.2f)"), *FormatNumber(E->GetState().Plates), PlateMult(E->GetState().Plates));
+						}
+						return Txt(Line);
 					})
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
@@ -481,6 +510,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 				.ButtonColorAndOpacity(FLinearColor(1.f, 0.35f, 0.05f))
 				.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->CanErupt() ? EVisibility::Visible : EVisibility::Collapsed; })
 				.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->Erupt(); } return FReply::Handled(); })
+				.ToolTipText(Txt(TEXT("Kolonie weg, Lava bleibt.")))
 				[
 					SNew(STextBlock).Font(UIFont(20))
 					.Text_Lambda([Econ]()
@@ -492,6 +522,23 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 						}
 						const int32 Gain = E->GetLavaGainNow();
 						return Txt(FString::Printf(TEXT("VULKAN AUSBRECHEN LASSEN   +%d Lava  →  Ertrag x%.2f"), Gain, E->GetLavaMult(E->GetState().Lava + Gain)));
+					})
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
+			[
+				SNew(SButton)
+				.ContentPadding(FMargin(22.f, 10.f))
+				.ButtonColorAndOpacity(FLinearColor(0.25f, 0.6f, 1.f))
+				.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->CanDrift() ? EVisibility::Visible : EVisibility::Collapsed; })
+				.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->Drift(); } return FReply::Handled(); })
+				.ToolTipText(Txt(TEXT("Lava, Adern und Kolonie starten neu. Platten und Fundstücke bleiben. Öffnet neue Tiefen.")))
+				[
+					SNew(STextBlock).Font(UIFont(20))
+					.Text_Lambda([Econ]()
+					{
+						const UTKEconomySubsystem* E = Econ();
+						return Txt(E ? FString::Printf(TEXT("KONTINENTE VERSCHIEBEN   +%d Platten  →  Ertrag x%.2f"), E->GetPlateGainNow(), PlateMult(E->GetState().Plates + E->GetPlateGainNow())) : FString());
 					})
 				]
 			]
@@ -533,27 +580,37 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 			[
-				SNew(SButton)
-				.OnClicked_Lambda([Self]()
-				{
-					if (Self.IsValid())
-					{
-						if (ATKHUD* HUD = Cast<ATKHUD>(Self->GetHUD()))
+				Panel(
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+					[
+						SNew(STextBlock).Font(UIFont(11, "Regular"))
+						.Text_Lambda([Self]()
 						{
-							HUD->SoundLevel = (HUD->SoundLevel + 2) % 3; // full -> quiet -> mute -> full
-						}
-					}
-					return FReply::Handled();
-				})
-				[
-					SNew(STextBlock).Font(UIFont(11, "Regular"))
-					.Text_Lambda([Self]()
-					{
-						const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
-						const int32 Level = HUD ? HUD->SoundLevel : 2;
-						return Txt(Level == 2 ? TEXT("Ton: laut") : Level == 1 ? TEXT("Ton: leise") : TEXT("Ton: aus"));
-					})
-				]
+							const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
+							return Txt(FString::Printf(TEXT("Ton %d%%"), FMath::RoundToInt((HUD ? HUD->SoundVolume : 1.f) * 100.f)));
+						})
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SBox).WidthOverride(140.f)
+						[
+							SNew(SSlider)
+							.Value_Lambda([Self]()
+							{
+								const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
+								return HUD ? HUD->SoundVolume : 1.f;
+							})
+							.OnValueChanged_Lambda([Self](float NewValue)
+							{
+								if (ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr)
+								{
+									HUD->SoundVolume = FMath::Clamp(NewValue, 0.f, 1.f);
+								}
+							})
+						]
+					]
+				)
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[

@@ -11,6 +11,9 @@ namespace TKEcon
 		{ TEXT("Druck-Pumpe"),       TEXT("Presst Nährstoffe aus der Tiefe."), 4000.0,   1.12,    90.0, FLinearColor(0.60f, 1.00f, 0.25f) },
 		{ TEXT("Schlot-Bohrer"),     TEXT("Zapft heiße Quellen an."),         90000.0,  1.13,  1100.0, FLinearColor(1.00f, 0.35f, 0.05f) },
 		{ TEXT("Tiefen-Kathedrale"), TEXT("Singt Plankton aus dem Nichts."),  2.5e6,    1.14, 16000.0, FLinearColor(0.75f, 0.35f, 1.00f) },
+		{ TEXT("Graben-Garten"),     TEXT("Blüht im Tiefseegraben."),         1e8,      1.15,  2.6e5,  FLinearColor(0.20f, 1.00f, 0.60f) },
+		{ TEXT("Hadal-Schmiede"),    TEXT("Schmiedet Plankton aus Druck."),   5e9,      1.16,  4.5e6,  FLinearColor(1.00f, 0.85f, 0.30f) },
+		{ TEXT("Leviathan-Herz"),    TEXT("Ein Herz so groß wie ein Berg."),  3e11,     1.17,  9e7,    FLinearColor(1.00f, 0.20f, 0.45f) },
 	};
 
 	static const FUpgradeDef GUpgrades[NumUpgrades] =
@@ -22,6 +25,9 @@ namespace TKEcon
 		{ TEXT("Druckhülle"),        TEXT("Offline: bis 24 h und voller Ertrag."),             1.5e6, 3 },
 		{ TEXT("Biolumineszenz"),    TEXT("Volles Licht gibt bis x2 statt x1.25."),            2e7, 4 },
 		{ TEXT("Kathedralen-Chor"),  TEXT("Tiefen-Kathedralen x3."),                           2e8, 4 },
+		{ TEXT("Graben-Dünger"),     TEXT("Graben-Gärten x3."),                                2e10, 5 },
+		{ TEXT("Schmiede-Glut"),     TEXT("Hadal-Schmieden x3."),                              1e12, 6 },
+		{ TEXT("Leviathan-Lied"),    TEXT("Alle Kreaturen x2."),                               8e13, 7 },
 	};
 
 	static const FRelicDef GRelics[NumRelics] =
@@ -160,7 +166,43 @@ namespace TKEcon
 
 	double LavaMult(double Lava, bool bGlowCore)
 	{
-		return 1.0 + (bGlowCore ? 0.35 : 0.25) * FMath::Max(0.0, Lava);
+		return 1.0 + (bGlowCore ? 1.4 : 1.0) * FMath::Sqrt(FMath::Max(0.0, Lava));
+	}
+
+	int32 PlateGain(double Lava)
+	{
+		if (!(Lava > 0.0) || !FMath::IsFinite(Lava))
+		{
+			return 0;
+		}
+		return FMath::FloorToInt(FMath::Min(FMath::Sqrt(Lava / LavaPerPlate), 2.0e9));
+	}
+
+	double PlateMult(double Plates)
+	{
+		return 1.0 + FMath::Sqrt(FMath::Max(0.0, Plates));
+	}
+
+	bool IsTierOpen(int32 TierIndex, double Lava, int32 Drifts)
+	{
+		switch (TierIndex)
+		{
+		case 5:  return Lava >= 100.0 || Drifts > 0;
+		case 6:  return Drifts >= 1;
+		case 7:  return Drifts >= 2;
+		default: return TierIndex >= 0 && TierIndex < NumTiers;
+		}
+	}
+
+	FString TierGateText(int32 TierIndex)
+	{
+		switch (TierIndex)
+		{
+		case 5:  return TEXT("Der Tiefseegraben öffnet sich bei 100 Lava.");
+		case 6:  return TEXT("Die Hadal-Zone öffnet erst eine Kontinentaldrift.");
+		case 7:  return TEXT("Das Leviathan-Herz ruht unter der zweiten Kontinentaldrift.");
+		default: return FString();
+		}
 	}
 
 	FString FormatNumber(double Value)
@@ -238,6 +280,8 @@ void FTKEconomyState::Sanitize()
 	RelicMask &= (1 << TKEcon::NumRelics) - 1;
 	LavaNodeMask &= (1 << TKEcon::NumLavaNodes) - 1;
 	Fix(LavaSpent, 0.0);
+	Fix(Plates, 0.0);
+	Drifts = FMath::Max(0, Drifts);
 	WrecksThisRun = FMath::Clamp(WrecksThisRun, 0, 2);
 	LavaSpent = FMath::Min(LavaSpent, Lava);
 	Eruptions = FMath::Max(0, Eruptions);

@@ -19,15 +19,16 @@ If the build fails, send the first error from the Output Log or the Visual Studi
 | Element | What it does |
 |---|---|
 | Heart jellyfish (left) | Click: plankton, +10 light, bubbles, bloop |
-| 5 creature tiers | Krill net → jellyfish → pressure pump → vent driller → deep cathedral. Exponential costs, x2 at 25/50/100/... owned |
+| 8 creature tiers | Krill net → jellyfish → pressure pump → vent driller → deep cathedral → trench garden (opens at 100 lava) → hadal forge (1st drift) → leviathan heart (2nd drift). Exponential costs, x2 at 25/50/100/... owned |
 | Light | Starts with the first jellyfish. Deeper = faster loss. Below 30% production halves; at 100% it gives up to x1.25 (x2 with an upgrade). Jellyfish refill it. Clicking the heart tops it up |
 | Golden swarm | After "Strömungs-Netz": swims by every 40-80 s. Click = RAUSCH x5 for 12 s |
-| Volcano (prestige) | From 40M plankton per run. Resets the colony; lava stays, +25% production each. Lava = floor(sqrt(run plankton / 1e7)) |
+| Volcano (prestige 1) | From 40M plankton per run. Resets the colony; lava stays. Production x(1 + sqrt(lava)). Lava = floor(sqrt(run plankton / 1e7)) |
+| Continental drift (prestige 2) | From 25K lava. Resets lava, veins and colony; finds stay. Plates = floor(sqrt(lava / 25000)), production x(1 + sqrt(plates)). Each of the first two drifts opens a new depth |
 | Wreck finds | After the first volcano, one wreck crate per run sinks through the view a few minutes in. Click it before it sinks: one of 6 finds, a permanent rule change that survives every volcano (all creatures x1.5, light never below 30%, offline always 100%, heart x3, Rausch 24 s, runs start with 10 krill nets) |
-| Lava veins | Spend lava on 5 permanent veins (cost 1, 2, 4, 7, 12). Spent lava still counts for the production bonus. heart beats by itself every 2 s (1 s of production), runs start with the first three upgrades, lava +35% each, swarms twice as often, two wrecks per run |
+| Lava veins | Spend lava on 5 permanent veins (cost 1, 2, 4, 7, 12). Spent lava still counts for the production bonus. heart beats by itself every 2 s (1 s of production), runs start with the first three upgrades, lava bonus x1.4, swarms twice as often, two wrecks per run |
 | Offline | Up to 8 h at 50% (24 h at 100% with "Druckhülle"), shown in a welcome-back panel |
 
-Pacing, checked with a Python twin of the economy (greedy buyer, no clicks): a new depth every 2-8 min, first volcano at ~50 min idle-only. With finds and veins, later runs get shorter: about 18, 10, 5, 3 min. After about 10 runs (~2 h) everything is unlocked. Rerun `Tools/balance_twin.py` after changing numbers. Active play (heart clicks, swarms) is faster.
+Pacing, checked with `Tools/balance_twin.py` (greedy idle buyer, no clicks): first volcano at ~50 min, trench garden at ~1.4 h, first drift at ~5 h, leviathan heart at ~6 h. Real players take longer (about 8 h). The game never ends: both prestige layers keep growing after that. Rerun the twin after changing numbers.
 
 ## Code
 
@@ -38,7 +39,7 @@ Pacing, checked with a Python twin of the economy (greedy buyer, no clicks): a n
 | `TKOceanDirector.*` | Builds and animates the scene in one aggregated tick: instanced creatures, plankton snow, bubbles, lights, fog, camera, shake, hit stop |
 | `TKSynth.*` | `USynthComponent`: drone per depth, pentatonic purchase plucks rising in streaks, whale ping, eruption rumble, ping-pong echo |
 | `TKHUD.*` | Floating "+N" popups and screen flashes |
-| `TKPlayerController.*` | Slate UI: shop, upgrades, next goal, volcano button, welcome back, effects toggle, reset |
+| `TKPlayerController.*` | Slate UI: shop, upgrades, lava veins, next goal, volcano and drift buttons, welcome back, volume slider, effects toggle, reset |
 | `TKEconomyTests.cpp` | Automation test: Session Frontend → Automation → `TiefseeKolonie` |
 
 Tuning: economy numbers are at the top of `TKEconomy.cpp`; looks (exposure, light strength, colors, shake) are in `TKLook` at the top of `TKOceanDirector.cpp`. If the scene is too dark or too bright, change `ExposureBias` first.
@@ -49,4 +50,4 @@ Save game: `Saved/SaveGames/TiefseeKolonie.sav`. The "Neu anfangen" button (two 
 
 Written without an Unreal install, so this version has **not been compiled or played yet**. Expect a few build errors, and colors and brightness to need tuning on the first run.
 
-Ideas for later: a second prestige layer ("continental drift"), Niagara and MetaSound assets once the editor is in the loop.
+Ideas for later: Niagara and MetaSound assets once the editor is in the loop.

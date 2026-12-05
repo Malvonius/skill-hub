@@ -35,7 +35,14 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lava at eruption threshold"), LavaGain(4e7), MinLavaForEruption);
 	TestEqual(TEXT("4x plankton = 2x lava"), LavaGain(16e7), 2 * LavaGain(4e7));
 	TestEqual(TEXT("No lava for nothing"), LavaGain(0.0), 0);
-	TestEqual(TEXT("Glow core lava"), LavaMult(10.0, true), 4.5);
+	TestEqual(TEXT("Lava x(1+sqrt)"), LavaMult(4.0, false), 3.0);
+	TestEqual(TEXT("Glow core lava"), LavaMult(4.0, true), 3.8);
+	TestEqual(TEXT("First plate"), PlateGain(LavaPerPlate), 1);
+	TestEqual(TEXT("No plate early"), PlateGain(LavaPerPlate * 0.99), 0);
+	TestEqual(TEXT("Plate mult"), PlateMult(4.0), 3.0);
+	TestTrue(TEXT("Tier 5 opens with lava"), IsTierOpen(5, 100.0, 0) && !IsTierOpen(5, 99.0, 0));
+	TestTrue(TEXT("Tier 7 needs two drifts"), IsTierOpen(7, 0.0, 2) && !IsTierOpen(7, 1e9, 1));
+	TestFalse(TEXT("Bad tier closed"), IsTierOpen(NumTiers, 0.0, 9));
 	TestEqual(TEXT("First vein costs 1"), LavaNodeCost(0), 1);
 	TestEqual(TEXT("Vein cost clamps"), LavaNodeCost(99), LavaNodeCost(NumLavaNodes - 1));
 

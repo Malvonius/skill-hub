@@ -13,6 +13,7 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnUpgradeBought, int32 /*UpgradeId*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnEruption, int32 /*LavaGained*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnRelicFound, int32 /*RelicId*/);
 DECLARE_MULTICAST_DELEGATE(FTKOnReset);
+DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnDrift, int32 /*PlatesGained*/);
 
 /**
  * Owns the colony economy for the whole app session: survives map loads, ticks in real time
@@ -52,6 +53,9 @@ public:
 	static constexpr double RauschMult = 5.0;
 	int32 GetLavaGainNow() const { return TKEcon::LavaGain(State.LifetimeRun); }
 	bool CanErupt() const { return GetLavaGainNow() >= TKEcon::MinLavaForEruption; }
+	int32 GetPlateGainNow() const { return TKEcon::PlateGain(State.Lava); }
+	bool CanDrift() const { return GetPlateGainNow() >= 1; }
+	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, State.Lava, State.Drifts); }
 	double GetOfflineGain() const { return OfflineGain; }
 	double GetOfflineSeconds() const { return OfflineSeconds; }
 
@@ -65,6 +69,8 @@ public:
 	/** Returns the plankton gained instantly; also starts the Rausch boost. */
 	double CatchSwarm();
 	bool Erupt();
+	/** Second prestige: resets lava, veins and the colony; keeps finds, plates and drifts. */
+	bool Drift();
 	/** Gives a random relic not found yet. Returns its id, or -1 when none is left. */
 	int32 OpenWreck();
 	void ClearOfflineGain() { OfflineGain = 0.0; OfflineSeconds = 0.0; }
@@ -75,6 +81,7 @@ public:
 	FTKOnEruption OnEruption;
 	FTKOnRelicFound OnRelicFound;
 	FTKOnReset OnReset;
+	FTKOnDrift OnDrift;
 
 private:
 	bool HandleTick(float DeltaSeconds);
@@ -82,6 +89,8 @@ private:
 	void Earn(double Amount);
 	double HeartGain() const;
 	void GrantMemoryUpgrades();
+	/** Starts a new run: keeps what survives an eruption, plus run-start bonuses. */
+	void StartRun(FTKEconomyState&& Fresh);
 	double ComputeProduction(bool bIncludeTransient) const;
 	void Save(bool bAsync);
 	void LoadAndApplyOffline();
