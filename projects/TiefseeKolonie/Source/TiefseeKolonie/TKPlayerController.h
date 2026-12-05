@@ -24,6 +24,7 @@ private:
 	TSharedRef<SWidget> BuildUI();
 	TSharedRef<SWidget> BuildTierButton(int32 Tier);
 	TSharedRef<SWidget> BuildUpgradeButton(int32 Id);
+	TSharedRef<SWidget> BuildLavaNodeButton(int32 Id);
 	TSharedRef<SWidget> BuildBuyModeButton(int32 Mode, const FString& Label);
 
 	UTKEconomySubsystem* GetEconomy() const;

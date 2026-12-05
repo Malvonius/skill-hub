@@ -31,6 +31,10 @@ public:
 	const FTKEconomyState& GetState() const { return State; }
 	bool HasUpgrade(int32 Id) const { return (State.UpgradeMask & (1 << Id)) != 0; }
 	bool IsLightUnlocked() const { return State.Owned[1] > 0; }
+	bool HasLavaNode(int32 Id) const { return (State.LavaNodeMask & (1 << Id)) != 0; }
+	int32 GetLavaNodeCount() const { return FMath::CountBits(static_cast<uint64>(State.LavaNodeMask)); }
+	double GetLavaFree() const { return State.Lava - State.LavaSpent; }
+	double GetLavaMult(double Lava) const { return TKEcon::LavaMult(Lava, HasLavaNode(TKEcon::Ln_GlowCore)); }
 	bool HasRelic(int32 Id) const { return (State.RelicMask & (1 << Id)) != 0; }
 	int32 GetRelicCount() const { return FMath::CountBits(static_cast<uint64>(State.RelicMask)); }
 	/** Wrecks sink by after the first eruption, while finds are left. */
@@ -51,6 +55,7 @@ public:
 	/** Count < 0 buys as many as affordable. Returns the number bought. */
 	int32 Buy(int32 Tier, int32 Count);
 	bool BuyUpgrade(int32 Id);
+	bool BuyLavaNode(int32 Id);
 	/** Returns the plankton gained. */
 	double ClickHeart();
 	/** Returns the plankton gained instantly; also starts the Rausch boost. */
@@ -71,6 +76,8 @@ private:
 	bool HandleTick(float DeltaSeconds);
 	void Advance(double Dt);
 	void Earn(double Amount);
+	double HeartGain() const;
+	void GrantMemoryUpgrades();
 	double ComputeProduction(bool bIncludeTransient) const;
 	void Save(bool bAsync);
 	void LoadAndApplyOffline();
@@ -80,6 +87,8 @@ private:
 	double OfflineGain = 0.0;
 	double OfflineSeconds = 0.0;
 	double SaveTimer = 0.0;
+	double PulseTimer = 0.0;
+	bool bSaveInFlight = false;
 	double LastTickTime = 0.0;
 	FTSTicker::FDelegateHandle TickHandle;
 

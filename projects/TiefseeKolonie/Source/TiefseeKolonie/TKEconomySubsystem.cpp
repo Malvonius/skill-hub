@@ -60,6 +60,13 @@ void UTKEconomySubsystem::Advance(double Dt)
 		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, Floor, 100.0);
 	}
 	RauschLeft = FMath::Max(0.0, RauschLeft - Dt);
+	if (HasLavaNode(TKEcon::Ln_MagmaPulse))
+	{
+		PulseTimer += Dt;
+		const double Pulses = FMath::FloorToDouble(PulseTimer / 2.0);
+		PulseTimer -= Pulses * 2.0;
+		Earn(HeartGain() * Pulses);
+	}
 	Earn(ComputeProduction(true) * Dt);
 
 	SaveTimer += Dt;
@@ -132,7 +139,7 @@ double UTKEconomySubsystem::ComputeProduction(bool bIncludeTransient) const
 	{
 		Sum += TKEcon::Tier(Tier).BaseProd * State.Owned[Tier] * GetTierMult(Tier);
 	}
-	Sum *= TKEcon::LavaMult(State.Lava);
+	Sum *= GetLavaMult(State.Lava);
 	if (bIncludeTransient)
 	{
 		Sum *= GetLightMultiplier() * (RauschLeft > 0.0 ? RauschMult : 1.0);
@@ -185,15 +192,46 @@ bool UTKEconomySubsystem::BuyUpgrade(int32 Id)
 	return true;
 }
 
+double UTKEconomySubsystem::HeartGain() const
+{
+	const double Seconds = HasUpgrade(TKEcon::Up_EchoPing) ? 5.0 : 1.0;
+	return FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true) * Seconds) * (HasRelic(TKEcon::Re_ShipBell) ? 3.0 : 1.0);
+}
+
+bool UTKEconomySubsystem::BuyLavaNode(int32 Id)
+{
+	if (Id < 0 || Id >= TKEcon::NumLavaNodes || HasLavaNode(Id))
+	{
+		return false;
+	}
+	const int32 Cost = TKEcon::LavaNodeCost(GetLavaNodeCount());
+	if (GetLavaFree() < Cost)
+	{
+		return false;
+	}
+	State.LavaSpent += Cost;
+	State.LavaNodeMask |= (1 << Id);
+	if (Id == TKEcon::Ln_CurrentMemory)
+	{
+		GrantMemoryUpgrades();
+	}
+	Save(true);
+	OnUpgradeBought.Broadcast(-1); // -1 = lava vein (same juice as an upgrade)
+	return true;
+}
+
+void UTKEconomySubsystem::GrantMemoryUpgrades()
+{
+	State.UpgradeMask |= (1 << TKEcon::Up_Lanterns) | (1 << TKEcon::Up_EchoPing) | (1 << TKEcon::Up_CurrentNet);
+}
+
 double UTKEconomySubsystem::ClickHeart()
 {
-	const bool bBell = HasRelic(TKEcon::Re_ShipBell);
-	const double Seconds = HasUpgrade(TKEcon::Up_EchoPing) ? 5.0 : 1.0;
-	const double Gain = FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true) * Seconds) * (bBell ? 3.0 : 1.0);
+	const double Gain = HeartGain();
 	Earn(Gain);
 	if (IsLightUnlocked())
 	{
-		State.Light = FMath::Min(100.0, State.Light + (bBell ? 25.0 : HeartLightBoost));
+		State.Light = FMath::Min(100.0, State.Light + (HasRelic(TKEcon::Re_ShipBell) ? 25.0 : HeartLightBoost));
 	}
 	return Gain;
 }
@@ -222,11 +260,17 @@ bool UTKEconomySubsystem::Erupt()
 	Fresh.Eruptions = State.Eruptions + 1;
 	Fresh.LifetimeTotal = State.LifetimeTotal;
 	Fresh.RelicMask = State.RelicMask;
+	Fresh.LavaNodeMask = State.LavaNodeMask;
+	Fresh.LavaSpent = State.LavaSpent;
 	if (Fresh.RelicMask & (1 << TKEcon::Re_TreasureChest))
 	{
 		Fresh.Owned[0] = ChestStartKrill;
 	}
 	State = MoveTemp(Fresh);
+	if (HasLavaNode(TKEcon::Ln_CurrentMemory))
+	{
+		GrantMemoryUpgrades();
+	}
 	RauschLeft = 0.0;
 	Save(true);
 	OnEruption.Broadcast(Gain);
@@ -273,8 +317,21 @@ void UTKEconomySubsystem::Save(bool bAsync)
 	SaveObject->SavedUtc = FDateTime::UtcNow();
 	if (bAsync)
 	{
+		if (bSaveInFlight)
+		{
+			return; // one write per slot at a time; the next autosave catches up
+		}
+		bSaveInFlight = true;
 		// Serializes now on the game thread, writes on a worker thread.
-		UGameplayStatics::AsyncSaveGameToSlot(SaveObject, SlotName, 0);
+		UGameplayStatics::AsyncSaveGameToSlot(SaveObject, SlotName, 0,
+			FAsyncSaveGameToSlotDelegate::CreateWeakLambda(this, [this](const FString&, const int32, bool bOk)
+			{
+				bSaveInFlight = false;
+				if (!bOk)
+				{
+					UE_LOG(LogTiefsee, Warning, TEXT("Async save to slot '%s' failed"), *SlotName);
+				}
+			}));
 	}
 	else if (!UGameplayStatics::SaveGameToSlot(SaveObject, SlotName, 0))
 	{

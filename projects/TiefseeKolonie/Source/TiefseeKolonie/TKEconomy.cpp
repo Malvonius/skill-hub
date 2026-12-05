@@ -34,6 +34,15 @@ namespace TKEcon
 		{ TEXT("Schatztruhe"),       TEXT("Jeder Lauf startet mit 10 Krill-Netzen.") },
 	};
 
+	static const FLavaNodeDef GLavaNodes[NumLavaNodes] =
+	{
+		{ TEXT("Magma-Puls"),            TEXT("Das Herz schlägt alle 2 s von selbst.") },
+		{ TEXT("Strömungs-Gedächtnis"),  TEXT("Jeder Lauf startet mit Laternen-Ranken, Echo-Ping und Strömungs-Netz.") },
+		{ TEXT("Glut-Kern"),             TEXT("Jede Lava +35% statt +25%.") },
+		{ TEXT("Schwarm-Ruf"),           TEXT("Goldene Schwärme kommen doppelt so oft.") },
+		{ TEXT("Wrack-Magnet"),          TEXT("Wracks kommen doppelt so oft.") },
+	};
+
 	static constexpr int32 GMilestones[] = { 25, 50, 100, 200, 300, 400, 500, 750, 1000 };
 
 	const FTierDef& Tier(int32 Index)
@@ -52,6 +61,18 @@ namespace TKEcon
 	{
 		check(Index >= 0 && Index < NumRelics);
 		return GRelics[Index];
+	}
+
+	const FLavaNodeDef& LavaNode(int32 Index)
+	{
+		check(Index >= 0 && Index < NumLavaNodes);
+		return GLavaNodes[Index];
+	}
+
+	int32 LavaNodeCost(int32 NodesOwned)
+	{
+		static constexpr int32 Costs[NumLavaNodes] = { 1, 2, 4, 7, 12 };
+		return Costs[FMath::Clamp(NodesOwned, 0, NumLavaNodes - 1)];
 	}
 
 	double NextCost(int32 TierIndex, int32 Owned)
@@ -137,9 +158,9 @@ namespace TKEcon
 		return FMath::FloorToInt(FMath::Min(FMath::Sqrt(LifetimeRun / 1e7), 2.0e9)); // no int32 overflow
 	}
 
-	double LavaMult(double Lava)
+	double LavaMult(double Lava, bool bGlowCore)
 	{
-		return 1.0 + 0.25 * FMath::Max(0.0, Lava);
+		return 1.0 + (bGlowCore ? 0.35 : 0.25) * FMath::Max(0.0, Lava);
 	}
 
 	FString FormatNumber(double Value)
@@ -215,5 +236,8 @@ void FTKEconomyState::Sanitize()
 	Light = FMath::Min(Light, 100.0);
 	UpgradeMask &= (1 << TKEcon::NumUpgrades) - 1;
 	RelicMask &= (1 << TKEcon::NumRelics) - 1;
+	LavaNodeMask &= (1 << TKEcon::NumLavaNodes) - 1;
+	Fix(LavaSpent, 0.0);
+	LavaSpent = FMath::Min(LavaSpent, Lava);
 	Eruptions = FMath::Max(0, Eruptions);
 }

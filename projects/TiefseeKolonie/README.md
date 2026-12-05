@@ -24,6 +24,7 @@ If the build fails, send the first error from the Output Log or the Visual Studi
 | Golden swarm | After "Strömungs-Netz": swims by every 40-80 s. Click = RAUSCH x5 for 12 s |
 | Volcano (prestige) | From 40M plankton per run. Resets the colony; lava stays, +25% production each. Lava = floor(sqrt(run plankton / 1e7)) |
 | Wreck finds | After the first volcano, a wreck crate sinks by every 90-150 s. Click it: one of 6 finds, a permanent rule change that survives every volcano (all creatures x1.5, light never below 30%, offline always 100%, heart x3, Rausch 24 s, runs start with 10 krill nets) |
+| Lava veins | Spend lava on 5 permanent veins (cost 1, 2, 4, 7, 12). Spent lava still counts for the production bonus. Heart beats by itself every 2 s, runs start with the first three upgrades, lava +35% each, swarms or wrecks twice as often |
 | Offline | Up to 8 h at 50% (24 h at 100% with "Druckhülle"), shown in a welcome-back panel |
 
 Pacing, checked with a Python twin of the economy (greedy buyer, no clicks): a new depth every 2-8 min, first volcano at ~50 min idle-only. Active play (heart clicks, swarms) is faster.
@@ -48,4 +49,4 @@ Save game: `Saved/SaveGames/TiefseeKolonie.sav`. The "Neu anfangen" button (two 
 
 Written without an Unreal install, so this version has **not been compiled or played yet**. Expect a few build errors, and colors and brightness to need tuning on the first run.
 
-Ideas for later: lava skill tree, a second prestige layer ("continental drift"), Niagara and MetaSound assets once the editor is in the loop.
+Ideas for later: a second prestige layer ("continental drift"), Niagara and MetaSound assets once the editor is in the loop.

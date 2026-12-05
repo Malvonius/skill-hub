@@ -231,11 +231,47 @@ TSharedRef<SWidget> ATKPlayerController::BuildTierButton(int32 TierIndex)
 						return FText();
 					}
 					const int32 Owned = E->GetState().Owned[TierIndex];
-					const double Each = Tier(TierIndex).BaseProd * E->GetTierMult(TierIndex) * LavaMult(E->GetState().Lava) * E->GetLightMultiplier();
+					const double Each = Tier(TierIndex).BaseProd * E->GetTierMult(TierIndex) * E->GetLavaMult(E->GetState().Lava) * E->GetLightMultiplier();
 					const int32 Next = NextMilestone(Owned);
 					const FString Milestone = Next > 0 ? FString::Printf(TEXT(" · x2 bei %d"), Next) : FString();
 					return Txt(FString::Printf(TEXT("+%s/s je Stück%s · %s"), *FormatRate(Each), *Milestone, Tier(TierIndex).Blurb));
 				})
+			]
+		];
+}
+
+TSharedRef<SWidget> ATKPlayerController::BuildLavaNodeButton(int32 Id)
+{
+	TWeakObjectPtr<ATKPlayerController> Self(this);
+	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
+	auto Affordable = [Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetLavaFree() >= LavaNodeCost(E->GetLavaNodeCount()); };
+
+	return SNew(SButton)
+		.ContentPadding(FMargin(10.f, 5.f))
+		.Visibility_Lambda([Econ, Id]()
+		{
+			const UTKEconomySubsystem* E = Econ();
+			return E && E->GetState().Lava > 0.0 && !E->HasLavaNode(Id) ? EVisibility::Visible : EVisibility::Collapsed;
+		})
+		.IsEnabled_Lambda(Affordable)
+		.ButtonColorAndOpacity_Lambda([Affordable]() { return FSlateColor(Affordable() ? FLinearColor(1.f, 0.45f, 0.15f) : Disabled); })
+		.OnClicked_Lambda([Econ, Id]()
+		{
+			if (UTKEconomySubsystem* E = Econ())
+			{
+				E->BuyLavaNode(Id);
+			}
+			return FReply::Handled();
+		})
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).Font(UIFont(14)).ShadowOffset(FVector2D(1.f, 1.f)).Text(Txt(LavaNode(Id).Name))
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).Font(UIFont(11, "Regular")).ColorAndOpacity(TextSoft).AutoWrapText(true).Text(Txt(LavaNode(Id).Desc))
 			]
 		];
 }
@@ -313,6 +349,20 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 	{
 		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildUpgradeButton(Id) ];
 	}
+	Shop->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
+	[
+		SNew(STextBlock).Font(UIFont(18)).ColorAndOpacity(FLinearColor(1.f, 0.5f, 0.2f))
+		.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetState().Lava > 0.0 && E->GetLavaNodeCount() < NumLavaNodes ? EVisibility::Visible : EVisibility::Collapsed; })
+		.Text_Lambda([Econ]()
+		{
+			const UTKEconomySubsystem* E = Econ();
+			return Txt(E ? FString::Printf(TEXT("Lava-Adern  (frei: %.0f, nächste: %d)"), E->GetLavaFree(), LavaNodeCost(E->GetLavaNodeCount())) : FString());
+		})
+	];
+	for (int32 Id = 0; Id < NumLavaNodes; ++Id)
+	{
+		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildLavaNodeButton(Id) ];
+	}
 
 	return SNew(SOverlay)
 		.Visibility(EVisibility::SelfHitTestInvisible) // clicks on empty space reach the 3D world
@@ -380,7 +430,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 					.Text_Lambda([Econ]()
 					{
 						const UTKEconomySubsystem* E = Econ();
-						return Txt(E ? FString::Printf(TEXT("Lava: %.0f  (Ertrag x%.2f)"), E->GetState().Lava, LavaMult(E->GetState().Lava)) : FString());
+						return Txt(E ? FString::Printf(TEXT("Lava: %.0f  (Ertrag x%.2f)"), E->GetState().Lava, E->GetLavaMult(E->GetState().Lava)) : FString());
 					})
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
@@ -441,7 +491,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 							return FText();
 						}
 						const int32 Gain = E->GetLavaGainNow();
-						return Txt(FString::Printf(TEXT("VULKAN AUSBRECHEN LASSEN   +%d Lava  →  Ertrag x%.2f"), Gain, LavaMult(E->GetState().Lava + Gain)));
+						return Txt(FString::Printf(TEXT("VULKAN AUSBRECHEN LASSEN   +%d Lava  →  Ertrag x%.2f"), Gain, E->GetLavaMult(E->GetState().Lava + Gain)));
 					})
 				]
 			]
