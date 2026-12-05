@@ -315,12 +315,18 @@ void UTKEconomySubsystem::Save(bool bAsync)
 	}
 	SaveObject->State = State;
 	SaveObject->SavedUtc = FDateTime::UtcNow();
+	if (bSaveInFlight)
+	{
+		// One write per slot at a time: write the newest state once the running one ends,
+		// so an older async snapshot can never land after this one.
+		bSavePending = true;
+		if (bAsync)
+		{
+			return;
+		}
+	}
 	if (bAsync)
 	{
-		if (bSaveInFlight)
-		{
-			return; // one write per slot at a time; the next autosave catches up
-		}
 		bSaveInFlight = true;
 		// Serializes now on the game thread, writes on a worker thread.
 		UGameplayStatics::AsyncSaveGameToSlot(SaveObject, SlotName, 0,
@@ -330,6 +336,11 @@ void UTKEconomySubsystem::Save(bool bAsync)
 				if (!bOk)
 				{
 					UE_LOG(LogTiefsee, Warning, TEXT("Async save to slot '%s' failed"), *SlotName);
+				}
+				if (bSavePending)
+				{
+					bSavePending = false;
+					Save(true);
 				}
 			}));
 	}
