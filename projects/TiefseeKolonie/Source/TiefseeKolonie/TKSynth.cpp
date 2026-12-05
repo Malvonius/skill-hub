@@ -3,7 +3,7 @@
 namespace
 {
 	constexpr int32 Pentatonic[5] = { 0, 3, 5, 7, 10 }; // minor pentatonic: any order sounds fine
-	constexpr float DroneHz[6] = { 55.f, 82.41f, 110.f, 130.81f, 164.81f, 196.f };
+	constexpr float DroneHz[] = { 55.f, 82.41f, 110.f, 130.81f, 164.81f, 196.f, 220.f, 246.94f, 329.63f };
 	constexpr float EchoFeedback = 0.38f;
 	constexpr float EchoMix = 0.35f;
 	constexpr float MasterGain = 0.9f;

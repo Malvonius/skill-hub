@@ -53,7 +53,7 @@ protected:
 
 private:
 	static constexpr int32 MaxVoices = 32;
-	static constexpr int32 DroneVoices = 6;
+	static constexpr int32 DroneVoices = 9;
 
 	void Queue(const FTKSynthVoice& Voice);
 	static float NoteHz(float SemitonesFromA2);

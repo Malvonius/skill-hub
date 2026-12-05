@@ -685,7 +685,6 @@ void ATKOceanDirector::HandleDrift(int32 PlatesGained)
 {
 	HandleEruption(0); // same quake, bubbles, fog flash and swarm/wreck handling
 	Synth->PlayWhalePing();
-	AddTrauma(1.f);
 	if (ATKHUD* HUD = GetTKHUD())
 	{
 		HUD->Flash(FLinearColor(0.4f, 0.8f, 1.f), 0.9f);

@@ -40,7 +40,7 @@ while total<14*3600:
             b=max(range(ntier),key=lambda i:T[i][2]*mm(own[i]+1)/cost(i,own[i])); c=cost(b,own[b])
             if cash<c: break
             cash-=c; own[b]+=1
-        gain=math.floor(math.sqrt(life/LAVA_DIV))
+        gain=math.floor(math.sqrt(life/LAVA_DIV)*(1+platten))
         if gain>=2 and gain>=max(2,lava): break
     total+=t; lava+=gain; eruptions+=1
     for v in [2,1,0,3,4]:

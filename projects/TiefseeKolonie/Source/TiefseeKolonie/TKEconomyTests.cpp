@@ -35,6 +35,7 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Lava at eruption threshold"), LavaGain(4e7), MinLavaForEruption);
 	TestEqual(TEXT("4x plankton = 2x lava"), LavaGain(16e7), 2 * LavaGain(4e7));
 	TestEqual(TEXT("No lava for nothing"), LavaGain(0.0), 0);
+	TestEqual(TEXT("Plates boost lava"), LavaGain(4e7, 1.0), 2 * LavaGain(4e7));
 	TestEqual(TEXT("Lava x(1+sqrt)"), LavaMult(4.0, false), 3.0);
 	TestEqual(TEXT("Glow core lava"), LavaMult(4.0, true), 3.8);
 	TestEqual(TEXT("First plate"), PlateGain(LavaPerPlate), 1);
