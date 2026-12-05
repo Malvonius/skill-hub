@@ -68,12 +68,16 @@ private:
 	void HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTier);
 	void HandleUpgrade(int32 UpgradeId);
 	void HandleEruption(int32 LavaGained);
+	void HandleRelicFound(int32 RelicId);
 
 	UFUNCTION()
 	void HandleHeartClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
 
 	UFUNCTION()
 	void HandleFishClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
+
+	UFUNCTION()
+	void HandleWreckClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
 
 	// Per-frame
 	void UpdateCamera(float Dt, float Time);
@@ -82,6 +86,7 @@ private:
 	void UpdateBubbles(float Dt);
 	void UpdateHeart(float Dt, float Time);
 	void UpdateFish(float Dt, float Time);
+	void UpdateWreck(float Dt, float Time);
 	void UpdateAtmosphere(float Dt);
 
 	// Helpers
@@ -90,6 +95,7 @@ private:
 	void AddTrauma(float Amount);
 	void RefreshDrone();
 	void SetFishActive(bool bActive);
+	void SetWreckActive(bool bActive);
 	FVector TierAnchor(int32 Tier) const;
 	FVector HeartLocation() const;
 	UInstancedStaticMeshComponent* MakePool(UInstancedStaticMeshComponent* Pool, UStaticMesh* Mesh, int32 Count, bool bShadows);
@@ -107,6 +113,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> HeartLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Fish;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FishLight;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Wreck;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> WreckLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SnowPool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BubblePool;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> TierPools;
@@ -130,6 +138,9 @@ private:
 	float FogFlash = 0.f;
 	float FishT = -1.f;          // <0: no fish swimming
 	float FishCountdown = 20.f;  // seconds until the next swarm
+	float WreckT = -1.f;         // <0: no wreck sinking
+	float WreckCountdown = 30.f; // seconds until the next wreck
+	float WreckY = 0.f;
 	int32 BuyStreak = 0;
 	double LastBuyTime = -10.0;
 	double HitStopEndRealTime = 0.0;

@@ -37,11 +37,15 @@ namespace TKLook
 	constexpr float FishCandela = 200.f;
 	constexpr float ShakeAmplitude = 35.f;
 	constexpr float FishSwimSeconds = 8.f;
+	constexpr float WreckSinkSeconds = 16.f;
+	constexpr float WreckCandela = 160.f;
 	const FLinearColor WaterTop(0.02f, 0.10f, 0.13f);
 	const FLinearColor WaterDeep(0.004f, 0.008f, 0.03f);
 	const FLinearColor LavaGlow(0.9f, 0.2f, 0.02f);
 	const FLinearColor HeartColor(1.f, 0.3f, 0.7f);
 	const FLinearColor FishColor(1.f, 0.78f, 0.15f);
+	const FLinearColor WreckColor(0.35f, 0.22f, 0.10f);
+	const FLinearColor RelicGlow(0.55f, 1.f, 0.75f);
 }
 
 ATKOceanDirector::ATKOceanDirector()
@@ -115,6 +119,18 @@ ATKOceanDirector::ATKOceanDirector()
 	FishLight->SetCastShadows(false);
 	FishLight->SetLightColor(TKLook::FishColor);
 
+	Wreck = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Wreck"));
+	Wreck->SetupAttachment(Root);
+	Wreck->SetCollisionProfileName(UCollisionProfile::BlockAllDynamic_ProfileName);
+	Wreck->SetCastShadow(false);
+
+	WreckLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WreckLight"));
+	WreckLight->SetupAttachment(Wreck);
+	WreckLight->SetIntensityUnits(ELightUnits::Candelas);
+	WreckLight->SetAttenuationRadius(600.f);
+	WreckLight->SetCastShadows(false);
+	WreckLight->SetLightColor(TKLook::RelicGlow);
+
 	SnowPool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Snow"));
 	SnowPool->SetupAttachment(Root);
 	BubblePool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Bubbles"));
@@ -178,6 +194,7 @@ void ATKOceanDirector::BeginPlay()
 	Econ->OnPurchased.AddUObject(this, &ATKOceanDirector::HandlePurchased);
 	Econ->OnUpgradeBought.AddUObject(this, &ATKOceanDirector::HandleUpgrade);
 	Econ->OnEruption.AddUObject(this, &ATKOceanDirector::HandleEruption);
+	Econ->OnRelicFound.AddUObject(this, &ATKOceanDirector::HandleRelicFound);
 
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
@@ -235,6 +252,11 @@ void ATKOceanDirector::BeginPlay()
 	Fish->OnClicked.AddDynamic(this, &ATKOceanDirector::HandleFishClicked);
 	SetFishActive(false);
 
+	Wreck->SetStaticMesh(CubeMesh);
+	Wreck->SetMaterial(0, MakeColor(TKLook::WreckColor));
+	Wreck->OnClicked.AddDynamic(this, &ATKOceanDirector::HandleWreckClicked);
+	SetWreckActive(false);
+
 	Fog->SetVolumetricFog(true);
 	Fog->SetFogHeightFalloff(0.0002f);
 
@@ -251,6 +273,7 @@ void ATKOceanDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Econ->OnPurchased.RemoveAll(this);
 		Econ->OnUpgradeBought.RemoveAll(this);
 		Econ->OnEruption.RemoveAll(this);
+		Econ->OnRelicFound.RemoveAll(this);
 	}
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 	Super::EndPlay(EndPlayReason);
@@ -303,6 +326,7 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateBubbles(DeltaSeconds);
 	UpdateHeart(DeltaSeconds, Time);
 	UpdateFish(DeltaSeconds, Time);
+	UpdateWreck(DeltaSeconds, Time);
 	UpdateAtmosphere(DeltaSeconds);
 }
 
@@ -496,6 +520,47 @@ void ATKOceanDirector::UpdateFish(float Dt, float Time)
 	}
 }
 
+void ATKOceanDirector::SetWreckActive(bool bActive)
+{
+	Wreck->SetVisibility(bActive, true);
+	Wreck->SetCollisionEnabled(bActive ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	WreckT = bActive ? 0.f : -1.f;
+	WreckY = FMath::FRandRange(-500.f, 500.f);
+}
+
+void ATKOceanDirector::UpdateWreck(float Dt, float Time)
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	if (WreckT < 0.f)
+	{
+		if (Econ && Econ->IsWreckUnlocked())
+		{
+			WreckCountdown -= Dt;
+			if (WreckCountdown <= 0.f)
+			{
+				WreckCountdown = FMath::FRandRange(90.f, 150.f);
+				SetWreckActive(true);
+			}
+		}
+		return;
+	}
+	WreckT += Dt / TKLook::WreckSinkSeconds;
+	if (WreckT >= 1.f)
+	{
+		SetWreckActive(false); // sank into the dark
+		return;
+	}
+	// A treasure crate tumbles slowly down through the view, swaying in the current.
+	const FVector Pos(-50.f, WreckY + 80.f * FMath::Sin(Time * 0.9f), CameraZ + FMath::Lerp(650.f, -650.f, WreckT));
+	Wreck->SetWorldLocationAndRotation(Pos, FRotator(12.f * FMath::Sin(Time * 1.3f), Time * 20.f, 18.f * FMath::Sin(Time * 0.7f)));
+	Wreck->SetWorldScale3D(FVector(0.9f, 0.6f, 0.55f));
+	WreckLight->SetIntensity(TKLook::WreckCandela * (0.6f + 0.4f * FMath::Sin(Time * 3.f)));
+	if (FMath::FRand() < Dt * 3.f)
+	{
+		SpawnBubbles(Pos, 1, 30.f);
+	}
+}
+
 void ATKOceanDirector::UpdateAtmosphere(float Dt)
 {
 	FogFlash = FMath::Max(0.f, FogFlash - Dt * 0.6f);
@@ -585,6 +650,33 @@ void ATKOceanDirector::HandleEruption(int32 LavaGained)
 	}
 	Popup(HeartLocation() + FVector(0.f, 400.f, 100.f), FString::Printf(TEXT("VULKAN! +%d Lava"), LavaGained), TKLook::LavaGlow, 2.2f);
 	RefreshDrone();
+}
+
+void ATKOceanDirector::HandleRelicFound(int32 RelicId)
+{
+	const FVector At = Wreck->GetComponentLocation();
+	Synth->PlayUpgrade();
+	Synth->PlayWhalePing();
+	AddTrauma(0.35f);
+	SpawnBubbles(At, 30, 160.f);
+	if (ATKHUD* HUD = GetTKHUD())
+	{
+		HUD->Flash(TKLook::RelicGlow, 0.35f);
+	}
+	const TKEcon::FRelicDef& Def = TKEcon::Relic(RelicId);
+	Popup(At, FString::Printf(TEXT("FUND: %s"), Def.Name), TKLook::RelicGlow, 1.8f);
+	Popup(At + FVector(0.f, 0.f, -90.f), Def.Desc, TKLook::RelicGlow);
+}
+
+void ATKOceanDirector::HandleWreckClicked(UPrimitiveComponent* /*TouchedComponent*/, FKey /*ButtonPressed*/)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || WreckT < 0.f)
+	{
+		return;
+	}
+	Econ->OpenWreck(); // effects run in HandleRelicFound
+	SetWreckActive(false);
 }
 
 void ATKOceanDirector::HandleHeartClicked(UPrimitiveComponent* /*TouchedComponent*/, FKey /*ButtonPressed*/)

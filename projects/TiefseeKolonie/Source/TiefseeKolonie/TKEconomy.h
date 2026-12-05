@@ -8,6 +8,7 @@ namespace TKEcon
 {
 	constexpr int32 NumTiers = 5;
 	constexpr int32 NumUpgrades = 7;
+	constexpr int32 NumRelics = 6;
 	constexpr double StartCash = 15.0;
 
 	struct FTierDef
@@ -39,7 +40,25 @@ namespace TKEcon
 		int32 RequiredTier; // shown once the player owns one unit of this tier
 	};
 
+	/** Wreck finds: permanent rule changes that survive every eruption. */
+	enum ERelic : int32
+	{
+		Re_Figurehead = 0,   // all creatures x1.5
+		Re_BrassLantern,     // light never drops below 30
+		Re_Logbook,          // offline always at 100%
+		Re_ShipBell,         // heart click x3, +25 light
+		Re_Compass,          // Rausch lasts 24 s
+		Re_TreasureChest     // every run starts with 10 krill nets
+	};
+
+	struct FRelicDef
+	{
+		const TCHAR* Name;
+		const TCHAR* Desc;
+	};
+
 	const FTierDef& Tier(int32 Index);
+	const FRelicDef& Relic(int32 Index);
 	const FUpgradeDef& Upgrade(int32 Index);
 
 	double NextCost(int32 TierIndex, int32 Owned);
@@ -80,6 +99,7 @@ struct FTKEconomyState
 	UPROPERTY() double Light = 100.0;
 	UPROPERTY() double Lava = 0.0;
 	UPROPERTY() int32 Eruptions = 0;
+	UPROPERTY() int32 RelicMask = 0;   // kept through eruptions
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
 

@@ -24,6 +24,16 @@ namespace TKEcon
 		{ TEXT("Kathedralen-Chor"),  TEXT("Tiefen-Kathedralen x3."),                           2e8, 4 },
 	};
 
+	static const FRelicDef GRelics[NumRelics] =
+	{
+		{ TEXT("Galionsfigur"),      TEXT("Alle Kreaturen x1.5.") },
+		{ TEXT("Messing-Laterne"),   TEXT("Licht fällt nie unter 30%.") },
+		{ TEXT("Kapitäns-Logbuch"),  TEXT("Offline immer voller Ertrag.") },
+		{ TEXT("Schiffsglocke"),     TEXT("Herz-Klick x3 und +25 Licht.") },
+		{ TEXT("Kompass"),           TEXT("Rausch hält 24 s statt 12 s.") },
+		{ TEXT("Schatztruhe"),       TEXT("Jeder Lauf startet mit 10 Krill-Netzen.") },
+	};
+
 	static constexpr int32 GMilestones[] = { 25, 50, 100, 200, 300, 400, 500, 750, 1000 };
 
 	const FTierDef& Tier(int32 Index)
@@ -36,6 +46,12 @@ namespace TKEcon
 	{
 		check(Index >= 0 && Index < NumUpgrades);
 		return GUpgrades[Index];
+	}
+
+	const FRelicDef& Relic(int32 Index)
+	{
+		check(Index >= 0 && Index < NumRelics);
+		return GRelics[Index];
 	}
 
 	double NextCost(int32 TierIndex, int32 Owned)
@@ -198,5 +214,6 @@ void FTKEconomyState::Sanitize()
 	Fix(Light, 100.0);
 	Light = FMath::Min(Light, 100.0);
 	UpgradeMask &= (1 << TKEcon::NumUpgrades) - 1;
+	RelicMask &= (1 << TKEcon::NumRelics) - 1;
 	Eruptions = FMath::Max(0, Eruptions);
 }
