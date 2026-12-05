@@ -57,7 +57,8 @@ void UTKEconomySubsystem::Advance(double Dt)
 		// Deeper colony = darker water. Jellyfish make light; lanterns slow the loss.
 		const double Decay = (0.3 + 0.35 * FMath::Min(GetDeepestTier(), 4)) * (HasUpgrade(TKEcon::Up_Lanterns) ? 0.5 : 1.0);
 		const double Regen = 0.025 * State.Owned[1];
-		const double Floor = HasRelic(TKEcon::Re_BrassLantern) ? LanternLightFloor : 0.0;
+		const double Floor = GetBestLava() >= TKEcon::EternalLightLava ? 100.0
+			: HasRelic(TKEcon::Re_BrassLantern) ? LanternLightFloor : 0.0;
 		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, Floor, 100.0);
 	}
 	RauschLeft = FMath::Max(0.0, RauschLeft - Dt);
@@ -132,6 +133,8 @@ double UTKEconomySubsystem::GetTierMult(int32 Tier) const
 	{
 		Mult *= 2.0;
 	}
+	// Research upgrades are the last enum entries: x2 each.
+	Mult *= FMath::Pow(2.0, static_cast<double>(FMath::CountBits(static_cast<uint64>(static_cast<uint32>(State.UpgradeMask) >> TKEcon::Up_DeepSonar))));
 	return Mult;
 }
 
@@ -296,6 +299,7 @@ void UTKEconomySubsystem::StartRun(FTKEconomyState&& Fresh)
 	Fresh.Eruptions = State.Eruptions + 1; // a drift also ends a run (keeps wrecks unlocked)
 	Fresh.LifetimeTotal = State.LifetimeTotal;
 	Fresh.RelicMask = State.RelicMask;
+	Fresh.BestLava = FMath::Max3(Fresh.BestLava, Fresh.Lava, GetBestLava());
 	if (Fresh.Plates <= 0.0)
 	{
 		Fresh.Plates = State.Plates;

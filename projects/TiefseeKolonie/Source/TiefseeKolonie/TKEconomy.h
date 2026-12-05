@@ -7,7 +7,7 @@
 namespace TKEcon
 {
 	constexpr int32 NumTiers = 8;
-	constexpr int32 NumUpgrades = 10;
+	constexpr int32 NumUpgrades = 15;
 	constexpr int32 NumRelics = 6;
 	constexpr int32 NumLavaNodes = 5;
 	constexpr double StartCash = 15.0;
@@ -33,7 +33,12 @@ namespace TKEcon
 		Up_CathedralChoir,   // cathedrals x3
 		Up_TrenchFertilizer, // trench gardens x3
 		Up_ForgeGlow,        // hadal forges x3
-		Up_LeviathanSong     // everything x2
+		Up_LeviathanSong,    // everything x2
+		Up_DeepSonar,        // research 1..5 (Up_DeepSonar..Up_PrimordialCode): each everything x2
+		Up_PressureGenome,
+		Up_AbyssCrystal,
+		Up_TideEngine,
+		Up_PrimordialCode
 	};
 
 	struct FUpgradeDef
@@ -100,17 +105,24 @@ namespace TKEcon
 	double LightMult(double Light, bool bBioluminescence);
 
 	/** Prestige currency for a run: sublinear, doubling needs 4x lifetime plankton. */
-	/** Plates multiply lava gain, so the run after a drift rebuilds lava fast. */
-	int32 LavaGain(double LifetimeRun, double Plates = 0.0);
+	/** Plates multiply lava gain by 1+sqrt(plates), so the run after a drift rebuilds lava fast. */
+	int32 LavaGain(double LifetimeRun, double Plates = 0.0, bool bMagmaStream = false);
+
+	/** Permanent lava milestones, reached by the best lava ever (kept through drifts). */
+	constexpr double MagmaStreamLava = 1500.0;  // lava gain x1.5
+	constexpr double HadalLava = 5000.0;        // tier 6 opens
+	constexpr double EternalLightLava = 10000.0; // light stays at 100
+	/** German hint for the next lava milestone above BestLava, empty when all are reached. */
+	FString NextLavaMilestoneText(double BestLava);
 	/** 1 + sqrt(lava): strong early, never runs away (a linear bonus made late runs last seconds). */
 	double LavaMult(double Lava, bool bGlowCore = false);
 
 	/** Second prestige: drift resets lava and veins for Platten (plates). */
-	constexpr double LavaPerPlate = 25000.0;
+	constexpr double LavaPerPlate = 2e6;
 	int32 PlateGain(double Lava);
 	double PlateMult(double Plates);
-	/** Deeper tiers open with progress: tier 5 at 100 lava (or any drift), 6 and 7 with drifts 1 and 2. */
-	bool IsTierOpen(int32 TierIndex, double Lava, int32 Drifts);
+	/** Deeper tiers open with progress: tier 5 at 100 lava, 6 at 5000 (best lava ever), 7 with the first drift. */
+	bool IsTierOpen(int32 TierIndex, double BestLava, int32 Drifts);
 	/** Short German hint how a closed tier opens. */
 	FString TierGateText(int32 TierIndex);
 	constexpr int32 MinLavaForEruption = 2;
@@ -140,6 +152,7 @@ struct FTKEconomyState
 	UPROPERTY() int32 WrecksThisRun = 0; // opened wrecks; reset by an eruption
 	UPROPERTY() double Plates = 0.0;     // kept through everything
 	UPROPERTY() int32 Drifts = 0;
+	UPROPERTY() double BestLava = 0.0;  // max lava ever; kept through drifts (milestones)
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
 

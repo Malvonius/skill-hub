@@ -51,12 +51,14 @@ public:
 	double GetProductionPerSecond() const { return ComputeProduction(true); }
 	double GetRauschSecondsLeft() const { return RauschLeft; }
 	static constexpr double RauschMult = 5.0;
-	int32 GetLavaGainNow() const { return TKEcon::LavaGain(State.LifetimeRun, State.Plates); }
+	int32 GetLavaGainNow() const { return TKEcon::LavaGain(State.LifetimeRun, State.Plates, GetBestLava() >= TKEcon::MagmaStreamLava); }
+	/** Max lava ever (milestones and tier gates), current run included. */
+	double GetBestLava() const { return FMath::Max(State.BestLava, State.Lava); }
 	bool CanErupt() const { return GetLavaGainNow() >= TKEcon::MinLavaForEruption; }
 	/** Counts the lava this run would give too, so drifting never wastes a finished run. */
 	int32 GetPlateGainNow() const { return TKEcon::PlateGain(State.Lava + GetLavaGainNow()); }
 	bool CanDrift() const { return GetPlateGainNow() >= 1; }
-	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, State.Lava, State.Drifts); }
+	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, GetBestLava(), State.Drifts); }
 	double GetOfflineGain() const { return OfflineGain; }
 	double GetOfflineSeconds() const { return OfflineSeconds; }
 
