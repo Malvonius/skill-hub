@@ -3,6 +3,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "Engine/World.h"
 
 void ATKHUD::AddPopup(const FVector& WorldPos, const FString& Text, const FLinearColor& Color, float Scale)
 {

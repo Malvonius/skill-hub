@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SynthComponent.h"
+#include <atomic>
 #include "TKSynth.generated.h"
 
 // Plain C++ (not reflected), used only by UTKSynth.
@@ -72,6 +73,7 @@ private:
 	float DronePhase[DroneVoices] = {};
 	float DroneGain[DroneVoices] = {};
 	float DroneTarget[DroneVoices] = {};
+	std::atomic<int32> DroneLayers{0}; // game thread writes, audio thread reads: works before Start()
 	float DroneLfo = 0.f;
 	float DroneFilter = 0.f;
 };

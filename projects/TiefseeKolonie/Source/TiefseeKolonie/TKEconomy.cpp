@@ -134,7 +134,7 @@ namespace TKEcon
 		{
 			return 0;
 		}
-		return FMath::FloorToInt(FMath::Sqrt(LifetimeRun / 1e7));
+		return FMath::FloorToInt(FMath::Min(FMath::Sqrt(LifetimeRun / 1e7), 2.0e9)); // no int32 overflow
 	}
 
 	double LavaMult(double Lava)

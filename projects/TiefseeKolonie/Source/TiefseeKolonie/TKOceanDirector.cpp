@@ -195,6 +195,7 @@ void ATKOceanDirector::BeginPlay()
 	Econ->OnUpgradeBought.AddUObject(this, &ATKOceanDirector::HandleUpgrade);
 	Econ->OnEruption.AddUObject(this, &ATKOceanDirector::HandleEruption);
 	Econ->OnRelicFound.AddUObject(this, &ATKOceanDirector::HandleRelicFound);
+	Econ->OnReset.AddUObject(this, &ATKOceanDirector::HandleReset);
 
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
@@ -274,7 +275,9 @@ void ATKOceanDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Econ->OnUpgradeBought.RemoveAll(this);
 		Econ->OnEruption.RemoveAll(this);
 		Econ->OnRelicFound.RemoveAll(this);
+		Econ->OnReset.RemoveAll(this);
 	}
+	Synth->Stop(); // no queued sound command may outlive this actor
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 	Super::EndPlay(EndPlayReason);
 }
@@ -483,8 +486,9 @@ void ATKOceanDirector::UpdateHeart(float Dt, float Time)
 
 void ATKOceanDirector::SetFishActive(bool bActive)
 {
-	Fish->SetVisibility(bActive, true);
-	Fish->SetCollisionEnabled(bActive ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	// Shown by UpdateFish after its first move, so it never flashes at the old spot.
+	Fish->SetVisibility(false, true);
+	Fish->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	FishT = bActive ? 0.f : -1.f;
 }
 
@@ -513,6 +517,11 @@ void ATKOceanDirector::UpdateFish(float Dt, float Time)
 	const FVector Pos(-100.f, FMath::Lerp(-1700.f, 700.f, FishT), CameraZ - 150.f + 120.f * FMath::Sin(FishT * 2.f * PI * 1.5f));
 	Fish->SetWorldLocationAndRotation(Pos, FRotator(0.f, 90.f + 15.f * FMath::Sin(Time * 12.f), 0.f));
 	Fish->SetWorldScale3D(FVector(0.55f, 0.22f, 0.22f));
+	if (!Fish->IsVisible())
+	{
+		Fish->SetVisibility(true, true);
+		Fish->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	}
 	FishLight->SetIntensity(TKLook::FishCandela * (0.8f + 0.2f * FMath::Sin(Time * 9.f)));
 	if (FMath::FRand() < Dt * 6.f)
 	{
@@ -522,8 +531,8 @@ void ATKOceanDirector::UpdateFish(float Dt, float Time)
 
 void ATKOceanDirector::SetWreckActive(bool bActive)
 {
-	Wreck->SetVisibility(bActive, true);
-	Wreck->SetCollisionEnabled(bActive ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	Wreck->SetVisibility(false, true); // shown by UpdateWreck after its first move
+	Wreck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	WreckT = bActive ? 0.f : -1.f;
 	WreckY = FMath::FRandRange(-500.f, 500.f);
 }
@@ -554,6 +563,11 @@ void ATKOceanDirector::UpdateWreck(float Dt, float Time)
 	const FVector Pos(-50.f, WreckY + 80.f * FMath::Sin(Time * 0.9f), CameraZ + FMath::Lerp(650.f, -650.f, WreckT));
 	Wreck->SetWorldLocationAndRotation(Pos, FRotator(12.f * FMath::Sin(Time * 1.3f), Time * 20.f, 18.f * FMath::Sin(Time * 0.7f)));
 	Wreck->SetWorldScale3D(FVector(0.9f, 0.6f, 0.55f));
+	if (!Wreck->IsVisible())
+	{
+		Wreck->SetVisibility(true, true);
+		Wreck->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	}
 	WreckLight->SetIntensity(TKLook::WreckCandela * (0.6f + 0.4f * FMath::Sin(Time * 3.f)));
 	if (FMath::FRand() < Dt * 3.f)
 	{
@@ -630,6 +644,7 @@ void ATKOceanDirector::HandleUpgrade(int32 UpgradeId)
 void ATKOceanDirector::HandleEruption(int32 LavaGained)
 {
 	Synth->PlayEruption();
+	SetFishActive(false); // upgrades are gone, so the swarm is too
 	AddTrauma(1.f);
 	FogFlash = 1.f;
 	if (IntenseEffects())
@@ -649,6 +664,13 @@ void ATKOceanDirector::HandleEruption(int32 LavaGained)
 		}
 	}
 	Popup(HeartLocation() + FVector(0.f, 400.f, 100.f), FString::Printf(TEXT("VULKAN! +%d Lava"), LavaGained), TKLook::LavaGlow, 2.2f);
+	RefreshDrone();
+}
+
+void ATKOceanDirector::HandleReset()
+{
+	SetFishActive(false);
+	SetWreckActive(false);
 	RefreshDrone();
 }
 

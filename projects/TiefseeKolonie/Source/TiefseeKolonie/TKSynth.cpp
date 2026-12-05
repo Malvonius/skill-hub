@@ -76,6 +76,11 @@ float UTKSynth::NextNoise()
 int32 UTKSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 {
 	FMemory::Memzero(OutAudio, sizeof(float) * NumSamples);
+	const int32 Layers = DroneLayers.load(std::memory_order_relaxed);
+	for (int32 i = 0; i < DroneVoices; ++i)
+	{
+		DroneTarget[i] = i < Layers ? 0.05f / (1.f + 0.25f * i) : 0.f;
+	}
 	const int32 Channels = FMath::Max(1, NumChannels);
 	const int32 Frames = NumSamples / Channels;
 	const float Dt = 1.f / SampleRateHz;
@@ -288,12 +293,5 @@ void UTKSynth::PlayUpgrade()
 
 void UTKSynth::SetDroneLayers(int32 Layers)
 {
-	const int32 Clamped = FMath::Clamp(Layers, 0, DroneVoices);
-	SynthCommand([this, Clamped]()
-	{
-		for (int32 i = 0; i < DroneVoices; ++i)
-		{
-			DroneTarget[i] = i < Clamped ? 0.05f / (1.f + 0.25f * i) : 0.f;
-		}
-	});
+	DroneLayers.store(FMath::Clamp(Layers, 0, DroneVoices), std::memory_order_relaxed);
 }

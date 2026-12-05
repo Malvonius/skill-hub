@@ -69,6 +69,7 @@ private:
 	void HandleUpgrade(int32 UpgradeId);
 	void HandleEruption(int32 LavaGained);
 	void HandleRelicFound(int32 RelicId);
+	void HandleReset();
 
 	UFUNCTION()
 	void HandleHeartClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);

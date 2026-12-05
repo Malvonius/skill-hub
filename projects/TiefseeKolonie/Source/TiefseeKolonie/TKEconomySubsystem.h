@@ -12,6 +12,7 @@ DECLARE_MULTICAST_DELEGATE_ThreeParams(FTKOnPurchased, int32 /*Tier*/, int32 /*C
 DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnUpgradeBought, int32 /*UpgradeId*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnEruption, int32 /*LavaGained*/);
 DECLARE_MULTICAST_DELEGATE_OneParam(FTKOnRelicFound, int32 /*RelicId*/);
+DECLARE_MULTICAST_DELEGATE(FTKOnReset);
 
 /**
  * Owns the colony economy for the whole app session: survives map loads, ticks in real time
@@ -64,6 +65,7 @@ public:
 	FTKOnUpgradeBought OnUpgradeBought;
 	FTKOnEruption OnEruption;
 	FTKOnRelicFound OnRelicFound;
+	FTKOnReset OnReset;
 
 private:
 	bool HandleTick(float DeltaSeconds);
