@@ -553,7 +553,7 @@ void ATKOceanDirector::UpdateWreck(float Dt, float Time)
 			WreckCountdown -= Dt;
 			if (WreckCountdown <= 0.f)
 			{
-				WreckCountdown = FMath::FRandRange(90.f, 150.f) * (Econ->HasLavaNode(TKEcon::Ln_WreckMagnet) ? 0.5f : 1.f);
+				WreckCountdown = FMath::FRandRange(90.f, 150.f); // only if this one sinks unopened
 				SetWreckActive(true);
 			}
 		}
@@ -650,6 +650,7 @@ void ATKOceanDirector::HandleUpgrade(int32 UpgradeId)
 void ATKOceanDirector::HandleEruption(int32 LavaGained)
 {
 	Synth->PlayEruption();
+	WreckCountdown = FMath::FRandRange(120.f, 240.f); // the new run's wreck comes a few minutes in
 	if (const UTKEconomySubsystem* Econ = GetEconomy(); Econ && !Econ->HasUpgrade(TKEcon::Up_CurrentNet))
 	{
 		SetFishActive(false); // swarm upgrade lost (kept with Strömungs-Gedächtnis)

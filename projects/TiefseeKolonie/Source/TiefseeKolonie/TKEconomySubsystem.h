@@ -37,8 +37,12 @@ public:
 	double GetLavaMult(double Lava) const { return TKEcon::LavaMult(Lava, HasLavaNode(TKEcon::Ln_GlowCore)); }
 	bool HasRelic(int32 Id) const { return (State.RelicMask & (1 << Id)) != 0; }
 	int32 GetRelicCount() const { return FMath::CountBits(static_cast<uint64>(State.RelicMask)); }
-	/** Wrecks sink by after the first eruption, while finds are left. */
-	bool IsWreckUnlocked() const { return State.Eruptions > 0 && GetRelicCount() < TKEcon::NumRelics; }
+	/** After the first eruption: one wreck per run (two with the magnet vein), while finds are left. */
+	bool IsWreckUnlocked() const
+	{
+		const int32 PerRun = HasLavaNode(TKEcon::Ln_WreckMagnet) ? 2 : 1;
+		return State.Eruptions > 0 && GetRelicCount() < TKEcon::NumRelics && State.WrecksThisRun < PerRun;
+	}
 	int32 GetDeepestTier() const;      // -1 when nothing is owned
 	int32 GetTotalOwned() const;
 	double GetTierMult(int32 Tier) const;

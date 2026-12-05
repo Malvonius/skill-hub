@@ -65,7 +65,8 @@ void UTKEconomySubsystem::Advance(double Dt)
 		PulseTimer += Dt;
 		const double Pulses = FMath::FloorToDouble(PulseTimer / 2.0);
 		PulseTimer -= Pulses * 2.0;
-		Earn(HeartGain() * Pulses);
+		// Plain beat: 1 s of production, without Echo-Ping or the bell (those are for real clicks).
+		Earn(FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true)) * Pulses);
 	}
 	Earn(ComputeProduction(true) * Dt);
 
@@ -293,6 +294,7 @@ int32 UTKEconomySubsystem::OpenWreck()
 	}
 	const int32 Found = Missing[FMath::RandRange(0, Missing.Num() - 1)];
 	State.RelicMask |= (1 << Found);
+	++State.WrecksThisRun;
 	Save(true);
 	OnRelicFound.Broadcast(Found);
 	return Found;
