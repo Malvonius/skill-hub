@@ -1,7 +1,7 @@
 """Tiefsee-Kolonie editor setup. Unreal runs this file at every editor start (PythonScriptPlugin).
 
 Creates, only when missing:
-  /Game/Diver/SK_DiverArms, A_Idle, A_Walk, A_Press   from Tools/Art/*.fbx (made by Tools/Blender/make_diver_arms.py)
+  /Game/Diver2/SK_DiverArms, A_Idle, A_Walk, A_Press, A_Swing   from Tools/Art/*.fbx (made by Tools/Blender/make_diver_arms.py)
   /Game/Tiefsee/M_TKNeon                               glowing material: Color (vector) + Glow (scalar) -> emissive
 The C++ code loads these by path and falls back to simple shapes and the engine material when they are missing.
 Delete an asset to have it re-created at the next editor start.
@@ -11,9 +11,9 @@ import os
 import unreal
 
 ART_DIR = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Art")
-DIVER_DIR = "/Game/Diver"
+DIVER_DIR = "/Game/Diver2"  # v2: glove hands with fingers; a new folder so old imports never shadow it
 LOOK_DIR = "/Game/Tiefsee"
-ANIMS = ("A_Idle", "A_Walk", "A_Press")
+ANIMS = ("A_Idle", "A_Walk", "A_Press", "A_Swing")
 
 
 def _import(fbx_name, dest_name, options):

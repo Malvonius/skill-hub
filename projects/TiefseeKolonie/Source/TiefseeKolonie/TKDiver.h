@@ -80,6 +80,7 @@ private:
 	UPROPERTY() TObjectPtr<UAnimSequenceBase> AnimIdle;
 	UPROPERTY() TObjectPtr<UAnimSequenceBase> AnimWalk;
 	UPROPERTY() TObjectPtr<UAnimSequenceBase> AnimPress;
+	UPROPERTY() TObjectPtr<UAnimSequenceBase> AnimSwing;
 	UPROPERTY() TObjectPtr<UAnimSequenceBase> CurrentAnim;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;

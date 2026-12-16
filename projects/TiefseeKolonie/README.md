@@ -10,10 +10,10 @@ You play in **first person** as a diver: walk around the sea floor, look at thin
 2. Right-click `TiefseeKolonie.uproject` → **Generate Visual Studio project files**.
    You need Visual Studio 2022 with "Game development with C++".
 3. Double-click `TiefseeKolonie.uproject` and answer **Yes** to the rebuild prompt.
-4. Wait about 10 s after the editor opens: it imports the diver arms and creates the neon material once (Output Log: `Tiefsee`). They land in `Content/Diver` and `Content/Tiefsee`.
+4. Wait about 10 s after the editor opens: it imports the diver arms and creates the neon material once (Output Log: `Tiefsee`). They land in `Content/Diver2` and `Content/Tiefsee`.
 5. Press **Play**, then click into the viewport so it gets the mouse. The game runs on the engine's empty `Entry` map; `TKGameMode` builds everything.
 
-Without the imported assets the game still runs: the diver then shows two simple glove spheres, and the world uses the engine's basic material (no glow). To rebuild the arms, run `blender --background --python Tools/Blender/make_diver_arms.py`, delete `Content/Diver`, and restart the editor.
+Without the imported assets the game still runs: the diver then shows two simple glove spheres, and the world uses the engine's basic material (no glow). To rebuild the arms, run `blender --background --python Tools/Blender/make_diver_arms.py`, delete `Content/Diver2`, and restart the editor. Add `-- --preview <folder>` to render check images instead (see `Tools/Art/preview_*.png`).
 
 ## Controls
 
@@ -56,7 +56,7 @@ Pacing, checked with `Tools/balance_twin.py` (greedy idle buyer, no clicks): fir
 | `TKEconomy.*` | Pure math and game data: costs, bulk buy, milestones, light, lava, number formatting |
 | `TKEconomySubsystem.*` | `UGameInstanceSubsystem`: state, 10 Hz real-time tick, autosave every 15 s, offline progress |
 | `TKOceanDirector.*` | Builds and animates the walkable world in one aggregated tick: stations, terminals, signs, instanced creatures, kelp, rocks, plankton clouds, snow, bubbles, volcano, monolith, wrecks, lights, fog, shake, hit stop. Answers "what is this and what does clicking do" for the diver |
-| `TKDiver.*` | First-person character: Enhanced Input built in code, crosshair trace, hold-to-buy, head bob, head lamp, Blender arms with idle/walk/press animations, hand net with a swing sweep |
+| `TKDiver.*` | First-person character: Enhanced Input built in code, crosshair trace, hold-to-buy, head bob, head lamp, Blender glove arms (five jointed fingers, the right fist grips the net pole through the `grip_r` bones) with idle/walk/press/swing animations |
 | `TKCatch.h` | Pure catch math without engine types (gear costs, net size, swing speed, drones, species, catch value). Tested by `Tools/Tests/catch_test.cpp` |
 | `TKOceanDirectorCatch.cpp` | Catch grounds: animals, drones, net hits, and the animated heart medusa |
 | `TKGameMode.*` | Spawns the director and the diver on the plaza |
