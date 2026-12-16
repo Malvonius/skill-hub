@@ -78,6 +78,7 @@ ATKDiver::ATKDiver()
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		UStaticMeshComponent* Glove = CreateDefaultSubobject<UStaticMeshComponent>(Side == 0 ? TEXT("GloveL") : TEXT("GloveR"));
+		Glove->SetMobility(EComponentMobility::Movable);
 		Glove->SetupAttachment(ArmsPivot);
 		Glove->SetStaticMesh(SphereF.Object);
 		Glove->SetRelativeLocation(FVector(42.f, Side == 0 ? -20.f : 20.f, -26.f));
@@ -89,6 +90,7 @@ ATKDiver::ATKDiver()
 	}
 
 	Lamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("Lamp"));
+	Lamp->SetMobility(EComponentMobility::Movable);
 	Lamp->SetupAttachment(Camera);
 	Lamp->SetRelativeLocation(FVector(10.f, 12.f, 8.f));
 	Lamp->SetIntensityUnits(ELightUnits::Candelas);

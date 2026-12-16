@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/PrimitiveComponent.h"
 #include "GameFramework/Actor.h"
 #include "TKOceanDirector.generated.h"
 
@@ -215,6 +216,7 @@ private:
 	float HeartGlow = 0.f;
 	float FogFlash = 0.f;
 	float SignTimer = 0.f;
+	bool bSignsDue = false; // signs rebuild their text a few times a second, not every frame
 	float OrbTimer = 0.f;
 	int32 OrbStreak = 0;
 	double LastOrbTime = -10.0;

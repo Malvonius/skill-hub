@@ -106,6 +106,7 @@ ATKOceanDirector::ATKOceanDirector()
 	PP.SceneFringeIntensity = 0.f;
 
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
+	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->SetupAttachment(Root);
 	Sun->SetRelativeRotation(FRotator(-65.f, 10.f, 0.f));
 	Sun->SetIntensity(TKLook::SunLuxTop);
@@ -129,6 +130,7 @@ ATKOceanDirector::ATKOceanDirector()
 	auto MakeLight = [this](const TCHAR* Name, USceneComponent* Parent, float Radius, const FLinearColor& Color)
 	{
 		UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(Name);
+		Light->SetMobility(EComponentMobility::Movable);
 		Light->SetupAttachment(Parent);
 		Light->SetIntensityUnits(ELightUnits::Candelas);
 		Light->SetAttenuationRadius(Radius);
@@ -147,6 +149,7 @@ ATKOceanDirector::ATKOceanDirector()
 	auto MakeSign = [this](const TCHAR* Name)
 	{
 		UTextRenderComponent* Sign = CreateDefaultSubobject<UTextRenderComponent>(Name);
+		Sign->SetMobility(EComponentMobility::Movable);
 		Sign->SetupAttachment(Root);
 		Sign->SetHorizontalAlignment(EHTA_Center);
 		Sign->SetVerticalAlignment(EVRTA_TextBottom);
@@ -161,6 +164,7 @@ ATKOceanDirector::ATKOceanDirector()
 	auto MakeIsm = [this](const TCHAR* Name)
 	{
 		UInstancedStaticMeshComponent* Pool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Pool->SetMobility(EComponentMobility::Movable);
 		Pool->SetupAttachment(Root);
 		return Pool;
 	};
@@ -189,6 +193,7 @@ ATKOceanDirector::ATKOceanDirector()
 UStaticMeshComponent* ATKOceanDirector::MakePart(const TCHAR* Name, UStaticMesh* Mesh, bool bCollide)
 {
 	UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+	Part->SetMobility(EComponentMobility::Movable);
 	Part->SetupAttachment(Root);
 	Part->SetStaticMesh(Mesh);
 	Part->SetCollisionProfileName(bCollide ? UCollisionProfile::BlockAllDynamic_ProfileName : UCollisionProfile::NoCollision_ProfileName);
@@ -248,8 +253,6 @@ void ATKOceanDirector::BuildGround()
 
 	// Rocks: scattered boulders, then a ring of cliffs that closes the arena in the fog.
 	MakePool(RockPool, SphereMesh, TKLook::RockCount + TKLook::WallRockCount, true);
-	RockPool->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
-	RockPool->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	RockPool->SetMaterial(0, MakeColor(TKLook::Basalt));
 	FRandomStream Rng(42);
 	auto FarFromLandmarks = [](const FVector& P)
@@ -282,6 +285,7 @@ void ATKOceanDirector::BuildGround()
 			: FVector(Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(0.6f, 2.5f));
 		RockPool->UpdateInstanceTransform(i, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), P, Scale), true, false, true);
 	}
+	RockPool->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	RockPool->MarkRenderStateDirty();
 
 	MakePool(KelpPool, CylinderMesh, TKLook::KelpCount, false)->SetMaterial(0, MakeColor(TKLook::KelpColor, 0.4f));
@@ -784,6 +788,15 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 		HitStopEndRealTime = 0.0;
 	}
+	if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		const FVector P = Pawn->GetActorLocation();
+		if (P.Size2D() > 5300.f)
+		{
+			const FVector Clamped = P.GetClampedToMaxSize2D(5300.f);
+			Pawn->SetActorLocation(FVector(Clamped.X, Clamped.Y, P.Z));
+		}
+	}
 	const float Time = GetWorld()->GetTimeSeconds();
 	Trauma = FMath::Max(0.f, Trauma - DeltaSeconds * 1.5f);
 	UpdateCreatures(Time);
@@ -887,6 +900,7 @@ void ATKOceanDirector::UpdateStations(float Dt, float Time)
 	const FVector Player = PlayerLocation();
 	SignTimer -= Dt;
 	const bool bRefreshText = SignTimer <= 0.f;
+	bSignsDue = bRefreshText;
 	if (bRefreshText)
 	{
 		SignTimer = TKLook::SignRefresh;
@@ -1194,8 +1208,11 @@ void ATKOceanDirector::UpdateLandmarks(float Time)
 	VentLight->SetIntensity((bCanErupt ? 900.f + 600.f * Pulse : 700.f * Ready) + 40.f);
 	CraterLight->SetIntensity(300.f + 1500.f * Ready * (bCanErupt ? 0.7f + 0.3f * Pulse : 1.f));
 	VentSign->SetWorldRotation(FRotator(0.f, (Player - VentSign->GetComponentLocation()).Rotation().Yaw, 0.f));
+	if (bSignsDue)
+	{
 	VentSign->SetText(FText::FromString(bCanErupt ? FString::Printf(TEXT("VULKAN\n+%d LAVA"), Econ->GetLavaGainNow()) : FString::Printf(TEXT("VULKAN\n%d%%"), FMath::FloorToInt(Ready * 100.f))));
 	VentSign->SetTextRenderColor((bCanErupt ? TKLook::LavaGlow : TKLook::Muted).ToFColor(true));
+	}
 
 	// Monolith: wakes after the first eruption, shines ice blue when a drift is possible.
 	const bool bMonolithAwake = S.Eruptions > 0;
@@ -1209,8 +1226,11 @@ void ATKOceanDirector::UpdateLandmarks(float Time)
 	MonolithLight->SetIntensity(bCanDrift ? 900.f + 500.f * Pulse : bMonolithAwake ? 120.f : 0.f);
 	MonolithSign->SetVisibility(bMonolithAwake);
 	MonolithSign->SetWorldRotation(FRotator(0.f, (Player - MonolithSign->GetComponentLocation()).Rotation().Yaw, 0.f));
+	if (bSignsDue)
+	{
 	MonolithSign->SetText(FText::FromString(bCanDrift ? FString::Printf(TEXT("MONOLITH\n+%d PLATTEN"), Econ->GetPlateGainNow()) : FString(TEXT("MONOLITH"))));
 	MonolithSign->SetTextRenderColor((bCanDrift ? TKLook::PlateBlue : TKLook::Muted).ToFColor(true));
+	}
 }
 
 void ATKOceanDirector::UpdateAtmosphere(float Dt)
