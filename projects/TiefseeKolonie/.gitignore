@@ -6,3 +6,4 @@ DerivedDataCache/
 *.sln
 *.VC.db
 *.blend1
+__pycache__/

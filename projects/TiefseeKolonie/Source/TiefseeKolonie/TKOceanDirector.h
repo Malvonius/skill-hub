@@ -245,6 +245,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DomePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SpirePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RunePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> TowerPool; // skyline towers (Blender kit)
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HousePool; // temple houses (Blender kit)
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RelicPool; // found relics glow on the temple's pedestals
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> TempleLight;
 	// Catch field and the realistic heart jellyfish

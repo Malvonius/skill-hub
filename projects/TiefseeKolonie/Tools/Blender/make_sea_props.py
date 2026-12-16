@@ -241,7 +241,7 @@ def export(obj):
                              mesh_smooth_type="FACE", colors_type="SRGB")
 
 
-def render_preview(objects, path):
+def render_preview(objects, path, spacing=1.25, cam_distance=6.2):
     """All props in a row on sand under blue light, for checking without Unreal."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -259,7 +259,8 @@ def render_preview(objects, path):
     mat.node_tree.links.new(attr.outputs[0], mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
     for i, obj in enumerate(objects):
         obj.data.materials.append(mat)
-        obj.location = (0, (i - (len(objects) - 1) / 2) * 1.25, 0.35 if obj.name == "SM_ReefFish" else 0)
+        floor_z = -min(v.co.z for v in obj.data.vertices) * obj.scale.z  # stand on the floor, centred or not
+        obj.location = (0, (i - (len(objects) - 1) / 2) * spacing, floor_z + (0.35 if obj.name == "SM_ReefFish" else 0))
         obj.rotation_euler = (0, 0, math.radians(-60 if obj.name in ("SM_ReefFish", "SM_Crab") else 0))
     sand = bpy.data.materials.new("Sand")
     sand.use_nodes = True
@@ -280,7 +281,7 @@ def render_preview(objects, path):
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
-    cam.location = (6.2, 0, 2.6)
+    cam.location = (cam_distance, 0, cam_distance * 0.42)
     cam.rotation_euler = (Vector((0, 0, 0.35)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.angle = math.radians(80)
     scene.render.filepath = path
@@ -300,4 +301,5 @@ def main():
         render_preview(objects, os.path.abspath(preview))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -35,7 +35,6 @@ namespace TKDecorLook
 		{ TEXT("/Game/Props/SM_SeaGrass.SM_SeaGrass"),    220, 0.7f, 1.5f, 0.f,   7.f },
 		{ TEXT("/Game/Props/SM_Starfish.SM_Starfish"),     35, 0.4f, 0.8f, 0.f,   0.f },
 	};
-	static_assert(UE_ARRAY_COUNT(Plants) == ATKOceanDirector::NumPlantKinds, "one pool per plant kind");
 
 	UStaticMesh* LoadMesh(const TCHAR* Path)
 	{
@@ -46,6 +45,7 @@ namespace TKDecorLook
 void ATKOceanDirector::BuildDecor()
 {
 	using namespace TKDecorLook;
+	static_assert(UE_ARRAY_COUNT(Plants) == NumPlantKinds, "one pool per plant kind");
 	UMaterialInterface* VertexMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKVertex.M_TKVertex"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	FRandomStream Rng(77);
 
@@ -202,7 +202,9 @@ void ATKOceanDirector::UpdateDecor(float Dt, float Time)
 			}
 			else
 			{
-				C.Dir = -C.Dir;
+				C.Dir = -C.Dir; // blocked: stop now and pick a new way on the next walk
+				C.bWalking = false;
+				C.Timer = FMath::FRandRange(0.5f, 2.f);
 			}
 			Step = FMath::Sin(18.f * Time + C.Phase);
 		}

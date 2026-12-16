@@ -5,6 +5,7 @@ Creates, only when missing:
   /Game/Tiefsee/M_TKNeon                               glowing material: Color (vector) + Glow (scalar) -> emissive
   /Game/Tiefsee/M_TKVertex                             vertex-colour material for the sea props: VertexColor * Color
   /Game/Props/SM_ReefFish, SM_Crab, SM_Coral, ...      from Tools/Art/Props/*.fbx (made by Tools/Blender/make_sea_props.py)
+  /Game/Props/SM_StoneBlock, SM_Dome, SM_House, ...    Atlantis building kit (Tools/Blender/make_atlantis_kit.py)
 The C++ code loads these by path and falls back to simple shapes and the engine material when they are missing.
 Delete an asset to have it re-created at the next editor start.
 """
@@ -18,6 +19,7 @@ LOOK_DIR = "/Game/Tiefsee"
 ANIMS = ("A_Idle", "A_Walk", "A_Press", "A_Swing")
 PROPS_DIR = "/Game/Props"
 PROPS = ("SM_ReefFish", "SM_Crab", "SM_Coral", "SM_FanCoral", "SM_BrainCoral", "SM_Anemone", "SM_SeaGrass", "SM_Starfish")
+KIT = ("SM_StoneBlock", "SM_FlutedColumn", "SM_Dome", "SM_Spire", "SM_Tower", "SM_House")  # Tools/Blender/make_atlantis_kit.py
 
 
 def _import(fbx_name, dest_name, options, dest_dir=DIVER_DIR):
@@ -77,7 +79,7 @@ def _import_diver():
 
 
 def _import_props():
-    for name in PROPS:
+    for name in PROPS + KIT:
         if unreal.EditorAssetLibrary.does_asset_exist(f"{PROPS_DIR}/{name}"):
             continue
         ui = unreal.FbxImportUI()
@@ -89,6 +91,12 @@ def _import_props():
         ui.static_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
         ui.static_mesh_import_data.set_editor_property("combine_meshes", True)
         _import(os.path.join("Props", f"{name}.fbx"), name, ui, PROPS_DIR)
+        mesh = unreal.load_asset(f"{PROPS_DIR}/{name}")
+        if mesh and name in KIT:
+            # The diver walks on the ruins: collide with the real shape, not an auto-made hull.
+            body = mesh.get_editor_property("body_setup")
+            body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+            unreal.EditorAssetLibrary.save_loaded_asset(mesh)
 
 
 def _make_vertex():
