@@ -46,10 +46,15 @@ namespace TKDiverTuning
 	// Blender arms reach toward +Y after import; turn them to the camera's +X.
 	const FRotator ArmsRotation(0.f, -90.f, 0.f);
 	const FVector ArmsOffset(-4.f, 0.f, 6.f);
-	const TCHAR* ArmsMeshPath = TEXT("/Game/Diver/SK_DiverArms.SK_DiverArms");
-	const TCHAR* IdlePath = TEXT("/Game/Diver/A_Idle.A_Idle");
-	const TCHAR* WalkPath = TEXT("/Game/Diver/A_Walk.A_Walk");
-	const TCHAR* PressPath = TEXT("/Game/Diver/A_Press.A_Press");
+	const TCHAR* ArmsMeshPath = TEXT("/Game/Diver2/SK_DiverArms.SK_DiverArms");
+	const TCHAR* IdlePath = TEXT("/Game/Diver2/A_Idle.A_Idle");
+	const TCHAR* WalkPath = TEXT("/Game/Diver2/A_Walk.A_Walk");
+	const TCHAR* PressPath = TEXT("/Game/Diver2/A_Press.A_Press");
+	const TCHAR* SwingPath = TEXT("/Game/Diver2/A_Swing.A_Swing");
+	// Bones from Tools/Blender/make_diver_arms.py: the pole runs through the fist from grip_r toward grip_tip_r.
+	const FName GripBone(TEXT("grip_r"));
+	const FName GripTipBone(TEXT("grip_tip_r"));
+	const FName HandBone(TEXT("hand_r"));
 }
 
 ATKDiver::ATKDiver()
@@ -113,12 +118,13 @@ ATKDiver::ATKDiver()
 	NetPole = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NetPole"));
 	NetPole->SetupAttachment(NetPivot);
 	NetPole->SetStaticMesh(CylinderF.Object);
-	NetPole->SetRelativeLocationAndRotation(FVector(35.f, 0.f, 0.f), FRotationMatrix::MakeFromZ(FVector::ForwardVector).Rotator());
-	NetPole->SetRelativeScale3D(FVector(0.022f, 0.022f, 0.72f));
+	// Pivot = the fist: 15 cm of handle behind it, 75 cm in front up to the ring.
+	NetPole->SetRelativeLocationAndRotation(FVector(30.f, 0.f, 0.f), FRotationMatrix::MakeFromZ(FVector::ForwardVector).Rotator());
+	NetPole->SetRelativeScale3D(FVector(0.022f, 0.022f, 0.9f));
 	ViewOnly(NetPole);
 	NetHead = CreateDefaultSubobject<USceneComponent>(TEXT("NetHead"));
 	NetHead->SetupAttachment(NetPivot);
-	NetHead->SetRelativeLocation(FVector(72.f + TKDiverTuning::RimRadius, 0.f, 0.f));
+	NetHead->SetRelativeLocation(FVector(75.f + TKDiverTuning::RimRadius, 0.f, 0.f));
 	NetRim = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("NetRim"));
 	NetRim->SetupAttachment(NetHead);
 	NetRim->SetStaticMesh(CylinderF.Object);
@@ -150,6 +156,7 @@ void ATKDiver::BeginPlay()
 	AnimIdle = LoadObject<UAnimSequenceBase>(nullptr, TKDiverTuning::IdlePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	AnimWalk = LoadObject<UAnimSequenceBase>(nullptr, TKDiverTuning::WalkPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	AnimPress = LoadObject<UAnimSequenceBase>(nullptr, TKDiverTuning::PressPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	AnimSwing = LoadObject<UAnimSequenceBase>(nullptr, TKDiverTuning::SwingPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	const bool bHasArms = ArmsMesh != nullptr;
 	if (bHasArms)
 	{
@@ -494,6 +501,12 @@ void ATKDiver::TrySwingNet()
 	}
 	SwingCooldownLeft = static_cast<float>(TKCatch::SwingCooldown(Econ->GetGearLevel(TKCatch::Gear_SwingSpeed)));
 	SwingT = 0.f;
+	if (AnimSwing && Arms->IsVisible())
+	{
+		Arms->PlayAnimation(AnimSwing, false); // the arm sweeps; the net follows the fist (UpdateNet)
+		CurrentAnim = AnimSwing;
+		PressLeft = AnimSwing->GetPlayLength();
+	}
 	Dir->SwingNet(Camera->GetComponentLocation(), Camera->GetForwardVector());
 }
 
@@ -510,6 +523,17 @@ void ATKDiver::UpdateNet(float Dt)
 			NetHead->SetRelativeScale3D(FVector(FMath::Sqrt(TKCatch::NetRadius(NetLevel) / TKCatch::NetRadius(0)))); // bigger ring, still fits the view
 		}
 	}
+	if (Arms->IsVisible() && Arms->DoesSocketExist(TKDiverTuning::GripBone) && Arms->DoesSocketExist(TKDiverTuning::GripTipBone))
+	{
+		// Held in the glove: the pole follows the fist bones of every animation.
+		const FVector Grip = Arms->GetSocketLocation(TKDiverTuning::GripBone);
+		const FVector Along = Arms->GetSocketLocation(TKDiverTuning::GripTipBone) - Grip;
+		const FVector Up = Grip - Arms->GetSocketLocation(TKDiverTuning::HandBone);
+		NetPivot->SetWorldLocationAndRotation(Grip, FRotationMatrix::MakeFromXZ(Along, Up).Rotator());
+		SwingT = -1.f;
+		return;
+	}
+	// No arms imported: the net floats where a hand would hold it.
 	// Rest: tilted up and to the right. Swing: a fast sweep right-to-left through the crosshair, then back.
 	float Yaw = 28.f;
 	float Pitch = 18.f;
