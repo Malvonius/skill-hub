@@ -152,6 +152,7 @@ struct FTKEconomyState
 	UPROPERTY() int32 WrecksThisRun = 0; // opened wrecks; reset by an eruption
 	UPROPERTY() double Plates = 0.0;     // kept through everything
 	UPROPERTY() int32 Drifts = 0;
+	UPROPERTY() TArray<int32> Gear;      // catch gear levels (TKCatch::EGear); kept through everything but a full reset
 	UPROPERTY() double BestLava = 0.0;  // max lava ever; kept through drifts (milestones)
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }

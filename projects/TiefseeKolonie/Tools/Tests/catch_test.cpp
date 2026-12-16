@@ -1,0 +1,59 @@
+// Plain C++ test of the catch math. Run: g++ -std=c++20 -I Source/TiefseeKolonie Tools/Tests/catch_test.cpp -o /tmp/ct && /tmp/ct
+#include "TKCatch.h"
+#include <cstdio>
+#include <cstdlib>
+
+static int Failures = 0;
+#define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++Failures; } } while (0)
+
+int main()
+{
+	using namespace TKCatch;
+	// Gear prices rise geometrically and stay finite at max level.
+	for (int g = 0; g < NumGear; ++g)
+	{
+		CHECK(GearCost(g, 0) == Gear(g).BaseCost);
+		CHECK(GearCost(g, 1) > GearCost(g, 0));
+		CHECK(std::isfinite(GearCost(g, Gear(g).MaxLevel)));
+		CHECK(!IsMaxed(g, Gear(g).MaxLevel - 1) && IsMaxed(g, Gear(g).MaxLevel));
+	}
+	CHECK(GearCost(0, -5) == Gear(0).BaseCost); // negative levels clamp
+	// Upgrades improve monotonically and respect floors/caps.
+	for (int l = 0; l < 20; ++l)
+	{
+		CHECK(NetRadius(l + 1) > NetRadius(l));
+		CHECK(SwingCooldown(l + 1) <= SwingCooldown(l));
+		CHECK(SwingCooldown(l) >= 0.22);
+		CHECK(SpawnInterval(l) >= 0.25);
+		CHECK(MaxCreatures(l) <= CreatureCap);
+		CHECK(DroneCount(l) <= Gear(Gear_Drones).MaxLevel);
+	}
+	CHECK(MaxCreatures(Gear(Gear_Bait).MaxLevel) == CreatureCap);
+	CHECK(NetReach(0) > NetRadius(0)); // ring centre ahead of the eye
+	// Combo caps at x2.
+	CHECK(ComboMult(0) == 1.0 && ComboMult(10) == 2.0 && ComboMult(99) == 2.0 && ComboMult(-3) == 1.0);
+	// Value: flat floor before production, production-scaled after; jelly beats plankton.
+	CHECK(CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0) == 1.0);
+	CHECK(CatchValue(Sp_Plankton, 0.0, 0.0, 0, 0) == 1.0);        // flat scale never below 1
+	CHECK(CatchValue(Sp_Plankton, -50.0, 1.0, 0, 0) == 1.0);      // no negative production
+	CHECK(CatchValue(Sp_Jelly, 1000.0, 1.0, 0, 0) == 2500.0);
+	CHECK(CatchValue(Sp_Jelly, 0.0, 1.0, 0, 0) > CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0));
+	CHECK(CatchValue(Sp_Lantern, 1.0, 1.0, 1, 10) == 15.0 * 1.3 * 2.0);
+	// Species gates.
+	CHECK(PickSpecies(0.01, -1, false) == Sp_Plankton); // fresh colony: only plankton
+	CHECK(PickSpecies(0.01, -1, true) == Sp_GoldJelly);
+	CHECK(PickSpecies(0.10, 0, false) == Sp_Jelly);      // lantern fish need tier 2
+	CHECK(PickSpecies(0.10, 2, false) == Sp_Lantern);
+	CHECK(PickSpecies(0.40, 2, true) == Sp_Jelly);
+	CHECK(PickSpecies(0.99, 7, true) == Sp_Plankton);
+	// Net sphere test incl. creature size.
+	CHECK(InNet(70, 0, 0, 70, 0) && !InNet(71, 0, 0, 70, 0) && InNet(75, 0, 0, 70, 5));
+	// Out-of-range lookups clamp instead of reading garbage.
+	CHECK(&Gear(-1) == &Gear(0) && &Species(99) == &Species(NumSpecies - 1));
+	// Gear buy greedy sim: first net upgrade within ~1 min of catching plankton at 1.5 catches/s.
+	double Cash = 15, T = 0; int Net = 0;
+	while (Net < 1 && T < 600) { Cash += 1.5 * CatchValue(Sp_Plankton, 0, 1, 0, 3); T += 1; if (Cash >= GearCost(Gear_NetSize, Net)) { Cash -= GearCost(Gear_NetSize, Net); ++Net; } }
+	CHECK(T < 60);
+	std::printf("%s (%d failures), first net upgrade after %.0f s\n", Failures ? "FAILED" : "OK", Failures, T);
+	return Failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

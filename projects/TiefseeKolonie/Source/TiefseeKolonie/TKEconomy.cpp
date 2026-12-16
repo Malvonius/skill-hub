@@ -1,4 +1,5 @@
 #include "TKEconomy.h"
+#include "TKCatch.h"
 
 namespace TKEcon
 {
@@ -296,6 +297,11 @@ void FTKEconomyState::Sanitize()
 	Fix(LavaSpent, 0.0);
 	Fix(Plates, 0.0);
 	Drifts = FMath::Max(0, Drifts);
+	Gear.SetNumZeroed(TKCatch::NumGear); // old saves have none; extra entries from a corrupt save go
+	for (int32 G = 0; G < TKCatch::NumGear; ++G)
+	{
+		Gear[G] = FMath::Clamp(Gear[G], 0, TKCatch::Gear(G).MaxLevel);
+	}
 	Fix(BestLava, 0.0);
 	// Old saves have no BestLava; a past drift needed far more lava than every milestone.
 	BestLava = FMath::Max3(BestLava, Lava, Drifts > 0 ? TKEcon::EternalLightLava : 0.0);

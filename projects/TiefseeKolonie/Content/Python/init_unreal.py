@@ -98,10 +98,49 @@ def _make_neon():
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
 
+def _make_jelly():
+    """Translucent jelly flesh: clear centre, glowing rim (fresnel), like a real medusa bell."""
+    path = f"{LOOK_DIR}/M_TKJelly"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        return
+    lib = unreal.MaterialEditingLibrary
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_TKJelly", LOOK_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    color = lib.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -900, 0)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(0.6, 0.8, 1.0, 1.0))
+    glow = lib.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -900, 250)
+    glow.set_editor_property("parameter_name", "Glow")
+    glow.set_editor_property("default_value", 2.0)
+    fresnel = lib.create_material_expression(mat, unreal.MaterialExpressionFresnel, -900, 450)
+    fresnel.set_editor_property("exponent", 2.5)
+    fresnel.set_editor_property("base_reflect_fraction", 0.08)
+    color_glow = lib.create_material_expression(mat, unreal.MaterialExpressionMultiply, -600, 150)
+    lib.connect_material_expressions(color, "", color_glow, "A")
+    lib.connect_material_expressions(glow, "", color_glow, "B")
+    emissive = lib.create_material_expression(mat, unreal.MaterialExpressionMultiply, -350, 250)
+    lib.connect_material_expressions(color_glow, "", emissive, "A")
+    lib.connect_material_expressions(fresnel, "", emissive, "B")
+    opacity = lib.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -350, 500)
+    opacity.set_editor_property("const_a", 0.12)
+    opacity.set_editor_property("const_b", 0.85)
+    lib.connect_material_expressions(fresnel, "", opacity, "Alpha")
+    spec = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, -350, 700)
+    spec.set_editor_property("r", 0.9)
+    lib.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    lib.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.connect_material_property(opacity, "", unreal.MaterialProperty.MP_OPACITY)
+    lib.connect_material_property(spec, "", unreal.MaterialProperty.MP_SPECULAR)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+
+
 def _setup():
     # Use the classic FBX importer: its options (skeleton, mesh type) are what this script sets.
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
-    for step in (_make_neon, _import_diver):
+    for step in (_make_neon, _make_jelly, _import_diver):
         try:
             step()
         except Exception as error:  # one failed step must not block the other or the editor

@@ -1,0 +1,485 @@
+// Catch field (hand net, drones, living plankton/jellies/lantern fish) and the realistic heart medusa.
+// Same class as TKOceanDirector.cpp, split out to keep that file readable.
+#include "TKOceanDirector.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "HAL/PlatformTime.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "TKCatch.h"
+#include "TKEconomySubsystem.h"
+#include "TKSynth.h"
+
+namespace TKCatchLook
+{
+	constexpr int32 SpecksPer = 6;          // plankton puff = 6 glowing specks
+	constexpr int32 JellyTentacles = 6;
+	constexpr int32 JellySegments = 4;
+	constexpr int32 TentaclesPer = JellyTentacles * JellySegments;
+	constexpr int32 NumPosts = 14;          // ring of marker posts around the field
+	constexpr int32 MaxDrones = 5;
+	constexpr int32 HeartTentacles = 32;
+	constexpr int32 HeartSegments = 8;
+	constexpr float HeartSegLen = 22.f;
+	constexpr int32 OralArms = 4;
+	constexpr int32 OralSegments = 8;
+	constexpr float PullSeconds = 0.3f;     // caught animal shrinks into the net
+	const FLinearColor Plankton(0.35f, 1.f, 0.95f);
+	const FLinearColor MoonJelly(0.62f, 0.78f, 1.f);
+	const FLinearColor Gold(1.f, 0.72f, 0.2f);
+	const FLinearColor Tentacle(0.75f, 0.82f, 1.f);
+	const FLinearColor FishSkin(0.05f, 0.06f, 0.09f);
+	const FLinearColor Lure(1.f, 0.85f, 0.35f);
+	const FLinearColor Steel(0.22f, 0.25f, 0.28f);
+	const FLinearColor HeartBell(0.8f, 0.62f, 1.f);
+	const FLinearColor HeartOrgans(1.f, 0.35f, 0.75f);
+	const FLinearColor Marble(0.17f, 0.2f, 0.21f);
+
+	static FTransform Hidden(const FVector& At) { return FTransform(FQuat::Identity, At, FVector::ZeroVector); }
+
+	/** Thin cylinder from P along Dir (engine cylinder: 100 cm tall, pivot in the middle). */
+	static FTransform Segment(const FVector& P, const FVector& Dir, float Length, float Thickness)
+	{
+		return FTransform(FRotationMatrix::MakeFromZ(Dir).ToQuat(), P + Dir * (0.5f * Length), FVector(Thickness, Thickness, Length / 100.f));
+	}
+}
+
+FVector ATKOceanDirector::CatchFieldCenter() { return FVector(-2400.f, 1000.f, 0.f); } // north-west, the free gap in the station ring
+
+void ATKOceanDirector::BuildCatchField()
+{
+	using namespace TKCatchLook;
+	const int32 Cap = TKCatch::CreatureCap;
+	JellyMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKJelly.M_TKJelly"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	auto MakeJelly = [this](const FLinearColor& Color, float Glow) -> UMaterialInstanceDynamic*
+	{
+		if (!JellyMaterial)
+		{
+			return MakeColor(Color, Glow); // opaque fallback until the editor script made the material
+		}
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(JellyMaterial, this);
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mid->SetScalarParameterValue(TEXT("Glow"), Glow);
+		return Mid;
+	};
+
+	MakePool(SpeckPool, SphereMesh, Cap * SpecksPer, false)->SetMaterial(0, MakeColor(Plankton, 8.f));
+	MakePool(BellPool, SphereMesh, Cap, false)->SetMaterial(0, MakeJelly(MoonJelly, 3.f));
+	MakePool(GoldBellPool, SphereMesh, Cap, false)->SetMaterial(0, MakeJelly(Gold, 6.f));
+	MakePool(TentaclePool, CylinderMesh, Cap * TentaclesPer, false)->SetMaterial(0, MakeJelly(Tentacle, 1.5f));
+	MakePool(FishBodyPool, SphereMesh, Cap, true)->SetMaterial(0, MakeColor(FishSkin, 0.f));
+	MakePool(FishTailPool, ConeMesh, Cap, false)->SetMaterial(0, MakeColor(FishSkin, 0.f));
+	MakePool(LurePool, SphereMesh, Cap + NumPosts, false)->SetMaterial(0, MakeColor(Lure, 20.f)); // + glowing post caps
+	MakePool(DronePool, SphereMesh, MaxDrones, true)->SetMaterial(0, MakeColor(Steel, 0.3f));
+	MakePool(DroneNetPool, ConeMesh, MaxDrones, false)->SetMaterial(0, MakeJelly(FLinearColor(0.8f, 0.9f, 0.9f), 0.6f));
+	MakePool(FieldPostPool, CylinderMesh, NumPosts, true)->SetMaterial(0, MakeColor(Marble, 0.f));
+
+	const FVector Center = CatchFieldCenter();
+	for (int32 i = 0; i < NumPosts; ++i)
+	{
+		const float A = 2.f * PI * i / NumPosts;
+		const FVector Base = Center + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * CatchFieldRadius;
+		FieldPostPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 110.f), FVector(0.22f, 0.22f, 2.2f)), true, false, true);
+		LurePool->UpdateInstanceTransform(Cap + i, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 235.f), FVector(0.3f)), true, false, true);
+	}
+	FieldPostPool->MarkRenderStateDirty();
+	LurePool->MarkRenderStateDirty();
+	FieldLight->SetWorldLocation(Center + FVector(0.f, 0.f, 450.f));
+	FieldLight->SetIntensity(350.f);
+	FieldSign->SetWorldLocation(Center + (HeartLocation() - Center).GetSafeNormal2D() * CatchFieldRadius + FVector(0.f, 0.f, 300.f));
+	FieldSign->SetTextRenderColor(FColor(90, 255, 240));
+	FieldSign->SetText(FText::FromString(TEXT("FANGGRÜNDE\nKescher: Linksklick")));
+
+	// Heart medusa: translucent bell, inner layer, four glowing gonads, frilly oral arms, a curtain of tentacles.
+	Heart->SetMaterial(0, MakeJelly(HeartBell, 2.5f));
+	Heart->SetCastShadow(false);
+	HeartInner->SetMaterial(0, MakeJelly(HeartOrgans, 1.5f));
+	HeartInner->SetCastShadow(false);
+	MakePool(HeartTentaclePool, CylinderMesh, HeartTentacles * HeartSegments, false)->SetMaterial(0, MakeJelly(Tentacle, 1.2f));
+	MakePool(HeartOrganPool, SphereMesh, 4 + OralArms * OralSegments, false)->SetMaterial(0, MakeColor(HeartOrgans, 4.f));
+
+	Creatures.SetNum(Cap);
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	const int32 Start = TKCatch::MaxCreatures(Econ ? Econ->GetGearLevel(TKCatch::Gear_Bait) : 0);
+	for (int32 i = 0; i < Start; ++i)
+	{
+		SpawnCreature(Creatures[i], -100.f); // born long ago: fully grown at once
+	}
+}
+
+void ATKOceanDirector::SpawnCreature(FTKCatchCreature& C, float Time)
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	const float A = FMath::FRandRange(0.f, 2.f * PI);
+	const float R = 0.92f * CatchFieldRadius * FMath::Sqrt(FMath::FRand()); // uniform over the disc
+	C.Pos = CatchFieldCenter() + FVector(R * FMath::Cos(A), R * FMath::Sin(A), FMath::FRandRange(70.f, 260.f));
+	C.Heading = FVector(FMath::Cos(-A), FMath::Sin(-A), 0.f);
+	C.Species = TKCatch::PickSpecies(FMath::FRand(), Econ ? Econ->GetDeepestTier() : -1, Econ && Econ->HasUpgrade(TKEcon::Up_CurrentNet));
+	C.Phase = FMath::FRandRange(0.f, 2.f * PI);
+	C.Born = Time;
+	C.CaughtT = -1.f;
+	C.bAlive = true;
+}
+
+double ATKOceanDirector::CatchAt(int32 Index, const FVector& Into, int32 Streak)
+{
+	FTKCatchCreature& C = Creatures[Index];
+	C.bAlive = false;
+	C.CaughtT = 0.f;
+	C.CatchTarget = Into;
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ)
+	{
+		return 0.0;
+	}
+	if (C.Species == TKCatch::Sp_GoldJelly)
+	{
+		Synth->PlaySwarm();
+		Popup(C.Pos + FVector(0.f, 0.f, 80.f), TEXT("RAUSCH!"), TKCatchLook::Gold, 1.5f);
+	}
+	return Econ->CatchCreature(C.Species, Streak);
+}
+
+int32 ATKOceanDirector::SwingNet(const FVector& Eye, const FVector& Forward)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || Creatures.Num() == 0)
+	{
+		return 0;
+	}
+	const int32 NetLevel = Econ->GetGearLevel(TKCatch::Gear_NetSize);
+	const float Radius = TKCatch::NetRadius(NetLevel);
+	const FVector Center = Eye + Forward.GetSafeNormal() * TKCatch::NetReach(NetLevel);
+	const double Now = FPlatformTime::Seconds();
+	int32 Caught = 0;
+	double Sum = 0.0;
+	for (int32 i = 0; i < Creatures.Num(); ++i)
+	{
+		const FTKCatchCreature& C = Creatures[i];
+		const FVector D = C.Pos - Center;
+		if (C.bAlive && TKCatch::InNet(D.X, D.Y, D.Z, Radius, 50.0 * TKCatch::Species(C.Species).Size))
+		{
+			CatchStreak = (Now - LastCatchTime < TKCatch::ComboWindow) ? CatchStreak + 1 : 0;
+			LastCatchTime = Now;
+			Sum += CatchAt(i, Center, CatchStreak);
+			++Caught;
+		}
+	}
+	SpawnBubbles(Center, Caught > 0 ? 8 : 3, 0.5f * Radius);
+	if (Caught > 0)
+	{
+		Synth->PlayBuy(0, CatchStreak); // pitch climbs with the streak
+		const FString Text = Caught > 1 ? FString::Printf(TEXT("+%s  (%d)"), *TKEcon::FormatNumber(Sum), Caught) : TEXT("+") + TKEcon::FormatNumber(Sum);
+		Popup(Center + FVector(0.f, 0.f, 40.f), Text, TKCatchLook::Plankton, 1.f + 0.1f * FMath::Min(Caught, 5));
+		AddTrauma(FMath::Min(0.25f, 0.05f * Caught));
+	}
+	return Caught;
+}
+
+void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || Creatures.Num() == 0)
+	{
+		return;
+	}
+	const int32 Bait = Econ->GetGearLevel(TKCatch::Gear_Bait);
+	int32 Alive = 0;
+	int32 FreeSlot = INDEX_NONE;
+	for (int32 i = 0; i < Creatures.Num(); ++i)
+	{
+		Alive += Creatures[i].bAlive ? 1 : 0;
+		if (FreeSlot == INDEX_NONE && !Creatures[i].bAlive && Creatures[i].CaughtT < 0.f)
+		{
+			FreeSlot = i;
+		}
+	}
+	CatchSpawnTimer -= Dt;
+	if (Alive < TKCatch::MaxCreatures(Bait) && FreeSlot != INDEX_NONE && CatchSpawnTimer <= 0.f)
+	{
+		SpawnCreature(Creatures[FreeSlot], Time);
+		CatchSpawnTimer = TKCatch::SpawnInterval(Bait);
+	}
+
+	const FVector Center = CatchFieldCenter();
+	const FVector Player = PlayerLocation();
+	for (FTKCatchCreature& C : Creatures)
+	{
+		if (C.CaughtT >= 0.f)
+		{
+			C.CaughtT += Dt / TKCatchLook::PullSeconds;
+			if (C.CaughtT >= 1.f)
+			{
+				C.CaughtT = -1.f; // slot free again
+			}
+			continue;
+		}
+		if (!C.bAlive)
+		{
+			continue;
+		}
+		const bool bJelly = C.Species == TKCatch::Sp_Jelly || C.Species == TKCatch::Sp_GoldJelly;
+		const bool bShy = C.Species == TKCatch::Sp_Lantern || C.Species == TKCatch::Sp_GoldJelly;
+		// Jellies move in strokes, fish glide, plankton drifts.
+		float Speed = bJelly ? 12.f + 70.f * FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.4f + C.Phase)), 3.f)
+			: C.Species == TKCatch::Sp_Lantern ? 110.f : 30.f;
+		const float Yaw = C.Phase * 7.f + PI * FMath::PerlinNoise1D(Time * 0.12f + C.Phase * 13.f);
+		FVector Desired(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.35f * FMath::Sin(Time * 0.5f + C.Phase));
+		const FVector Away = C.Pos - Player;
+		if (bShy && Away.SizeSquared() < FMath::Square(380.f))
+		{
+			Desired = Away.GetSafeNormal(); // shy species flee: you have to corner them
+			Speed *= 2.2f;
+		}
+		const FVector Off = C.Pos - Center;
+		if (Off.Size2D() > CatchFieldRadius)
+		{
+			Desired = FVector(-Off.X, -Off.Y, 0.f).GetSafeNormal();
+		}
+		Desired.Z = C.Pos.Z < 60.f ? 0.6f : C.Pos.Z > 300.f ? -0.6f : Desired.Z;
+		const float Turn = C.Species == TKCatch::Sp_Lantern ? 3.f : 1.5f;
+		C.Heading = FMath::Lerp(C.Heading, Desired.GetSafeNormal(), FMath::Min(1.f, Dt * Turn)).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		C.Pos += C.Heading * Speed * Dt;
+	}
+	UpdateDrones(Dt, Time);
+	UpdateCatchVisuals(Time);
+}
+
+void ATKOceanDirector::UpdateDrones(float Dt, float Time)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	const int32 Want = FMath::Min(TKCatch::DroneCount(Econ ? Econ->GetGearLevel(TKCatch::Gear_Drones) : 0), TKCatchLook::MaxDrones);
+	const FVector Center = CatchFieldCenter();
+	while (Drones.Num() < Want)
+	{
+		FTKCatchDrone& D = Drones.AddDefaulted_GetRef();
+		D.Pos = Center + FVector(0.f, 0.f, 320.f);
+		D.Cooldown = 1.f;
+	}
+	Drones.SetNum(Want); // a reset takes them away again
+	for (int32 d = 0; d < Drones.Num(); ++d)
+	{
+		FTKCatchDrone& D = Drones[d];
+		D.Cooldown -= Dt;
+		if (D.Target != INDEX_NONE && !Creatures[D.Target].bAlive)
+		{
+			D.Target = INDEX_NONE;
+		}
+		if (D.Target == INDEX_NONE && D.Cooldown <= 0.f)
+		{
+			float Best = TNumericLimits<float>::Max();
+			for (int32 i = 0; i < Creatures.Num(); ++i)
+			{
+				const bool bTaken = Drones.ContainsByPredicate([i](const FTKCatchDrone& O) { return O.Target == i; });
+				const float Dist = FVector::DistSquared(Creatures[i].Pos, D.Pos);
+				if (Creatures[i].bAlive && !bTaken && Dist < Best)
+				{
+					Best = Dist;
+					D.Target = i;
+				}
+			}
+		}
+		const float A = Time * 0.4f + 2.f * PI * d / FMath::Max(1, Want);
+		const FVector Goal = D.Target != INDEX_NONE ? Creatures[D.Target].Pos : Center + FVector(450.f * FMath::Cos(A), 450.f * FMath::Sin(A), 320.f);
+		D.Pos += (Goal - D.Pos).GetClampedToMaxSize(380.f * Dt);
+		if (D.Target != INDEX_NONE && FVector::Dist(D.Pos, Goal) < TKCatch::DroneRadius)
+		{
+			DroneCatchSum += CatchAt(D.Target, D.Pos, 0);
+			SpawnBubbles(D.Pos, 4, 30.f);
+			D.Cooldown = TKCatch::DroneInterval;
+			D.Target = INDEX_NONE;
+		}
+	}
+	DronePopupTimer -= Dt;
+	if (DronePopupTimer <= 0.f)
+	{
+		DronePopupTimer = 1.f;
+		if (DroneCatchSum > 0.0 && FVector::Dist2D(PlayerLocation(), Center) < 2500.f)
+		{
+			Popup(Center + FVector(0.f, 0.f, 380.f), TEXT("Drohnen +") + TKEcon::FormatNumber(DroneCatchSum), TKCatchLook::Plankton, 0.9f);
+		}
+		DroneCatchSum = 0.0;
+	}
+}
+
+void ATKOceanDirector::UpdateCatchVisuals(float Time)
+{
+	using namespace TKCatchLook;
+	auto Flush = [this](UInstancedStaticMeshComponent* Pool)
+	{
+		Pool->BatchUpdateInstancesTransforms(0, Scratch, true, true, false);
+		Scratch.Reset();
+	};
+	// Where and how big each animal is drawn: grows in at birth, shrinks into the net when caught.
+	auto Visual = [Time](const FTKCatchCreature& C, FVector& OutPos) -> float
+	{
+		const bool bPulled = C.CaughtT >= 0.f;
+		OutPos = bPulled ? FMath::Lerp(C.Pos, C.CatchTarget, C.CaughtT) : C.Pos;
+		if (!C.bAlive && !bPulled)
+		{
+			return 0.f;
+		}
+		const float Grow = FMath::Clamp((Time - C.Born) / 0.5f, 0.f, 1.f);
+		return TKCatch::Species(C.Species).Size * Grow * (bPulled ? 1.f - C.CaughtT : 1.f);
+	};
+
+	for (const FTKCatchCreature& C : Creatures)
+	{
+		FVector P;
+		const float S = C.Species == TKCatch::Sp_Plankton ? Visual(C, P) : 0.f;
+		for (int32 k = 0; k < SpecksPer; ++k)
+		{
+			const float A = C.Phase + k * (2.f * PI / SpecksPer) + Time * 0.8f;
+			const FVector Orbit(28.f * FMath::Cos(A), 28.f * FMath::Sin(A), 14.f * FMath::Sin(A * 2.f + Time));
+			Scratch.Add(S > 0.f ? FTransform(FQuat::Identity, P + Orbit * (S * 10.f), FVector(S * (0.5f + 0.15f * (k % 3)))) : Hidden(P));
+		}
+	}
+	Flush(SpeckPool);
+
+	for (const bool bGold : { false, true })
+	{
+		for (const FTKCatchCreature& C : Creatures)
+		{
+			FVector P;
+			const bool bMine = bGold ? C.Species == TKCatch::Sp_GoldJelly : C.Species == TKCatch::Sp_Jelly;
+			const float S = bMine ? Visual(C, P) : 0.f;
+			const float Pulse = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.4f + C.Phase)), 3.f);
+			Scratch.Add(S > 0.f ? FTransform(FQuat::Identity, P, FVector(S * (1.f - 0.15f * Pulse), S * (1.f - 0.15f * Pulse), S * 0.6f * (1.f + 0.2f * Pulse))) : Hidden(P));
+		}
+		Flush(bGold ? GoldBellPool.Get() : BellPool.Get());
+	}
+
+	for (const FTKCatchCreature& C : Creatures)
+	{
+		FVector P;
+		const bool bJelly = C.Species == TKCatch::Sp_Jelly || C.Species == TKCatch::Sp_GoldJelly;
+		const float S = bJelly ? Visual(C, P) : 0.f;
+		const float RimR = 45.f * S;
+		const float SegLen = 40.f * S;
+		for (int32 t = 0; t < JellyTentacles; ++t)
+		{
+			const float A = 2.f * PI * t / JellyTentacles + C.Phase;
+			const FVector Out(FMath::Cos(A), FMath::Sin(A), 0.f);
+			const FVector Side(-Out.Y, Out.X, 0.f);
+			FVector Seg = P + Out * RimR - FVector(0.f, 0.f, 12.f * S);
+			for (int32 k = 0; k < JellySegments; ++k)
+			{
+				if (S <= 0.f)
+				{
+					Scratch.Add(Hidden(P));
+					continue;
+				}
+				const float Wave = FMath::Sin(Time * 2.f - k * 0.7f + t + C.Phase);
+				const FVector Dir = (FVector(0.f, 0.f, -1.f) - 0.5f * C.Heading + 0.35f * Wave * Side + 0.15f * Out).GetSafeNormal();
+				Scratch.Add(Segment(Seg, Dir, SegLen, 0.012f));
+				Seg += Dir * SegLen;
+			}
+		}
+	}
+	Flush(TentaclePool);
+
+	for (const FTKCatchCreature& C : Creatures)
+	{
+		FVector P;
+		const float S = C.Species == TKCatch::Sp_Lantern ? Visual(C, P) : 0.f;
+		const FQuat Rot = FRotationMatrix::MakeFromX(C.Heading).ToQuat();
+		Scratch.Add(S > 0.f ? FTransform(Rot, P, FVector(S, S * 0.45f, S * 0.55f)) : Hidden(P));
+	}
+	Flush(FishBodyPool);
+	for (const FTKCatchCreature& C : Creatures)
+	{
+		FVector P;
+		const float S = C.Species == TKCatch::Sp_Lantern ? Visual(C, P) : 0.f;
+		const FVector Back = (-C.Heading + 0.25f * FMath::Sin(Time * 9.f + C.Phase) * FVector::CrossProduct(C.Heading, FVector::UpVector)).GetSafeNormal();
+		// Cone apex points along its +Z: lay it on its side, apex into the body, fin spreading backwards.
+		Scratch.Add(S > 0.f ? FTransform(FRotationMatrix::MakeFromZ(-Back).ToQuat(), P + Back * (55.f * S), FVector(S * 0.5f, S * 0.12f, S * 0.45f)) : Hidden(P));
+	}
+	Flush(FishTailPool);
+	for (const FTKCatchCreature& C : Creatures)
+	{
+		FVector P;
+		const float S = C.Species == TKCatch::Sp_Lantern ? Visual(C, P) : 0.f;
+		const float Flicker = 0.85f + 0.15f * FMath::Sin(Time * 13.f + C.Phase);
+		Scratch.Add(S > 0.f ? FTransform(FQuat::Identity, P + C.Heading * (70.f * S) + FVector(0.f, 0.f, 45.f * S), FVector(0.18f * S * Flicker)) : Hidden(P));
+	}
+	Flush(LurePool); // only the first Cap instances: the post caps behind them stay put
+
+	for (int32 d = 0; d < MaxDrones; ++d)
+	{
+		const bool bOn = Drones.IsValidIndex(d);
+		const FVector P = bOn ? Drones[d].Pos + FVector(0.f, 0.f, 8.f * FMath::Sin(Time * 3.f + d)) : CatchFieldCenter();
+		Scratch.Add(bOn ? FTransform(FQuat::Identity, P, FVector(0.35f, 0.35f, 0.22f)) : Hidden(P));
+	}
+	Flush(DronePool);
+	for (int32 d = 0; d < MaxDrones; ++d)
+	{
+		const bool bOn = Drones.IsValidIndex(d);
+		const FVector P = bOn ? Drones[d].Pos + FVector(0.f, 0.f, 8.f * FMath::Sin(Time * 3.f + d) - 30.f) : CatchFieldCenter();
+		Scratch.Add(bOn ? FTransform(FRotator(180.f, 0.f, 0.f).Quaternion(), P, FVector(0.45f, 0.45f, 0.5f)) : Hidden(P)); // bag hangs apex-down
+	}
+	Flush(DroneNetPool);
+
+	if (bSignsDue)
+	{
+		FieldSign->SetWorldRotation(FRotator(0.f, (PlayerLocation() - FieldSign->GetComponentLocation()).Rotation().Yaw, 0.f));
+	}
+}
+
+void ATKOceanDirector::UpdateJellyHeart(float Time, float Pulse)
+{
+	using namespace TKCatchLook;
+	if (!HeartTentaclePool || HeartTentaclePool->GetInstanceCount() != HeartTentacles * HeartSegments)
+	{
+		return; // BuildCatchField has not run
+	}
+	const FVector C = Heart->GetComponentLocation();
+	const FVector S3 = Heart->GetComponentScale();
+	HeartInner->SetWorldLocation(C - FVector(0.f, 0.f, 6.f * S3.Z));
+	HeartInner->SetWorldScale3D(S3 * FVector(0.8f, 0.8f, 0.55f));
+
+	const float RimR = 48.f * S3.X;          // engine sphere radius is 50
+	const float RimZ = C.Z - 20.f * S3.Z;    // tentacles hang from the bell margin
+	for (int32 t = 0; t < HeartTentacles; ++t)
+	{
+		const float A = 2.f * PI * t / HeartTentacles;
+		const FVector Out(FMath::Cos(A), FMath::Sin(A), 0.f);
+		const FVector Side(-Out.Y, Out.X, 0.f);
+		FVector P(C.X + Out.X * RimR, C.Y + Out.Y * RimR, RimZ);
+		for (int32 k = 0; k < HeartSegments; ++k)
+		{
+			// A wave runs down each tentacle; a stroke flares them outwards.
+			const float Wave = FMath::Sin(Time * 1.7f - k * 0.55f + t * 0.9f);
+			const FVector Dir = (FVector(0.f, 0.f, -1.f) + Out * (0.12f + 0.4f * Pulse) + Side * (0.3f * Wave)).GetSafeNormal();
+			const float Thick = 0.02f * (1.f - k / float(HeartSegments + 2));
+			Scratch.Add(Segment(P, Dir, HeartSegLen, Thick));
+			P += Dir * HeartSegLen;
+		}
+	}
+	HeartTentaclePool->BatchUpdateInstancesTransforms(0, Scratch, true, true, false);
+	Scratch.Reset();
+
+	// Four horseshoe gonads seen through the bell (moon jelly), then four frilly oral arms.
+	for (int32 g = 0; g < 4; ++g)
+	{
+		const float A = HALF_PI * g + PI / 4.f;
+		const FVector At = C + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (16.f * S3.X) + FVector(0.f, 0.f, 4.f * S3.Z);
+		Scratch.Add(FTransform(FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f).Quaternion(), At, FVector(0.22f, 0.1f, 0.06f) * S3.X));
+	}
+	for (int32 Arm = 0; Arm < OralArms; ++Arm)
+	{
+		const float A = HALF_PI * Arm;
+		const FVector Out(FMath::Cos(A), FMath::Sin(A), 0.f);
+		FVector P = C - FVector(0.f, 0.f, 25.f * S3.Z);
+		for (int32 k = 0; k < OralSegments; ++k)
+		{
+			const float Wave = FMath::Sin(Time * 1.2f - k * 0.6f + Arm * 1.7f);
+			const FVector Dir = (FVector(0.f, 0.f, -1.f) + Out * (0.15f + 0.2f * Wave)).GetSafeNormal();
+			const float Frill = 1.f + 0.25f * FMath::Sin(k * 2.1f + Time * 2.f);
+			Scratch.Add(FTransform(FRotationMatrix::MakeFromZ(Dir).ToQuat(), P + Dir * 9.f, FVector(0.16f * Frill, 0.05f, 0.2f) * (1.f - k / 12.f)));
+			P += Dir * 17.f;
+		}
+	}
+	HeartOrganPool->BatchUpdateInstancesTransforms(0, Scratch, true, true, false);
+	Scratch.Reset();
+}

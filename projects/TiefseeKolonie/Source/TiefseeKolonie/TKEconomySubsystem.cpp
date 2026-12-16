@@ -1,4 +1,5 @@
 #include "TKEconomySubsystem.h"
+#include "TKCatch.h"
 
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
@@ -258,6 +259,44 @@ double UTKEconomySubsystem::CollectOrb()
 	return Gain;
 }
 
+double UTKEconomySubsystem::GetGearCost(int32 Gear) const
+{
+	return TKCatch::GearCost(Gear, GetGearLevel(Gear));
+}
+
+bool UTKEconomySubsystem::BuyGear(int32 Gear)
+{
+	if (Gear < 0 || Gear >= TKCatch::NumGear || TKCatch::IsMaxed(Gear, GetGearLevel(Gear)))
+	{
+		return false;
+	}
+	const double Cost = GetGearCost(Gear);
+	if (State.Cash < Cost)
+	{
+		return false;
+	}
+	State.Cash -= Cost;
+	if (State.Gear.Num() < TKCatch::NumGear)
+	{
+		State.Gear.SetNumZeroed(TKCatch::NumGear); // old saves have no gear
+	}
+	++State.Gear[Gear];
+	Save(true);
+	OnUpgradeBought.Broadcast(-2 - Gear); // -2.. = catch gear
+	return true;
+}
+
+double UTKEconomySubsystem::CatchCreature(int32 Species, int32 Streak)
+{
+	if (Species == TKCatch::Sp_GoldJelly)
+	{
+		return CatchSwarm(); // golden jelly = Rausch
+	}
+	const double Gain = TKCatch::CatchValue(Species, ComputeProduction(true), 1.0 + 0.5 * GetTotalOwned(), GetGearLevel(TKCatch::Gear_Value), Streak);
+	Earn(Gain);
+	return Gain;
+}
+
 double UTKEconomySubsystem::GetPlanktonForEruption() const
 {
 	const double Scale = TKEcon::MinLavaForEruption / (TKEcon::PlateMult(State.Plates) * (GetBestLava() >= TKEcon::MagmaStreamLava ? 1.5 : 1.0));
@@ -312,6 +351,7 @@ void UTKEconomySubsystem::StartRun(FTKEconomyState&& Fresh)
 	Fresh.Eruptions = State.Eruptions + 1; // a drift also ends a run (keeps wrecks unlocked)
 	Fresh.LifetimeTotal = State.LifetimeTotal;
 	Fresh.RelicMask = State.RelicMask;
+	Fresh.Gear = State.Gear;
 	Fresh.BestLava = FMath::Max3(Fresh.BestLava, Fresh.Lava, GetBestLava());
 	if (Fresh.Plates <= 0.0)
 	{

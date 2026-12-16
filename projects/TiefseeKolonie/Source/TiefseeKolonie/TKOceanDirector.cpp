@@ -17,6 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "TKCatch.h"
 #include "TKEconomySubsystem.h"
 #include "TKHUD.h"
 #include "TKSynth.h"
@@ -180,6 +181,21 @@ ATKOceanDirector::ATKOceanDirector()
 	RunePool = MakeIsm(TEXT("AtlantisRunes"));
 	RelicPool = MakeIsm(TEXT("RelicShrine"));
 	TempleLight = MakeLight(TEXT("TempleLight"), Root, 3500.f, TKLook::RuneCyan);
+	SpeckPool = MakeIsm(TEXT("CatchPlankton"));
+	BellPool = MakeIsm(TEXT("CatchJellyBells"));
+	GoldBellPool = MakeIsm(TEXT("CatchGoldBells"));
+	TentaclePool = MakeIsm(TEXT("CatchTentacles"));
+	FishBodyPool = MakeIsm(TEXT("CatchFishBodies"));
+	FishTailPool = MakeIsm(TEXT("CatchFishTails"));
+	LurePool = MakeIsm(TEXT("CatchLures"));
+	DronePool = MakeIsm(TEXT("CatchDrones"));
+	DroneNetPool = MakeIsm(TEXT("CatchDroneNets"));
+	FieldPostPool = MakeIsm(TEXT("CatchFieldPosts"));
+	HeartTentaclePool = MakeIsm(TEXT("HeartTentacles"));
+	HeartOrganPool = MakeIsm(TEXT("HeartOrgans"));
+	HeartInner = MakePart(TEXT("HeartInner"), SphereMesh, false);
+	FieldLight = MakeLight(TEXT("FieldLight"), Root, 2600.f, TKLook::OrbColor);
+	FieldSign = MakeSign(TEXT("FieldSign"));
 
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
@@ -268,7 +284,8 @@ void ATKOceanDirector::BuildGround()
 		return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
 			&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
 			&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
-			&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f;
+			&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
+			&& FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 200.f; // open water for the net
 	};
 	for (int32 i = 0; i < TKLook::RockCount + TKLook::WallRockCount; ++i)
 	{
@@ -600,6 +617,7 @@ void ATKOceanDirector::BeginPlay()
 	BuildStations();
 	BuildLandmarks();
 	BuildAtlantis();
+	BuildCatchField();
 
 	Fog->SetVolumetricFog(true);
 	Fog->SetFogHeightFalloff(0.0004f);
@@ -823,6 +841,7 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateBubbles(DeltaSeconds);
 	UpdateOrbs(DeltaSeconds, Time);
 	UpdateHeart(DeltaSeconds, Time);
+	UpdateCatchField(DeltaSeconds, Time);
 	UpdateFish(DeltaSeconds, Time);
 	UpdateWreck(DeltaSeconds, Time);
 	UpdateLandmarks(Time);
@@ -1093,12 +1112,15 @@ void ATKOceanDirector::UpdateHeart(float Dt, float Time)
 {
 	HeartPunch = FMath::Max(0.f, HeartPunch - Dt * 5.f);
 	HeartGlow = FMath::Max(0.f, HeartGlow - Dt * 3.f);
-	const float Beat = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.2f)), 8.f); // a short "lub" each cycle
-	const float Squash = HeartPunch * HeartPunch;
+	// Medusa swim stroke: a quick contraction, a slow relax. A click forces a full stroke.
+	const float Cycle = FMath::Frac(Time * 0.55f);
+	const float Contract = Cycle < 0.25f ? FMath::Sin(Cycle / 0.25f * HALF_PI) : FMath::Cos((Cycle - 0.25f) / 0.75f * HALF_PI);
+	const float Pulse = FMath::Max(0.8f * Contract, HeartPunch);
 	const float S = 1.6f * HighlightScale(Heart);
-	Heart->SetWorldLocation(HeartLocation() + FVector(0.f, 0.f, 15.f * FMath::Sin(Time * 0.9f)));
-	Heart->SetWorldScale3D(FVector(S + 0.3f * Squash + 0.1f * Beat, S + 0.3f * Squash + 0.1f * Beat, S - 0.35f * Squash + 0.06f * Beat));
-	HeartLight->SetIntensity(TKLook::HeartCandela * (0.7f + 0.3f * Beat + 2.f * HeartGlow));
+	Heart->SetWorldLocation(HeartLocation() + FVector(0.f, 0.f, 15.f * FMath::Sin(Time * 0.9f) + 12.f * Pulse));
+	Heart->SetWorldScale3D(FVector(S * (1.f - 0.14f * Pulse), S * (1.f - 0.14f * Pulse), S * 0.6f * (1.f + 0.2f * Pulse)));
+	HeartLight->SetIntensity(TKLook::HeartCandela * (0.7f + 0.3f * Pulse + 2.f * HeartGlow));
+	UpdateJellyHeart(Time, Pulse);
 }
 
 void ATKOceanDirector::SetFishActive(bool bActive)
@@ -1389,7 +1411,7 @@ void ATKOceanDirector::HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTie
 void ATKOceanDirector::HandleUpgrade(int32 UpgradeId)
 {
 	Synth->PlayUpgrade();
-	Popup(PlayerLocation() + FVector(0.f, 0.f, 120.f), FString::Printf(TEXT("%s!"), UpgradeId < 0 ? TEXT("Lava-Ader") : TKEcon::Upgrade(UpgradeId).Name), FLinearColor(0.5f, 1.f, 1.f), 1.3f);
+	Popup(PlayerLocation() + FVector(0.f, 0.f, 120.f), FString::Printf(TEXT("%s!"), UpgradeId >= 0 ? TKEcon::Upgrade(UpgradeId).Name : UpgradeId == -1 ? TEXT("Lava-Ader") : UTF8_TO_TCHAR(TKCatch::Gear(-2 - UpgradeId).Name)), FLinearColor(0.5f, 1.f, 1.f), 1.3f);
 	SpawnBubbles(Heart->GetComponentLocation(), 12, 80.f);
 	if (ATKHUD* HUD = GetTKHUD())
 	{
