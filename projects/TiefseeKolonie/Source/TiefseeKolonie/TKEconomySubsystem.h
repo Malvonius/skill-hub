@@ -74,7 +74,7 @@ public:
 	double GetDiveBonus() const { return ComputeProduction(true) * TKCatch::StationBonusSeconds; }
 	double GetLastDiveBonus() const { return LastDiveBonus; }
 	// --- Worlds and bosses (TKCatch::World) ---
-	int32 GetWorld() const { return State.World; }
+	int32 GetWorldIndex() const { return State.World; } // not GetWorld(): UObject::GetWorld() returns the UWorld
 	bool IsWorldOpen(int32 World) const { return TKCatch::WorldOpen(World, State.BossMask, State.Eruptions); }
 	bool IsBossBeaten(int32 World) const { return World >= 0 && World < TKCatch::NumWorlds && ((State.BossMask >> World) & 1) != 0; }
 	/** Travels to an open world. Ends any boss fight and its call charge. */

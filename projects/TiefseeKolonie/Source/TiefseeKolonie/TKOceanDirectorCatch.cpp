@@ -114,7 +114,7 @@ void ATKOceanDirector::LayoutFieldRing()
 	FieldSign->SetWorldLocation(Center + (HeartLocation() - Center).GetSafeNormal2D() * Radius + FVector(0.f, 0.f, 300.f));
 	const UTKEconomySubsystem* Econ = GetEconomy();
 	FieldSign->SetText(FText::FromString(FString::Printf(TEXT("%s  ·  FANGGRÜNDE  ·  Revier %d/%d\nKescher: Linksklick"),
-		UTF8_TO_TCHAR(TKCatch::World(Econ ? Econ->GetWorld() : 0).Name), Territory, MaxTerritory())));
+		UTF8_TO_TCHAR(TKCatch::World(Econ ? Econ->GetWorldIndex() : 0).Name), Territory, MaxTerritory())));
 	if (bGrew)
 	{
 		FString NewSpecies;
@@ -302,7 +302,7 @@ bool ATKOceanDirector::FireHarpoon(const FVector& Eye, const FVector& Forward)
 	}
 	if (bBossHit)
 	{
-		const int32 WorldIndex = Econ->GetWorld();
+		const int32 WorldIndex = Econ->GetWorldIndex();
 		const double Damage = TKCatch::HarpoonDamage(Econ->GetGearLevel(TKCatch::Gear_Barbs));
 		const double Reward = Econ->HitBoss(Damage);
 		BossHitTime = Now;
@@ -461,7 +461,7 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 		CatchSpawnTimer = TKCatch::SpawnInterval(Bait);
 	}
 
-	if (Econ->GetWorld() != ShownWorld)
+	if (Econ->GetWorldIndex() != ShownWorld)
 	{
 		UpdateWorldLook(); // travelled (or a save loaded): also forces the ring layout below
 	}
@@ -472,7 +472,7 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 	const FVector Center = CatchFieldCenter(LaidOutTerritory);
 	const float FieldR = CatchFieldRadius(LaidOutTerritory);
 	const FVector Player = PlayerLocation();
-	const float WorldSpeed = TKCatch::World(Econ->GetWorld()).SpeedMult;
+	const float WorldSpeed = TKCatch::World(Econ->GetWorldIndex()).SpeedMult;
 	for (FTKCatchCreature& C : Creatures)
 	{
 		if (C.CaughtT >= 0.f)
@@ -599,7 +599,7 @@ void ATKOceanDirector::UpdatePathAndMerfolk(float Time)
 void ATKOceanDirector::UpdateWorldLook()
 {
 	const UTKEconomySubsystem* Econ = GetEconomy();
-	ShownWorld = Econ ? Econ->GetWorld() : 0;
+	ShownWorld = Econ ? Econ->GetWorldIndex() : 0;
 	const TKCatch::FWorldDef& W = TKCatch::World(ShownWorld);
 	if (FloorMid)
 	{
@@ -620,7 +620,7 @@ void ATKOceanDirector::UpdateBoss(float Dt, float Time)
 		bBossShown = bActive;
 		if (bActive)
 		{
-			const TKCatch::FWorldDef& W = TKCatch::World(Econ->GetWorld());
+			const TKCatch::FWorldDef& W = TKCatch::World(Econ->GetWorldIndex());
 			BossBorn = Time;
 			BossStunnedUntil = -1.f;
 			BossAngle = FMath::FRandRange(0.f, 2.f * PI);
@@ -641,7 +641,7 @@ void ATKOceanDirector::UpdateBoss(float Dt, float Time)
 	if (bActive && Time >= BossStunnedUntil)
 	{
 		const bool bChased = FVector::Dist2D(PlayerLocation(), BossPos) < 600.f;
-		BossAngle += Dt * (bChased ? 0.55f : 0.25f) * TKCatch::World(Econ->GetWorld()).SpeedMult;
+		BossAngle += Dt * (bChased ? 0.55f : 0.25f) * TKCatch::World(Econ->GetWorldIndex()).SpeedMult;
 		const FVector Target = Center + FVector(FMath::Cos(BossAngle), FMath::Sin(BossAngle), 0.f) * (0.6f * FieldR)
 			+ FVector(0.f, 0.f, 300.f + 80.f * FMath::Sin(Time * 0.7f));
 		BossPos = FMath::VInterpTo(BossPos, Target, Dt, 2.f);
