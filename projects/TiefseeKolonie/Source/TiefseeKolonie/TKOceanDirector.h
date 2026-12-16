@@ -113,6 +113,7 @@ private:
 	void BuildGround();
 	void BuildStations();
 	void BuildLandmarks();
+	void BuildAtlantis();
 
 	// Per-frame
 	void UpdateCreatures(float Time);
@@ -126,6 +127,7 @@ private:
 	void UpdateWreck(float Dt, float Time);
 	void UpdateLandmarks(float Time);
 	void UpdateAtmosphere(float Dt);
+	void UpdateAtlantis(float Time);
 
 	// Helpers
 	void SpawnBubbles(const FVector& At, int32 Count, float Spread);
@@ -176,6 +178,13 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RockPool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> KelpPool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> OrbPool;
+	// Sunken Atlantis: plaza, rune columns, temple, column avenue, city skyline behind the cliffs
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> StonePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> ColumnPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DomePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SpirePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RunePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> TempleLight;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> TierPools;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPointLightComponent>> TierLights;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> StationBases;
@@ -185,6 +194,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> TerminalMids;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> VentMid;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MonolithMid;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RuneMid;
 	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> ConeMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;

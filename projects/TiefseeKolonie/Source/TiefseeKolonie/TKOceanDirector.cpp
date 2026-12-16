@@ -62,6 +62,12 @@ namespace TKLook
 	const FLinearColor OrbColor(0.35f, 1.f, 0.95f);
 	const FLinearColor Muted(0.45f, 0.52f, 0.58f);
 	const FLinearColor Dark(0.05f, 0.06f, 0.07f);
+	// Atlantis: pale sea-worn marble, orichalcum (copper gold) domes, cyan runes
+	const FLinearColor Marble(0.17f, 0.2f, 0.21f);
+	const FLinearColor Orichalcum(0.6f, 0.38f, 0.16f);
+	const FLinearColor RuneCyan(0.2f, 0.85f, 1.f);
+	const FVector TempleSpot(3000.f, 2900.f, 0.f);      // north-east, free quadrant
+	const FVector ColonnadeSpot(-2700.f, -2600.f, 0.f); // south-west, free quadrant
 }
 
 ATKOceanDirector::ATKOceanDirector()
@@ -163,6 +169,12 @@ ATKOceanDirector::ATKOceanDirector()
 	RockPool = MakeIsm(TEXT("Rocks"));
 	KelpPool = MakeIsm(TEXT("Kelp"));
 	OrbPool = MakeIsm(TEXT("Orbs"));
+	StonePool = MakeIsm(TEXT("AtlantisStone"));
+	ColumnPool = MakeIsm(TEXT("AtlantisColumns"));
+	DomePool = MakeIsm(TEXT("AtlantisDomes"));
+	SpirePool = MakeIsm(TEXT("AtlantisSpires"));
+	RunePool = MakeIsm(TEXT("AtlantisRunes"));
+	TempleLight = MakeLight(TEXT("TempleLight"), Root, 3500.f, TKLook::RuneCyan);
 
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
@@ -250,6 +262,8 @@ void ATKOceanDirector::BuildGround()
 			}
 		}
 		return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
+			&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
+			&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
 			&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f;
 	};
 	for (int32 i = 0; i < TKLook::RockCount + TKLook::WallRockCount; ++i)
@@ -376,6 +390,166 @@ void ATKOceanDirector::BuildLandmarks()
 	Orbs.SetNum(TKLook::OrbCount);
 }
 
+void ATKOceanDirector::BuildAtlantis()
+{
+	// The colony grows in the ruins of a sunken city. All static: built once, only the runes pulse.
+	auto Prep = [](UInstancedStaticMeshComponent* Pool, UStaticMesh* Mesh, bool bCollide, UMaterialInstanceDynamic* Mid)
+	{
+		Pool->SetStaticMesh(Mesh);
+		Pool->ClearInstances();
+		Pool->SetCollisionProfileName(bCollide ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+		Pool->SetCastShadow(bCollide);
+		Pool->SetMaterial(0, Mid);
+	};
+	Prep(StonePool, CubeMesh, true, MakeColor(TKLook::Marble));
+	Prep(ColumnPool, CylinderMesh, true, MakeColor(TKLook::Marble));
+	Prep(DomePool, SphereMesh, true, MakeColor(TKLook::Orichalcum, 0.3f));
+	Prep(SpirePool, ConeMesh, false, MakeColor(TKLook::Marble * 0.8f));
+	RuneMid = MakeColor(TKLook::RuneCyan, 3.f);
+	Prep(RunePool, CubeMesh, false, RuneMid);
+
+	// Basic shapes are 100 cm and centered: Size is in cm, Center is the middle of the part.
+	auto Put = [](UInstancedStaticMeshComponent* Pool, const FVector& Center, const FVector& Size, float Yaw = 0.f, float Pitch = 0.f)
+	{
+		Pool->AddInstance(FTransform(FRotator(Pitch, Yaw, 0.f), Center, Size / 100.f));
+	};
+	auto Column = [&](const FVector& Foot, float Height, float Radius, bool bRune)
+	{
+		Put(StonePool, Foot + FVector(0.f, 0.f, 10.f), FVector(Radius * 2.6f, Radius * 2.6f, 20.f));
+		Put(ColumnPool, Foot + FVector(0.f, 0.f, 20.f + Height * 0.5f), FVector(Radius * 2.f, Radius * 2.f, Height));
+		Put(StonePool, Foot + FVector(0.f, 0.f, 30.f + Height), FVector(Radius * 2.8f, Radius * 2.8f, 20.f));
+		if (bRune)
+		{
+			Put(RunePool, Foot + FVector(0.f, 0.f, 20.f + Height * 0.62f), FVector(Radius * 2.15f, Radius * 2.15f, 8.f)); // glowing band
+		}
+	};
+	FRandomStream Rng(77);
+
+	// 1. Heart plaza: three rings of worn slabs, then 16 rune columns (never in line with a station).
+	for (int32 Ring = 0; Ring < 3; ++Ring)
+	{
+		const int32 Count = 10 + Ring * 8;
+		const float R = 300.f + Ring * 260.f;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float A = 2.f * PI * i / Count + Ring * 0.2f;
+			Put(StonePool, FVector(R * FMath::Cos(A), R * FMath::Sin(A), 2.f), FVector(240.f, 2.f * PI * R / Count * 0.92f, 4.f + Rng.FRandRange(0.f, 2.f)), FMath::RadiansToDegrees(A));
+		}
+	}
+	for (int32 i = 0; i < 16; ++i)
+	{
+		const float A = FMath::DegreesToRadians(11.25f + 22.5f * i);
+		Column(FVector(1050.f * FMath::Cos(A), 1050.f * FMath::Sin(A), 0.f), i % 3 == 0 ? 180.f : 340.f, 28.f, i % 3 != 0);
+	}
+
+	// 2. Temple of the deep (north-east): stepped platform, a stair toward the heart, 8 columns, roof, dome, spire.
+	const FVector T = TKLook::TempleSpot;
+	for (int32 Level = 0; Level < 3; ++Level)
+	{
+		const float Half = 700.f - 150.f * Level;
+		Put(StonePool, T + FVector(0.f, 0.f, 40.f + 80.f * Level), FVector(2.f * Half, 2.f * Half, 80.f));
+	}
+	const FVector ToHeart = (-T).GetSafeNormal2D();
+	const float StairYaw = ToHeart.Rotation().Yaw;
+	for (int32 Step = 0; Step < 6; ++Step) // 40 cm steps: walkable without jumping
+	{
+		const float Outer = 1030.f - 60.f * Step;
+		const float Height = 40.f * (Step + 1);
+		Put(StonePool, T + ToHeart * (400.f + Outer) * 0.5f + FVector(0.f, 0.f, Height * 0.5f), FVector(Outer - 400.f, 340.f, Height), StairYaw);
+	}
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float A = 2.f * PI * i / 8.f + PI / 8.f;
+		Column(T + FVector(300.f * FMath::Cos(A), 300.f * FMath::Sin(A), 240.f), 380.f, 30.f, true);
+	}
+	Put(RunePool, T + FVector(0.f, 0.f, 652.f), FVector(700.f, 700.f, 6.f)); // glowing ceiling
+	Put(StonePool, T + FVector(0.f, 0.f, 680.f), FVector(780.f, 780.f, 50.f));
+	Put(DomePool, T + FVector(0.f, 0.f, 760.f), FVector(560.f, 560.f, 380.f));
+	Put(SpirePool, T + FVector(0.f, 0.f, 1080.f), FVector(70.f, 70.f, 320.f));
+	TempleLight->SetWorldLocation(T + FVector(0.f, 0.f, 450.f));
+
+	// 3. Avenue of columns (south-west): two rows leading toward the heart, half of them broken or fallen,
+	//    a gate at the far end and a statue of the old sea king.
+	const FVector C = TKLook::ColonnadeSpot;
+	const FVector Axis = (-C).GetSafeNormal2D();
+	const FVector Side(-Axis.Y, Axis.X, 0.f);
+	const float AxisYaw = Axis.Rotation().Yaw;
+	for (int32 Row = -1; Row <= 1; Row += 2)
+	{
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const FVector Foot = C + Axis * (-900.f + 360.f * i) + Side * (260.f * Row);
+			const int32 Kind = Rng.RandRange(0, 5);
+			if (Kind == 0) // fallen: shaft lies next to its base
+			{
+				Put(StonePool, Foot + FVector(0.f, 0.f, 10.f), FVector(70.f, 70.f, 20.f));
+				Put(ColumnPool, Foot + Side * (Row * 90.f) + Axis * 140.f + FVector(0.f, 0.f, 26.f), FVector(52.f, 52.f, 300.f), AxisYaw + Rng.FRandRange(-25.f, 25.f), 90.f);
+			}
+			else
+			{
+				Column(Foot, Kind <= 2 ? Rng.FRandRange(100.f, 220.f) : 400.f, 26.f, Kind == 5);
+			}
+		}
+	}
+	const FVector Gate = C + Axis * -1150.f;
+	for (int32 Row = -1; Row <= 1; Row += 2)
+	{
+		Column(Gate + Side * (230.f * Row), 520.f, 36.f, true);
+	}
+	Put(StonePool, Gate + FVector(0.f, 0.f, 590.f), FVector(80.f, 600.f, 60.f), AxisYaw);
+	Put(RunePool, Gate + FVector(0.f, 0.f, 560.f), FVector(84.f, 420.f, 8.f), AxisYaw);
+	const FVector Statue = C + Axis * 1250.f;
+	Put(StonePool, Statue + FVector(0.f, 0.f, 60.f), FVector(160.f, 160.f, 120.f), AxisYaw);
+	Put(ColumnPool, Statue + FVector(0.f, 0.f, 260.f), FVector(80.f, 80.f, 280.f));
+	Put(DomePool, Statue + FVector(0.f, 0.f, 440.f), FVector(70.f, 70.f, 80.f)); // crowned head
+	Put(SpirePool, Statue + FVector(0.f, 0.f, 560.f), FVector(30.f, 30.f, 160.f)); // trident tip
+	Put(RunePool, Statue + Axis * 82.f + FVector(0.f, 0.f, 60.f), FVector(4.f, 90.f, 50.f), AxisYaw); // glyph on the pedestal
+
+	// 4. Sunken city skyline behind the cliffs: towers with lit windows, domes and spires in the fog.
+	for (int32 i = 0; i < 36; ++i)
+	{
+		const float A = 2.f * PI * i / 36.f + Rng.FRandRange(-0.05f, 0.05f);
+		const FVector Dir(FMath::Cos(A), FMath::Sin(A), 0.f);
+		const FVector Base = Dir * Rng.FRandRange(6300.f, 6900.f);
+		const float Width = Rng.FRandRange(300.f, 700.f);
+		const float Height = Rng.FRandRange(1300.f, 3800.f);
+		Put(ColumnPool, Base + FVector(0.f, 0.f, Height * 0.5f), FVector(Width, Width, Height));
+		if (i % 3 == 0)
+		{
+			Put(DomePool, Base + FVector(0.f, 0.f, Height), FVector(Width * 1.1f, Width * 1.1f, Width * 0.8f));
+		}
+		else
+		{
+			Put(SpirePool, Base + FVector(0.f, 0.f, Height + Width * 0.6f), FVector(Width * 0.8f, Width * 0.8f, Width * 1.2f));
+		}
+		const int32 Windows = Rng.RandRange(1, 4);
+		for (int32 w = 0; w < Windows; ++w) // window slits facing the plaza, so they glow through the fog
+		{
+			const float Z = Height * Rng.FRandRange(0.35f, 0.9f);
+			Put(RunePool, Base - Dir * (Width * 0.5f) + FVector(0.f, 0.f, Z), FVector(20.f, Width * 0.25f, 60.f), FMath::RadiansToDegrees(A));
+		}
+	}
+	for (int32 i = 0; i < 6; ++i) // giant half-buried domes far away
+	{
+		const float A = 2.f * PI * (i + 0.5f) / 6.f;
+		Put(DomePool, FVector(7600.f * FMath::Cos(A), 7600.f * FMath::Sin(A), 0.f), FVector(2600.f, 2600.f, 1800.f));
+	}
+	StonePool->MarkRenderStateDirty();
+}
+
+void ATKOceanDirector::UpdateAtlantis(float Time)
+{
+	// The old runes wake as the colony grows deeper.
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	const float Wake = 1.f + 0.6f * (Econ ? FMath::Max(0, Econ->GetDeepestTier() + 1) : 0);
+	const float Pulse = 0.8f + 0.2f * FMath::Sin(Time * 1.2f);
+	if (RuneMid)
+	{
+		RuneMid->SetScalarParameterValue(TEXT("Glow"), Wake * Pulse * 1.5f);
+	}
+	TempleLight->SetIntensity(250.f * Wake * Pulse);
+}
+
 void ATKOceanDirector::BeginPlay()
 {
 	Super::BeginPlay();
@@ -404,6 +578,7 @@ void ATKOceanDirector::BeginPlay()
 	BuildGround();
 	BuildStations();
 	BuildLandmarks();
+	BuildAtlantis();
 
 	Fog->SetVolumetricFog(true);
 	Fog->SetFogHeightFalloff(0.0004f);
@@ -622,6 +797,7 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateWreck(DeltaSeconds, Time);
 	UpdateLandmarks(Time);
 	UpdateAtmosphere(DeltaSeconds);
+	UpdateAtlantis(Time);
 	if (const ATKHUD* HUD = GetTKHUD())
 	{
 		const float Volume = FMath::Clamp(HUD->SoundVolume, 0.f, 1.f);
