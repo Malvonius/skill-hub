@@ -3,6 +3,8 @@
 Creates, only when missing:
   /Game/Diver2/SK_DiverArms, A_Idle, A_Walk, A_Press, A_Swing   from Tools/Art/*.fbx (made by Tools/Blender/make_diver_arms.py)
   /Game/Tiefsee/M_TKNeon                               glowing material: Color (vector) + Glow (scalar) -> emissive
+  /Game/Tiefsee/M_TKVertex                             vertex-colour material for the sea props: VertexColor * Color
+  /Game/Props/SM_ReefFish, SM_Crab, SM_Coral, ...      from Tools/Art/Props/*.fbx (made by Tools/Blender/make_sea_props.py)
 The C++ code loads these by path and falls back to simple shapes and the engine material when they are missing.
 Delete an asset to have it re-created at the next editor start.
 """
@@ -14,16 +16,18 @@ ART_DIR = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.p
 DIVER_DIR = "/Game/Diver2"  # v2: glove hands with fingers; a new folder so old imports never shadow it
 LOOK_DIR = "/Game/Tiefsee"
 ANIMS = ("A_Idle", "A_Walk", "A_Press", "A_Swing")
+PROPS_DIR = "/Game/Props"
+PROPS = ("SM_ReefFish", "SM_Crab", "SM_Coral", "SM_FanCoral", "SM_BrainCoral", "SM_Anemone", "SM_SeaGrass", "SM_Starfish")
 
 
-def _import(fbx_name, dest_name, options):
+def _import(fbx_name, dest_name, options, dest_dir=DIVER_DIR):
     path = os.path.join(ART_DIR, fbx_name)
     if not os.path.isfile(path):
-        unreal.log_warning(f"Tiefsee: {path} missing, run Tools/Blender/make_diver_arms.py")
+        unreal.log_warning(f"Tiefsee: {path} missing, run the scripts in Tools/Blender")
         return []
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", path)
-    task.set_editor_property("destination_path", DIVER_DIR)
+    task.set_editor_property("destination_path", dest_dir)
     task.set_editor_property("destination_name", dest_name)
     task.set_editor_property("automated", True)
     task.set_editor_property("replace_existing", True)
@@ -70,6 +74,51 @@ def _import_diver():
                     break
         if not assets.does_asset_exist(target):
             unreal.log_warning(f"Tiefsee: animation {anim} not imported")
+
+
+def _import_props():
+    for name in PROPS:
+        if unreal.EditorAssetLibrary.does_asset_exist(f"{PROPS_DIR}/{name}"):
+            continue
+        ui = unreal.FbxImportUI()
+        ui.set_editor_property("import_mesh", True)
+        ui.set_editor_property("import_as_skeletal", False)
+        ui.set_editor_property("import_materials", False)
+        ui.set_editor_property("import_textures", False)
+        ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH)
+        ui.static_mesh_import_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+        ui.static_mesh_import_data.set_editor_property("combine_meshes", True)
+        _import(os.path.join("Props", f"{name}.fbx"), name, ui, PROPS_DIR)
+
+
+def _make_vertex():
+    """Opaque material for the sea props: their colours are painted into the vertices."""
+    path = f"{LOOK_DIR}/M_TKVertex"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        return
+    lib = unreal.MaterialEditingLibrary
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_TKVertex", LOOK_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    vcol = lib.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -700, 0)
+    color = lib.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -700, 200)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    base = lib.create_material_expression(mat, unreal.MaterialExpressionMultiply, -400, 100)
+    lib.connect_material_expressions(vcol, "", base, "A")
+    lib.connect_material_expressions(color, "", base, "B")
+    glow = lib.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -700, 400)
+    glow.set_editor_property("parameter_name", "Glow")
+    glow.set_editor_property("default_value", 0.0)
+    emissive = lib.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, 300)
+    lib.connect_material_expressions(base, "", emissive, "A")
+    lib.connect_material_expressions(glow, "", emissive, "B")
+    rough = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, -200, 500)
+    rough.set_editor_property("r", 0.6)
+    lib.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    lib.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
 
 
 def _make_neon():
@@ -140,7 +189,7 @@ def _make_jelly():
 def _setup():
     # Use the classic FBX importer: its options (skeleton, mesh type) are what this script sets.
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
-    for step in (_make_neon, _make_jelly, _import_diver):
+    for step in (_make_neon, _make_jelly, _make_vertex, _import_diver, _import_props):
         try:
             step()
         except Exception as error:  # one failed step must not block the other or the editor

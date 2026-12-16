@@ -196,6 +196,12 @@ ATKOceanDirector::ATKOceanDirector()
 	HeartInner = MakePart(TEXT("HeartInner"), SphereMesh, false);
 	FieldLight = MakeLight(TEXT("FieldLight"), Root, 2600.f, TKLook::OrbColor);
 	FieldSign = MakeSign(TEXT("FieldSign"));
+	DecoFishPool = MakeIsm(TEXT("DecoFish"));
+	CrabPool = MakeIsm(TEXT("DecoCrabs"));
+	for (int32 i = 0; i < NumPlantKinds; ++i)
+	{
+		PlantPools.Add(MakeIsm(*FString::Printf(TEXT("DecoPlants%d"), i)));
+	}
 
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
@@ -258,6 +264,22 @@ FVector ATKOceanDirector::VolcanoLocation() { return FVector(3300.f, -2500.f, 50
 FVector ATKOceanDirector::VentLocation() { return FVector(2550.f, -1930.f, 90.f); }
 FVector ATKOceanDirector::MonolithLocation() { return FVector(-3200.f, 2500.f, 400.f); }
 
+bool ATKOceanDirector::IsOpenFloor(const FVector& P)
+{
+	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
+	{
+		if (FVector::Dist2D(P, StationAnchor(Tier)) < 800.f)
+		{
+			return false;
+		}
+	}
+	return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
+		&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
+		&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
+		&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
+		&& FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 200.f; // open water for the net
+}
+
 void ATKOceanDirector::BuildGround()
 {
 	Floor->SetWorldLocation(FVector(0.f, 0.f, -50.f));
@@ -272,21 +294,6 @@ void ATKOceanDirector::BuildGround()
 	MakePool(RockPool, SphereMesh, TKLook::RockCount + TKLook::WallRockCount, true);
 	RockPool->SetMaterial(0, MakeColor(TKLook::Basalt));
 	FRandomStream Rng(42);
-	auto FarFromLandmarks = [](const FVector& P)
-	{
-		for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
-		{
-			if (FVector::Dist2D(P, StationAnchor(Tier)) < 800.f)
-			{
-				return false;
-			}
-		}
-		return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
-			&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
-			&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
-			&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
-			&& FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 200.f; // open water for the net
-	};
 	for (int32 i = 0; i < TKLook::RockCount + TKLook::WallRockCount; ++i)
 	{
 		const bool bWall = i >= TKLook::RockCount;
@@ -297,7 +304,7 @@ void ATKOceanDirector::BuildGround()
 			const float A = Rng.FRandRange(0.f, 2.f * PI);
 			const float R = bWall ? Rng.FRandRange(5400.f, 6000.f) : Rng.FRandRange(1000.f, 4800.f);
 			P = FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.f);
-		} while (!bWall && !FarFromLandmarks(P) && ++Tries < 20);
+		} while (!bWall && !IsOpenFloor(P) && ++Tries < 20);
 		const FVector Scale = bWall
 			? FVector(Rng.FRandRange(8.f, 14.f), Rng.FRandRange(8.f, 14.f), Rng.FRandRange(6.f, 12.f))
 			: FVector(Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(0.6f, 2.5f));
@@ -316,7 +323,7 @@ void ATKOceanDirector::BuildGround()
 			const float A = Rng.FRandRange(0.f, 2.f * PI);
 			const float R = Rng.FRandRange(600.f, 5200.f);
 			K.Base = FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.f);
-		} while (!FarFromLandmarks(K.Base) && ++Tries < 20);
+		} while (!IsOpenFloor(K.Base) && ++Tries < 20);
 		K.Height = Rng.FRandRange(2.f, 7.f);
 		K.Phase = Rng.FRandRange(0.f, 2.f * PI);
 	}
@@ -618,6 +625,7 @@ void ATKOceanDirector::BeginPlay()
 	BuildLandmarks();
 	BuildAtlantis();
 	BuildCatchField();
+	BuildDecor();
 
 	Fog->SetVolumetricFog(true);
 	Fog->SetFogHeightFalloff(0.0004f);
@@ -842,6 +850,7 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateOrbs(DeltaSeconds, Time);
 	UpdateHeart(DeltaSeconds, Time);
 	UpdateCatchField(DeltaSeconds, Time);
+	UpdateDecor(DeltaSeconds, Time);
 	UpdateFish(DeltaSeconds, Time);
 	UpdateWreck(DeltaSeconds, Time);
 	UpdateLandmarks(Time);
