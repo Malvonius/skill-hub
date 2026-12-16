@@ -36,6 +36,14 @@ namespace TKCatchLook
 	const FLinearColor HeartOrgans(1.f, 0.35f, 0.75f);
 	const FLinearColor Marble(0.17f, 0.2f, 0.21f);
 
+	// Catchable floor and reef animals use the Blender sea props (fallback: tinted engine spheres).
+	struct FPropSpecies { int32 Species; const TCHAR* Path; float MeshScale; FVector FallbackScale; FLinearColor FallbackColor; };
+	const FPropSpecies PropSpecies[3] = {
+		{ TKCatch::Sp_Starfish, TEXT("/Game/Props/SM_Starfish.SM_Starfish"), 1.6f, FVector(1.2f, 1.2f, 0.25f), FLinearColor(1.f, 0.45f, 0.12f) },
+		{ TKCatch::Sp_Crab, TEXT("/Game/Props/SM_Crab.SM_Crab"), 1.f, FVector(1.f, 1.4f, 0.5f), FLinearColor(0.85f, 0.3f, 0.1f) },
+		{ TKCatch::Sp_ReefFish, TEXT("/Game/Props/SM_ReefFish.SM_ReefFish"), 1.f, FVector(1.f, 0.3f, 0.45f), FLinearColor(0.2f, 0.45f, 0.8f) },
+	};
+
 	static FTransform Hidden(const FVector& At) { return FTransform(FQuat::Identity, At, FVector::ZeroVector); }
 
 	/** Thin cylinder from P along Dir (engine cylinder: 100 cm tall, pivot in the middle). */
@@ -45,7 +53,61 @@ namespace TKCatchLook
 	}
 }
 
-FVector ATKOceanDirector::CatchFieldCenter() { return FVector(-2400.f, 1000.f, 0.f); } // north-west, the free gap in the station ring
+FVector ATKOceanDirector::CatchFieldCenter(int32 Territory)
+{
+	const FVector Base(-2400.f, 1000.f, 0.f); // north-west, the free gap in the station ring
+	return Base + Base.GetSafeNormal2D() * static_cast<float>(TKCatch::FieldShift(Territory));
+}
+
+float ATKOceanDirector::CatchFieldRadius(int32 Territory) { return static_cast<float>(TKCatch::FieldRadius(Territory)); }
+
+int32 ATKOceanDirector::MaxTerritory() { return TKCatch::Gear(TKCatch::Gear_Territory).MaxLevel; }
+
+int32 ATKOceanDirector::CurrentTerritory() const
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	return Econ ? FMath::Clamp(Econ->GetGearLevel(TKCatch::Gear_Territory), 0, MaxTerritory()) : 0;
+}
+
+void ATKOceanDirector::LayoutFieldRing()
+{
+	using namespace TKCatchLook;
+	const int32 Territory = CurrentTerritory();
+	const bool bGrew = LaidOutTerritory >= 0 && Territory > LaidOutTerritory;
+	LaidOutTerritory = Territory;
+	const FVector Center = CatchFieldCenter(Territory);
+	const float Radius = CatchFieldRadius(Territory);
+	const int32 Cap = TKCatch::CreatureCap;
+	for (int32 i = 0; i < NumPosts; ++i)
+	{
+		const float A = 2.f * PI * i / NumPosts;
+		const FVector Base = Center + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Radius;
+		FieldPostPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 110.f), FVector(0.22f, 0.22f, 2.2f)), true, false, true);
+		LurePool->UpdateInstanceTransform(Cap + i, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 235.f), FVector(0.3f)), true, false, true);
+		if (bGrew)
+		{
+			SpawnBubbles(Base + FVector(0.f, 0.f, 60.f), 3, 40.f);
+		}
+	}
+	FieldPostPool->MarkRenderStateDirty();
+	LurePool->MarkRenderStateDirty();
+	FieldLight->SetWorldLocation(Center + FVector(0.f, 0.f, 450.f));
+	FieldLight->SetAttenuationRadius(2600.f + 200.f * Territory);
+	FieldSign->SetWorldLocation(Center + (HeartLocation() - Center).GetSafeNormal2D() * Radius + FVector(0.f, 0.f, 300.f));
+	FieldSign->SetText(FText::FromString(FString::Printf(TEXT("FANGGRÜNDE  ·  Revier %d/%d\nKescher: Linksklick"), Territory, MaxTerritory())));
+	if (bGrew)
+	{
+		FString NewSpecies;
+		for (int32 i = 0; i < TKCatch::NumSpecies; ++i)
+		{
+			if (TKCatch::Species(i).MinTerritory == Territory)
+			{
+				NewSpecies = UTF8_TO_TCHAR(TKCatch::Species(i).Name);
+			}
+		}
+		Popup(Center + FVector(0.f, 0.f, 420.f), NewSpecies.IsEmpty() ? FString(TEXT("Revier wächst!")) : TEXT("Revier wächst!  Neu: ") + NewSpecies, Plankton, 1.4f);
+	}
+}
 
 void ATKOceanDirector::BuildCatchField()
 {
@@ -75,21 +137,18 @@ void ATKOceanDirector::BuildCatchField()
 	MakePool(DroneNetPool, ConeMesh, MaxDrones, false)->SetMaterial(0, MakeJelly(FLinearColor(0.8f, 0.9f, 0.9f), 0.6f));
 	MakePool(FieldPostPool, CylinderMesh, NumPosts, true)->SetMaterial(0, MakeColor(Marble, 0.f));
 
-	const FVector Center = CatchFieldCenter();
-	for (int32 i = 0; i < NumPosts; ++i)
+	UMaterialInterface* VertexMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKVertex.M_TKVertex"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UInstancedStaticMeshComponent* PropPools[3] = { StarCatchPool, CrabCatchPool, ReefCatchPool };
+	for (int32 k = 0; k < 3; ++k)
 	{
-		const float A = 2.f * PI * i / NumPosts;
-		const FVector Base = Center + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * CatchFieldRadius;
-		FieldPostPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 110.f), FVector(0.22f, 0.22f, 2.2f)), true, false, true);
-		LurePool->UpdateInstanceTransform(Cap + i, FTransform(FQuat::Identity, Base + FVector(0.f, 0.f, 235.f), FVector(0.3f)), true, false, true);
+		UStaticMesh* Mesh = VertexMat ? LoadObject<UStaticMesh>(nullptr, PropSpecies[k].Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+		MakePool(PropPools[k], Mesh ? Mesh : SphereMesh.Get(), Cap, true)->SetMaterial(0, Mesh ? VertexMat : static_cast<UMaterialInterface*>(MakeColor(PropSpecies[k].FallbackColor)));
+		CatchLift[k] = Mesh || k == 2 ? 0.f : 50.f; // fish swim at their centre; fallback floor spheres sit on the sand
 	}
-	FieldPostPool->MarkRenderStateDirty();
-	LurePool->MarkRenderStateDirty();
-	FieldLight->SetWorldLocation(Center + FVector(0.f, 0.f, 450.f));
 	FieldLight->SetIntensity(350.f);
-	FieldSign->SetWorldLocation(Center + (HeartLocation() - Center).GetSafeNormal2D() * CatchFieldRadius + FVector(0.f, 0.f, 300.f));
 	FieldSign->SetTextRenderColor(FColor(90, 255, 240));
-	FieldSign->SetText(FText::FromString(TEXT("FANGGRÜNDE\nKescher: Linksklick")));
+	LaidOutTerritory = -1;
+	LayoutFieldRing();
 
 	// Heart medusa: translucent bell, inner layer, four glowing gonads, frilly oral arms, a curtain of tentacles.
 	Heart->SetMaterial(0, MakeJelly(HeartBell, 2.5f));
@@ -112,10 +171,12 @@ void ATKOceanDirector::SpawnCreature(FTKCatchCreature& C, float Time)
 {
 	const UTKEconomySubsystem* Econ = GetEconomy();
 	const float A = FMath::FRandRange(0.f, 2.f * PI);
-	const float R = 0.92f * CatchFieldRadius * FMath::Sqrt(FMath::FRand()); // uniform over the disc
-	C.Pos = CatchFieldCenter() + FVector(R * FMath::Cos(A), R * FMath::Sin(A), FMath::FRandRange(70.f, 260.f));
+	const int32 Territory = CurrentTerritory();
+	const float R = 0.92f * CatchFieldRadius(Territory) * FMath::Sqrt(FMath::FRand()); // uniform over the disc
+	C.Species = TKCatch::PickSpecies(FMath::FRand(), Territory, Econ && Econ->HasUpgrade(TKEcon::Up_CurrentNet));
+	const bool bFloor = TKCatch::Species(C.Species).bFloor;
+	C.Pos = CatchFieldCenter(Territory) + FVector(R * FMath::Cos(A), R * FMath::Sin(A), bFloor ? 0.f : FMath::FRandRange(70.f, 260.f));
 	C.Heading = FVector(FMath::Cos(-A), FMath::Sin(-A), 0.f);
-	C.Species = TKCatch::PickSpecies(FMath::FRand(), Econ ? Econ->GetDeepestTier() : -1, Econ && Econ->HasUpgrade(TKEcon::Up_CurrentNet));
 	C.Phase = FMath::FRandRange(0.f, 2.f * PI);
 	C.Born = Time;
 	C.CaughtT = -1.f;
@@ -202,7 +263,12 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 		CatchSpawnTimer = TKCatch::SpawnInterval(Bait);
 	}
 
-	const FVector Center = CatchFieldCenter();
+	if (CurrentTerritory() != LaidOutTerritory)
+	{
+		LayoutFieldRing(); // Revier bought (or a fresh save loaded)
+	}
+	const FVector Center = CatchFieldCenter(LaidOutTerritory);
+	const float FieldR = CatchFieldRadius(LaidOutTerritory);
 	const FVector Player = PlayerLocation();
 	for (FTKCatchCreature& C : Creatures)
 	{
@@ -220,10 +286,12 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 			continue;
 		}
 		const bool bJelly = C.Species == TKCatch::Sp_Jelly || C.Species == TKCatch::Sp_GoldJelly;
-		const bool bShy = C.Species == TKCatch::Sp_Lantern || C.Species == TKCatch::Sp_GoldJelly;
-		// Jellies move in strokes, fish glide, plankton drifts.
+		const bool bShy = C.Species == TKCatch::Sp_Lantern || C.Species == TKCatch::Sp_GoldJelly || C.Species == TKCatch::Sp_Crab || C.Species == TKCatch::Sp_ReefFish;
+		const bool bFloor = TKCatch::Species(C.Species).bFloor;
+		// Jellies move in strokes, fish glide, plankton drifts, starfish creep, crabs scuttle.
 		float Speed = bJelly ? 12.f + 70.f * FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.4f + C.Phase)), 3.f)
-			: C.Species == TKCatch::Sp_Lantern ? 110.f : 30.f;
+			: C.Species == TKCatch::Sp_Lantern ? 110.f : C.Species == TKCatch::Sp_ReefFish ? 150.f
+			: C.Species == TKCatch::Sp_Starfish ? 4.f : C.Species == TKCatch::Sp_Crab ? 40.f : 30.f;
 		const float Yaw = C.Phase * 7.f + PI * FMath::PerlinNoise1D(Time * 0.12f + C.Phase * 13.f);
 		FVector Desired(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.35f * FMath::Sin(Time * 0.5f + C.Phase));
 		const FVector Away = C.Pos - Player;
@@ -233,14 +301,18 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 			Speed *= 2.2f;
 		}
 		const FVector Off = C.Pos - Center;
-		if (Off.Size2D() > CatchFieldRadius)
+		if (Off.Size2D() > FieldR)
 		{
 			Desired = FVector(-Off.X, -Off.Y, 0.f).GetSafeNormal();
 		}
-		Desired.Z = C.Pos.Z < 60.f ? 0.6f : C.Pos.Z > 300.f ? -0.6f : Desired.Z;
-		const float Turn = C.Species == TKCatch::Sp_Lantern ? 3.f : 1.5f;
+		Desired.Z = bFloor ? 0.f : C.Pos.Z < 60.f ? 0.6f : C.Pos.Z > 300.f ? -0.6f : Desired.Z;
+		const float Turn = C.Species == TKCatch::Sp_Lantern || C.Species == TKCatch::Sp_ReefFish ? 3.f : 1.5f;
 		C.Heading = FMath::Lerp(C.Heading, Desired.GetSafeNormal(), FMath::Min(1.f, Dt * Turn)).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		C.Pos += C.Heading * Speed * Dt;
+		if (bFloor)
+		{
+			C.Pos.Z = 0.f; // stays on the sand
+		}
 	}
 	UpdateDrones(Dt, Time);
 	UpdateCatchVisuals(Time);
@@ -250,7 +322,7 @@ void ATKOceanDirector::UpdateDrones(float Dt, float Time)
 {
 	UTKEconomySubsystem* Econ = GetEconomy();
 	const int32 Want = FMath::Min(TKCatch::DroneCount(Econ ? Econ->GetGearLevel(TKCatch::Gear_Drones) : 0), TKCatchLook::MaxDrones);
-	const FVector Center = CatchFieldCenter();
+	const FVector Center = CatchFieldCenter(LaidOutTerritory);
 	while (Drones.Num() < Want)
 	{
 		FTKCatchDrone& D = Drones.AddDefaulted_GetRef();
@@ -404,6 +476,29 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 		Scratch.Add(S > 0.f ? FTransform(FQuat::Identity, P + C.Heading * (70.f * S) + FVector(0.f, 0.f, 45.f * S), FVector(0.18f * S * Flicker)) : Hidden(P));
 	}
 	Flush(LurePool); // only the first Cap instances: the post caps behind them stay put
+
+	UInstancedStaticMeshComponent* PropPools[3] = { StarCatchPool, CrabCatchPool, ReefCatchPool };
+	for (int32 k = 0; k < 3; ++k)
+	{
+		const FPropSpecies& Def = PropSpecies[k];
+		const bool bFallback = PropPools[k]->GetStaticMesh() == SphereMesh;
+		for (const FTKCatchCreature& C : Creatures)
+		{
+			FVector P = C.Pos;
+			const float S = C.Species == Def.Species ? Visual(C, P) : 0.f;
+			if (S <= 0.f)
+			{
+				Scratch.Add(Hidden(P));
+				continue;
+			}
+			// Crabs walk sideways (the mesh's +Y leads); fish wiggle their tail; starfish lie still.
+			const float Yaw = C.Heading.Rotation().Yaw + (Def.Species == TKCatch::Sp_Crab ? -90.f : 0.f)
+				+ (Def.Species == TKCatch::Sp_ReefFish ? 10.f * FMath::Sin(Time * 9.f + C.Phase) : Def.Species == TKCatch::Sp_Starfish ? C.Phase * 57.f : 0.f);
+			const FVector Scale = bFallback ? Def.FallbackScale * S : FVector(S * Def.MeshScale);
+			Scratch.Add(FTransform(FRotator(0.f, Yaw, 0.f), P + FVector(0.f, 0.f, CatchLift[k] * static_cast<float>(Scale.Z)), Scale));
+		}
+		Flush(PropPools[k]);
+	}
 
 	for (int32 d = 0; d < MaxDrones; ++d)
 	{

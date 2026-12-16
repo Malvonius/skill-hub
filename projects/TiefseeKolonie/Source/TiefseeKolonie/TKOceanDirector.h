@@ -137,8 +137,11 @@ public:
 	static FTransform PlayerStartTransform();
 	/** Hand net swing from the eye: catches every animal inside the net ring. Returns how many were caught. */
 	int32 SwingNet(const FVector& Eye, const FVector& Forward);
-	static FVector CatchFieldCenter();
-	static constexpr float CatchFieldRadius = 900.f;
+	/** Catch ground at a Revier level: it grows and moves outward (TKCatch::FieldRadius / FieldShift). */
+	static FVector CatchFieldCenter(int32 Territory = 0);
+	static float CatchFieldRadius(int32 Territory = 0);
+	/** The largest Revier level: the ground it will cover stays free of rocks, plants and houses from the start. */
+	static int32 MaxTerritory();
 
 private:
 	// Economy events
@@ -186,6 +189,8 @@ private:
 	void UpdateJellyHeart(float Time, float Pulse);
 	static constexpr int32 NumPlantKinds = 6; // coral, fan coral, brain coral, anemone, sea grass, starfish
 	void BuildDecor();
+	int32 CurrentTerritory() const;
+	void LayoutFieldRing(); // posts, light and sign at the current Revier size
 	void UpdateDecor(float Dt, float Time);
 	/** True away from stations, landmarks, the plaza ring, the spawn and the catch field: free sea floor. */
 	static bool IsOpenFloor(const FVector& P);
@@ -265,6 +270,9 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartInner;               // inner bell layer
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FieldLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> FieldSign;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> StarCatchPool;  // catchable starfish
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> CrabCatchPool;  // catchable crabs
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> ReefCatchPool;  // catchable reef fish
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DecoFishPool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> CrabPool;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> PlantPools; // one per TKDecorLook::Plants entry
@@ -302,6 +310,8 @@ private:
 	TArray<TArray<FTransform>> PlantSway; // rest transforms of the plants that sway (empty for rigid ones)
 	float CrabLift = 0.f;                 // 0 for the Blender crab (pivot on the floor), half height for the fallback sphere
 	float CatchSpawnTimer = 0.f;
+	int32 LaidOutTerritory = -1; // Revier level the field ring was last laid out for
+	float CatchLift[3] = {};     // per catchable prop species: 0 for Blender meshes (pivot on the floor), sphere half height else
 	int32 CatchStreak = 0;
 	double LastCatchTime = -10.0;
 	double DroneCatchSum = 0.0; // drone catches are summed into one popup a second

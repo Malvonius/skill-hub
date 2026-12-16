@@ -39,13 +39,28 @@ int main()
 	CHECK(CatchValue(Sp_Jelly, 1000.0, 1.0, 0, 0) == 2500.0);
 	CHECK(CatchValue(Sp_Jelly, 0.0, 1.0, 0, 0) > CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0));
 	CHECK(CatchValue(Sp_Lantern, 1.0, 1.0, 1, 10) == 15.0 * 1.3 * 2.0);
-	// Species gates.
-	CHECK(PickSpecies(0.01, -1, false) == Sp_Plankton); // fresh colony: only plankton
-	CHECK(PickSpecies(0.01, -1, true) == Sp_GoldJelly);
-	CHECK(PickSpecies(0.10, 0, false) == Sp_Jelly);      // lantern fish need tier 2
-	CHECK(PickSpecies(0.10, 2, false) == Sp_Lantern);
-	CHECK(PickSpecies(0.40, 2, true) == Sp_Jelly);
-	CHECK(PickSpecies(0.99, 7, true) == Sp_Plankton);
+	// Species gates: each Revier level opens a richer species; weights split the rest.
+	CHECK(PickSpecies(0.01, 0, false) == Sp_Plankton);
+	CHECK(PickSpecies(0.01, 0, true) == Sp_GoldJelly);
+	CHECK(PickSpecies(0.99, 0, false) == Sp_Jelly);     // start: plankton 55 + jelly 30
+	CHECK(PickSpecies(0.99, -1, false) == Sp_Plankton); // nothing open: plankton fallback
+	for (int t = 0; t <= Gear(Gear_Territory).MaxLevel; ++t)
+	{
+		bool Seen[NumSpecies] = {};
+		for (int r = 0; r < 1000; ++r)
+		{
+			Seen[PickSpecies(r / 1000.0, t, false)] = true;
+		}
+		for (int i = 0; i < NumSpecies; ++i)
+		{
+			const bool bOpen = Species(i).MinTerritory >= 0 && t >= Species(i).MinTerritory;
+			CHECK(Seen[i] == bOpen); // every open species can appear, no locked one does
+		}
+	}
+	CHECK(Species(Sp_ReefFish).MinTerritory <= Gear(Gear_Territory).MaxLevel); // the last one is reachable
+	CHECK(CatchValue(Sp_ReefFish, 0.0, 1.0, 0, 0) > CatchValue(Sp_Crab, 0.0, 1.0, 0, 0));
+	// The grown field stays inside the arena (cliffs at 5400 cm, base centre 2600 cm from the heart).
+	CHECK(2600.0 + FieldShift(99) + FieldRadius(99) < 5300.0 && 2600.0 + FieldShift(99) - FieldRadius(99) > 1500.0);
 	// Net sphere test incl. creature size.
 	CHECK(InNet(70, 0, 0, 70, 0) && !InNet(71, 0, 0, 70, 0) && InNet(75, 0, 0, 70, 5));
 	// Out-of-range lookups clamp instead of reading garbage.
