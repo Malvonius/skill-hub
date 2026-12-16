@@ -769,7 +769,8 @@ bool ATKOceanDirector::DescribeTarget(const UPrimitiveComponent* Comp, int32 Buy
 	const FTKEconomyState& S = Econ->GetState();
 	if (Comp == Heart.Get())
 	{
-		OutPrompt = FString::Printf(TEXT("Herz-Qualle streicheln  ·  +%s Plankton"), *TKEcon::FormatNumber(Econ->HeartGain()));
+		const double Air = Econ->HeartAirGain();
+		OutPrompt = Air > 0.0 ? FString::Printf(TEXT("Herz-Qualle streicheln  ·  +%.0f s Luft"), Air) : FString(TEXT("Herz-Qualle streicheln  ·  gerade keine Luftblase"));
 		OutColor = TKLook::HeartColor;
 		return true;
 	}
@@ -831,10 +832,9 @@ bool ATKOceanDirector::DescribeTarget(const UPrimitiveComponent* Comp, int32 Buy
 	const int32 Units = BuyMode > 0 ? BuyMode : FMath::Max(1, TKEcon::MaxAffordable(Index, Owned, S.Cash));
 	const double Cost = TKEcon::BulkCost(Index, Owned, Units);
 	OutPrompt = FString::Printf(TEXT("%s kaufen  x%d  ·  %s Plankton"), Def.Name, Units, *TKEcon::FormatNumber(Cost));
-	const double Prod = Econ->GetProductionPerSecond();
-	if (Cost > S.Cash && Prod > 0.0)
+	if (Cost > S.Cash)
 	{
-		OutPrompt += FString::Printf(TEXT("  ·  in %s"), *TKEcon::FormatTime((Cost - S.Cash) / Prod));
+		OutPrompt += FString::Printf(TEXT("  ·  noch %s"), *TKEcon::FormatNumber(Cost - S.Cash));
 	}
 	OutColor = Cost <= S.Cash ? Def.Color : TKLook::Muted;
 	return true;
@@ -1383,7 +1383,10 @@ void ATKOceanDirector::UseHeart()
 	HeartPunch = 1.f;
 	HeartGlow = 1.f;
 	SpawnBubbles(Heart->GetComponentLocation(), 5, 80.f);
-	Popup(Heart->GetComponentLocation() + FVector(0.f, 0.f, 120.f), TEXT("+") + TKEcon::FormatNumber(Gain), TKLook::HeartColor);
+	if (Gain > 0.0)
+	{
+		Popup(Heart->GetComponentLocation() + FVector(0.f, 0.f, 120.f), FString::Printf(TEXT("+%.0f s Luft"), Gain), TKLook::HeartColor);
+	}
 }
 
 bool ATKOceanDirector::UseTerminal(int32 Tier, int32 BuyMode)

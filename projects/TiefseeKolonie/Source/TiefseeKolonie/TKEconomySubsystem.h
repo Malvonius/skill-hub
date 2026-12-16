@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "TKCatch.h"
 #include "TKEconomy.h"
 #include "TKEconomySubsystem.generated.h"
 
@@ -61,8 +62,17 @@ public:
 	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, GetBestLava(), State.Drifts); }
 	/** Run plankton at which the volcano wakes (inverse of LavaGain at the eruption minimum). */
 	double GetPlanktonForEruption() const;
-	/** What one heart click gives right now. */
-	double HeartGain() const;
+	/** Air one heart click gives right now (0 when it was used this dive). */
+	double HeartAirGain() const;
+	// --- Dive: catching runs on a tank of air; when it is empty the diver surfaces ---
+	bool IsDiving() const { return !bSurfaced; }
+	double GetAirLeft() const { return AirLeft; }
+	double GetMaxAir() const;
+	/** Plankton caught this dive so far (the last dive's catch while surfaced). */
+	double GetDiveCaught() const { return DiveCaught; }
+	/** Colony payout when a dive ends: the stations are a small passive bonus. */
+	double GetDiveBonus() const { return ComputeProduction(true) * TKCatch::StationBonusSeconds; }
+	double GetLastDiveBonus() const { return LastDiveBonus; }
 	double GetOfflineGain() const { return OfflineGain; }
 	double GetOfflineSeconds() const { return OfflineSeconds; }
 
@@ -71,13 +81,17 @@ public:
 	int32 Buy(int32 Tier, int32 Count);
 	bool BuyUpgrade(int32 Id);
 	bool BuyLavaNode(int32 Id);
-	/** Returns the plankton gained. */
+	/** The heart jelly gives a bubble of air once per dive (and light). Returns the air seconds gained. */
 	double ClickHeart();
+	/** Drains air (world time; the caller skips it while the menu is open). Returns true when this call ended the dive. */
+	bool TickDive(double Dt);
+	/** Refills the tank and starts the next dive. */
+	void StartDive();
 	/** Returns the plankton gained instantly; also starts the Rausch boost. */
 	double CatchSwarm();
 	/** A drifting plankton cloud the diver swims through: OrbSeconds of production. Returns the gain. */
 	double CollectOrb();
-	static constexpr double OrbSeconds = 2.0;
+	static constexpr double OrbSeconds = 0.5;
 	/** Catch gear (TKCatch::EGear): level 0 when never bought. */
 	int32 GetGearLevel(int32 Gear) const { return State.Gear.IsValidIndex(Gear) ? State.Gear[Gear] : 0; }
 	double GetGearCost(int32 Gear) const;
@@ -115,7 +129,11 @@ private:
 	double OfflineGain = 0.0;
 	double OfflineSeconds = 0.0;
 	double SaveTimer = 0.0;
-	double PulseTimer = 0.0;
+	double AirLeft = 0.0;
+	double DiveCaught = 0.0;
+	double LastDiveBonus = 0.0;
+	bool bSurfaced = false;
+	bool bHeartAirUsed = false;
 	bool bSaveInFlight = false;
 	bool bSavePending = false;
 	double LastTickTime = 0.0;

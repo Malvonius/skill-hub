@@ -20,7 +20,7 @@ namespace TKEcon
 	static const FUpgradeDef GUpgrades[NumUpgrades] =
 	{
 		{ TEXT("Laternen-Ranken"),   TEXT("Licht sinkt 50% langsamer."),                       1500.0, 1 },
-		{ TEXT("Echo-Ping"),         TEXT("Herz-Klick bringt 5 s Ertrag statt 1 s."),          8000.0, 1 },
+		{ TEXT("Echo-Ping"),         TEXT("Die Luftblase der Herz-Qualle füllt die Flasche ganz statt halb."),          8000.0, 1 },
 		{ TEXT("Strömungs-Netz"),    TEXT("Goldene Schwärme ziehen vorbei. Fang = Rausch x5."), 30000.0, 2 },
 		{ TEXT("Krill-Symbiose"),    TEXT("Krill-Netze x4."),                                  120000.0, 2 },
 		{ TEXT("Druckhülle"),        TEXT("Offline: bis 24 h und voller Ertrag."),             1.5e6, 3 },
@@ -41,14 +41,14 @@ namespace TKEcon
 		{ TEXT("Galionsfigur"),      TEXT("Alle Kreaturen x1.5.") },
 		{ TEXT("Messing-Laterne"),   TEXT("Licht fällt nie unter 30%.") },
 		{ TEXT("Kapitäns-Logbuch"),  TEXT("Offline immer voller Ertrag.") },
-		{ TEXT("Schiffsglocke"),     TEXT("Herz-Klick x3 und +25 Licht.") },
+		{ TEXT("Schiffsglocke"),     TEXT("Herz-Klick gibt +25 Licht.") },
 		{ TEXT("Kompass"),           TEXT("Rausch hält 24 s statt 12 s.") },
 		{ TEXT("Schatztruhe"),       TEXT("Jeder Lauf startet mit 10 Krill-Netzen.") },
 	};
 
 	static const FLavaNodeDef GLavaNodes[NumLavaNodes] =
 	{
-		{ TEXT("Magma-Puls"),            TEXT("Das Herz schlägt alle 2 s von selbst (1 s Ertrag).") },
+		{ TEXT("Magma-Puls"),            TEXT("+10 s Luft pro Tauchgang.") },
 		{ TEXT("Strömungs-Gedächtnis"),  TEXT("Jeder Lauf startet mit Laternen-Ranken, Echo-Ping und Strömungs-Netz.") },
 		{ TEXT("Glut-Kern"),             TEXT("Jede Lava +35% statt +25%.") },
 		{ TEXT("Schwarm-Ruf"),           TEXT("Goldene Schwärme kommen doppelt so oft.") },

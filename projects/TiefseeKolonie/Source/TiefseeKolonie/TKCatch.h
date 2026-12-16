@@ -17,6 +17,7 @@ namespace TKCatch
 		Gear_Bait,        // more creatures, faster respawn
 		Gear_Value,       // every catch worth more
 		Gear_Territory,   // the catch ground grows and new species move in
+		Gear_Air,         // bigger tank: longer dives
 		NumGear
 	};
 
@@ -61,6 +62,7 @@ namespace TKCatch
 			{ "Lockstoff", "Mehr Tiere im Fanggrund, schnellerer Nachschub.", 90.0, 2.0, 8 },
 			{ "Feines Garn", "Jeder Fang +30 % wert.", 150.0, 2.2, 15 },
 			{ "Revier erweitern", "Der Fanggrund wächst. Neue Tiere ziehen ein: Seestern, Laternenfisch, Krabbe, Rifffisch.", 120.0, 4.0, 4 },
+			{ "Größere Flasche", "+6 s Luft pro Tauchgang.", 50.0, 1.8, 15 },
 		};
 		return Defs[std::clamp(Index, 0, NumGear - 1)];
 	}
@@ -100,11 +102,19 @@ namespace TKCatch
 	inline double ComboMult(int Streak) { return 1.0 + 0.1 * std::clamp(Streak, 0, 10); }
 	constexpr double ComboWindow = 2.0; // seconds between catches that keep the streak
 
+	/** Share of a species' Seconds that colony production adds to a catch (keeps money slow). */
+	constexpr double ProdShare = 0.05;
+	/** Colony flat bonus per owned creature on top of a species' base value. */
+	constexpr double FlatPerOwned = 0.02;
+	/** Seconds of colony production paid out when a dive ends (stations are a passive bonus). */
+	constexpr double StationBonusSeconds = 2.0;
+	inline double AirSeconds(int Level) { return 25.0 + 6.0 * std::clamp(Level, 0, Gear(Gear_Air).MaxLevel); }
+
 	/** FlatScale grows with the colony so early catches stay worth it before production starts. */
 	inline double CatchValue(int SpeciesIndex, double Production, double FlatScale, int ValueLevel, int Streak)
 	{
 		const FSpeciesDef& S = Species(SpeciesIndex);
-		return std::max(S.Flat * std::max(1.0, FlatScale), std::max(0.0, Production) * S.Seconds) * ValueMult(ValueLevel) * ComboMult(Streak);
+		return std::max(S.Flat * std::max(1.0, FlatScale), std::max(0.0, Production) * S.Seconds * ProdShare) * ValueMult(ValueLevel) * ComboMult(Streak);
 	}
 
 	/** Roll in [0,1). Each Revier level lets one richer species move in; spawns split by weight. */

@@ -19,6 +19,8 @@
 #include "TKCatch.h"
 #include "TKEconomySubsystem.h"
 #include "TKHUD.h"
+#include "TKOceanDirector.h"
+#include "TKSettings.h"
 
 using namespace TKEcon;
 
@@ -48,6 +50,35 @@ namespace
 	{
 		static const FSlateRoundedBoxBrush Brush(FLinearColor(0.85f, 0.95f, 1.f, 0.95f), 5.f);
 		return &Brush;
+	}
+
+	/** Labelled slider bound to one float of FTKSettings; saves when the drag ends. */
+	TSharedRef<SWidget> SettingSlider(const TCHAR* Label, float Min, float Max, float FTKSettings::* Field, bool bDegrees)
+	{
+		const FString Name(Label);
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				SNew(SBox).WidthOverride(130.f)
+				[
+					SNew(STextBlock).Font(UIFont(11, "Regular"))
+					.Text_Lambda([Name, Field, bDegrees]()
+					{
+						const float V = FTKSettings::Get().*Field;
+						return Txt(Name + (bDegrees ? FString::Printf(TEXT("  %.0f°"), V) : FString::Printf(TEXT("  %.2f"), V)));
+					})
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(160.f)
+				[
+					SNew(SSlider).IsFocusable(false)
+					.Value_Lambda([Min, Max, Field]() { return (FTKSettings::Get().*Field - Min) / (Max - Min); })
+					.OnValueChanged_Lambda([Min, Max, Field](float Alpha) { FTKSettings::Get().*Field = FMath::Lerp(Min, Max, FMath::Clamp(Alpha, 0.f, 1.f)); })
+					.OnMouseCaptureEnd_Lambda([]() { FTKSettings::Get().Save(); })
+				]
+			];
 	}
 
 	TSharedRef<SWidget> Panel(const TSharedRef<SWidget>& Content)
@@ -147,7 +178,22 @@ void ATKPlayerController::SetMenuOpen(bool bOpen)
 	else
 	{
 		SetInputMode(FInputModeGameOnly());
+		if (UTKEconomySubsystem* Econ = GetEconomy(); Econ && !Econ->IsDiving())
+		{
+			Econ->StartDive(); // closing the logbook after surfacing = dive again
+		}
 	}
+}
+
+void ATKPlayerController::Surface()
+{
+	if (APawn* Diver = GetPawn())
+	{
+		const FTransform Start = ATKOceanDirector::PlayerStartTransform();
+		Diver->SetActorLocation(Start.GetLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+		SetControlRotation(Start.Rotator());
+	}
+	SetMenuOpen(true); // shop between dives
 }
 
 void ATKPlayerController::CycleBuyMode()
@@ -172,8 +218,12 @@ void ATKPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ATKPlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (const UTKEconomySubsystem* Econ = GetEconomy())
+	if (UTKEconomySubsystem* Econ = GetEconomy())
 	{
+		if (!bMenuOpen && Econ->TickDive(DeltaSeconds))
+		{
+			Surface();
+		}
 		const double Target = Econ->GetState().Cash;
 		// Count up smoothly; spending snaps down at once so "can I afford it" never lies.
 		DisplayedCash = Target <= DisplayedCash ? Target : DisplayedCash + (Target - DisplayedCash) * FMath::Min(1.0, DeltaSeconds * 10.0);
@@ -205,7 +255,7 @@ FString ATKPlayerController::GoalText() const
 	const FTKEconomyState& S = Econ->GetState();
 	if (Econ->GetTotalOwned() == 0 && S.Eruptions == 0)
 	{
-		return TEXT("Geh zur leuchtenden Herz-Qualle vor dir und streichle sie (Linksklick). Dann kauf am Krill-Terminal ein Netz.");
+		return TEXT("Schwimm zu den FANGGRÜNDEN (leuchtende Säulen) und fang mit dem Kescher (Linksklick). Achte auf die LUFT oben: ist sie leer, tauchst du auf. Die Herz-Qualle schenkt dir einmal pro Tauchgang eine Luftblase.");
 	}
 	bool bAnyGear = false;
 	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
@@ -245,8 +295,7 @@ FString ATKPlayerController::GoalText() const
 				break; // the eruption goal below is the way forward
 			}
 			const double Cost = NextCost(TierIndex, 0);
-			const double Prod = Econ->GetProductionPerSecond();
-			FString Eta = (S.Cash < Cost && Prod > 0.0) ? FString::Printf(TEXT("  (in %s)"), *FormatTime((Cost - S.Cash) / Prod)) : FString();
+			FString Eta = S.Cash < Cost ? FString::Printf(TEXT("  (noch %s)"), *FormatNumber(Cost - S.Cash)) : FString();
 			return FString::Printf(TEXT("Nächste Tiefe: %s für %s Plankton%s"), Tier(TierIndex).Name, *FormatNumber(Cost), *Eta);
 		}
 	}
@@ -336,10 +385,9 @@ TSharedRef<SWidget> ATKPlayerController::BuildTierButton(int32 TierIndex)
 					}
 					const double Cost = Price();
 					FString Line = FString::Printf(TEXT("%d kaufen: %s"), Self->UnitsToBuy(TierIndex), *FormatNumber(Cost));
-					const double Prod = E->GetProductionPerSecond();
-					if (Cost > E->GetState().Cash && Prod > 0.0)
+					if (Cost > E->GetState().Cash)
 					{
-						Line += FString::Printf(TEXT("   (in %s)"), *FormatTime((Cost - E->GetState().Cash) / Prod));
+						Line += FString::Printf(TEXT("   (noch %s)"), *FormatNumber(Cost - E->GetState().Cash));
 					}
 					return Txt(Line);
 				})
@@ -608,6 +656,63 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 			]
 		]
 
+		// Bottom-left, above the reset row: settings (FOV, mouse, graphics)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f, 24.f, 24.f, 72.f)
+		[
+			Panel(
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+				[
+					SNew(STextBlock).Font(UIFont(13)).Text(Txt(TEXT("EINSTELLUNGEN")))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SettingSlider(TEXT("Sichtfeld"), 60.f, 120.f, &FTKSettings::FieldOfView, true)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SettingSlider(TEXT("Maus"), 0.1f, 2.f, &FTKSettings::MouseSensitivity, false)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+					[
+						SNew(SButton).IsFocusable(false)
+						.OnClicked_Lambda([]()
+						{
+							FTKSettings& Settings = FTKSettings::Get();
+							Settings.bInvertY = !Settings.bInvertY;
+							Settings.Save();
+							return FReply::Handled();
+						})
+						[
+							SNew(STextBlock).Font(UIFont(11, "Regular"))
+							.Text_Lambda([]() { return Txt(FTKSettings::Get().bInvertY ? TEXT("Maus Y: invertiert") : TEXT("Maus Y: normal")); })
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SButton).IsFocusable(false)
+						.OnClicked_Lambda([]()
+						{
+							FTKSettings::SetQuality((FTKSettings::GetQuality() + 1) % 4); // custom (-1) -> Niedrig
+							return FReply::Handled();
+						})
+						[
+							SNew(STextBlock).Font(UIFont(11, "Regular"))
+							.Text_Lambda([]()
+							{
+								static const TCHAR* const Names[] = { TEXT("Niedrig"), TEXT("Mittel"), TEXT("Hoch"), TEXT("Episch") };
+								const int32 Q = FTKSettings::GetQuality();
+								return Txt(FString(TEXT("Grafik: ")) + (Q >= 0 && Q <= 3 ? Names[Q] : TEXT("Eigene")));
+							})
+						]
+					]
+				]
+			)
+		]
+
 		// Bottom-left: accessibility toggle and reset
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
 		[
@@ -756,6 +861,49 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 	return SNew(SOverlay)
 		.Visibility(EVisibility::HitTestInvisible) // never takes the mouse
 
+		// Top-centre: air while diving, the dive summary after surfacing
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24.f)
+		[
+			Panel(
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock).Font(UIFont(18))
+					.Text_Lambda([Econ]()
+					{
+						const UTKEconomySubsystem* E = Econ();
+						if (!E)
+						{
+							return FText::GetEmpty();
+						}
+						return Txt(E->IsDiving()
+							? FString::Printf(TEXT("LUFT  %.0f s"), FMath::CeilToDouble(E->GetAirLeft()))
+							: FString::Printf(TEXT("AUFGETAUCHT!  Fang +%s  ·  Kolonie +%s\nKauf im Logbuch ein, dann Tab: wieder abtauchen."),
+								*FormatNumber(E->GetDiveCaught()), *FormatNumber(E->GetLastDiveBonus())));
+					})
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+				[
+					SNew(SBox).WidthOverride(360.f).HeightOverride(14.f)
+					.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->IsDiving() ? EVisibility::Visible : EVisibility::Collapsed; })
+					[
+						SNew(SProgressBar)
+						.Percent_Lambda([Econ]()
+						{
+							const UTKEconomySubsystem* E = Econ();
+							return TOptional<float>(E && E->GetMaxAir() > 0.0 ? static_cast<float>(E->GetAirLeft() / E->GetMaxAir()) : 0.f);
+						})
+						.FillColorAndOpacity_Lambda([Econ]()
+						{
+							const UTKEconomySubsystem* E = Econ();
+							const bool bLow = E && E->GetAirLeft() < 0.25 * E->GetMaxAir();
+							return FSlateColor(bLow ? FLinearColor(1.f, 0.25f, 0.2f) : FLinearColor(0.4f, 0.85f, 1.f));
+						})
+					]
+				]
+			)
+		]
+
 		// Top-left: plankton, rate, light, lava
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24.f)
 		[
@@ -776,7 +924,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 						{
 							return FText();
 						}
-						FString Line = FString::Printf(TEXT("+%s pro Sekunde"), *FormatRate(E->GetProductionPerSecond()));
+						FString Line = FString::Printf(TEXT("Kolonie: +%s pro Tauchgang"), *FormatNumber(E->GetDiveBonus()));
 						if (E->GetRauschSecondsLeft() > 0.0)
 						{
 							Line += FString::Printf(TEXT("   RAUSCH x%.0f (%.0fs)"), UTKEconomySubsystem::RauschMult, E->GetRauschSecondsLeft());
