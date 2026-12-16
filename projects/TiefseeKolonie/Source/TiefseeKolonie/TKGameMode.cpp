@@ -1,6 +1,7 @@
 #include "TKGameMode.h"
 
 #include "Engine/World.h"
+#include "TKDiver.h"
 #include "TKHUD.h"
 #include "TKOceanDirector.h"
 #include "TKPlayerController.h"
@@ -9,7 +10,7 @@ ATKGameMode::ATKGameMode()
 {
 	PlayerControllerClass = ATKPlayerController::StaticClass();
 	HUDClass = ATKHUD::StaticClass();
-	DefaultPawnClass = nullptr; // the game is played with the mouse; nothing walks around
+	DefaultPawnClass = ATKDiver::StaticClass();
 }
 
 void ATKGameMode::StartPlay()
@@ -21,11 +22,11 @@ void ATKGameMode::StartPlay()
 	Super::StartPlay();
 }
 
-void ATKGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
+void ATKGameMode::RestartPlayer(AController* NewPlayer)
 {
-	// No RestartPlayer: there is no pawn to spawn. Only give the player its HUD.
-	if (NewPlayer)
+	// The level has no PlayerStart: the diver always spawns on the plaza, facing the heart.
+	if (NewPlayer && !NewPlayer->IsPendingKillPending())
 	{
-		InitializeHUDForPlayer(NewPlayer);
+		RestartPlayerAtTransform(NewPlayer, ATKOceanDirector::PlayerStartTransform());
 	}
 }

@@ -4,6 +4,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSlider.h"
@@ -14,6 +15,7 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+#include "TKDiver.h"
 #include "TKEconomySubsystem.h"
 #include "TKHUD.h"
 
@@ -28,27 +30,57 @@ namespace
 
 	FText Txt(const FString& S) { return FText::FromString(S); }
 
-	const FLinearColor PanelColor(0.f, 0.03f, 0.06f, 0.7f);
-	const FLinearColor TextSoft(0.7f, 0.85f, 0.9f);
+	// Design system "abyss glass": dark translucent panels, thin cyan outline, neon accents.
+	const FLinearColor Cyan(0.25f, 0.88f, 1.f);
+	const FLinearColor Gold(1.f, 0.76f, 0.24f);
+	const FLinearColor LavaOrange(1.f, 0.45f, 0.15f);
+	const FLinearColor TextSoft(0.6f, 0.75f, 0.82f);
 	const FLinearColor Disabled(0.25f, 0.27f, 0.3f, 0.9f);
+
+	const FSlateBrush* PanelBrush()
+	{
+		static const FSlateRoundedBoxBrush Brush(FLinearColor(0.01f, 0.03f, 0.07f, 0.82f), 12.f, FLinearColor(0.25f, 0.88f, 1.f, 0.35f), 1.f);
+		return &Brush;
+	}
+
+	const FSlateBrush* KeyBrush()
+	{
+		static const FSlateRoundedBoxBrush Brush(FLinearColor(0.85f, 0.95f, 1.f, 0.95f), 5.f);
+		return &Brush;
+	}
 
 	TSharedRef<SWidget> Panel(const TSharedRef<SWidget>& Content)
 	{
 		return SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(PanelColor)
+			.BorderImage(PanelBrush())
 			.Padding(14.f)
 			[
 				Content
+			];
+	}
+
+	/** Small spaced caps label above a value, like a cockpit readout. */
+	TSharedRef<SWidget> Caption(const FString& Label, const FLinearColor& Color = TextSoft)
+	{
+		FSlateFontInfo Font = UIFont(10);
+		Font.LetterSpacing = 220;
+		return SNew(STextBlock).Font(Font).ColorAndOpacity(Color).Text(Txt(Label));
+	}
+
+	/** A keyboard key drawn as a light cap: [Tab], [Q], [LMB]. */
+	TSharedRef<SWidget> KeyCap(const FString& Key)
+	{
+		return SNew(SBorder).BorderImage(KeyBrush()).Padding(FMargin(6.f, 1.f))
+			[
+				SNew(STextBlock).Font(UIFont(11)).ColorAndOpacity(FLinearColor(0.02f, 0.05f, 0.1f)).Text(Txt(Key))
 			];
 	}
 }
 
 ATKPlayerController::ATKPlayerController()
 {
-	bShowMouseCursor = true;
-	bEnableClickEvents = true;          // heart and swarm are clicked in the 3D world
-	bAutoManageActiveCameraTarget = false; // the ocean director is the view target
+	bShowMouseCursor = false;    // first person: the mouse looks around, the cursor only shows in the menu
+	bEnableClickEvents = false;  // the diver uses what the crosshair points at
 	PrimaryActorTick.bCanEverTick = true;
 }
 
@@ -65,10 +97,7 @@ void ATKPlayerController::BeginPlay()
 	{
 		return;
 	}
-	FInputModeGameAndUI Mode;
-	Mode.SetHideCursorDuringCapture(false);
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	SetInputMode(Mode);
+	SetInputMode(FInputModeGameOnly());
 
 	if (const UTKEconomySubsystem* Econ = GetEconomy())
 	{
@@ -76,20 +105,51 @@ void ATKPlayerController::BeginPlay()
 	}
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
 	{
+		HudWidget = BuildHUDLayer();
+		Viewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 9);
 		RootWidget = BuildUI();
 		Viewport->AddViewportWidgetContent(RootWidget.ToSharedRef(), 10);
 	}
 }
 
+void ATKPlayerController::SetMenuOpen(bool bOpen)
+{
+	if (bMenuOpen == bOpen || !IsLocalController())
+	{
+		return;
+	}
+	bMenuOpen = bOpen;
+	bShowMouseCursor = bOpen;
+	SetIgnoreLookInput(bOpen);
+	SetIgnoreMoveInput(bOpen);
+	if (bOpen)
+	{
+		FInputModeGameAndUI Mode; // game input stays on so Tab closes the menu again
+		Mode.SetHideCursorDuringCapture(false);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void ATKPlayerController::CycleBuyMode()
+{
+	BuyMode = BuyMode == 1 ? 10 : BuyMode == 10 ? -1 : 1;
+}
+
 void ATKPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (RootWidget.IsValid())
+	UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
+	for (TSharedPtr<SWidget>* Widget : { &RootWidget, &HudWidget })
 	{
-		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		if (Widget->IsValid() && Viewport)
 		{
-			Viewport->RemoveViewportWidgetContent(RootWidget.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(Widget->ToSharedRef());
 		}
-		RootWidget.Reset();
+		Widget->Reset();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -102,6 +162,11 @@ void ATKPlayerController::Tick(float DeltaSeconds)
 		const double Target = Econ->GetState().Cash;
 		// Count up smoothly; spending snaps down at once so "can I afford it" never lies.
 		DisplayedCash = Target <= DisplayedCash ? Target : DisplayedCash + (Target - DisplayedCash) * FMath::Min(1.0, DeltaSeconds * 10.0);
+		if (!bWelcomeShown && Econ->GetOfflineGain() > 0.0)
+		{
+			bWelcomeShown = true;
+			SetMenuOpen(true); // the welcome-back panel lives in the menu and needs the cursor
+		}
 	}
 }
 
@@ -125,7 +190,7 @@ FString ATKPlayerController::GoalText() const
 	const FTKEconomyState& S = Econ->GetState();
 	if (Econ->GetTotalOwned() == 0 && S.Eruptions == 0)
 	{
-		return TEXT("Klick die leuchtende Herz-Qualle links! Dann kauf rechts ein Krill-Netz.");
+		return TEXT("Geh zur leuchtenden Herz-Qualle vor dir und streichle sie (Linksklick). Dann kauf am Krill-Terminal ein Netz.");
 	}
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
@@ -154,13 +219,11 @@ FString ATKPlayerController::GoalText() const
 	}
 	if (!Econ->CanErupt())
 	{
-		const double Scale = MinLavaForEruption / (PlateMult(S.Plates) * (Econ->GetBestLava() >= MagmaStreamLava ? 1.5 : 1.0));
-		const double Need = 1e7 * Scale * Scale; // inverse of LavaGain
-		return FString::Printf(TEXT("Der Vulkan erwacht bei %s Plankton in diesem Lauf (jetzt %s)."), *FormatNumber(Need), *FormatNumber(S.LifetimeRun));
+		return FString::Printf(TEXT("Der Vulkan erwacht bei %s Plankton in diesem Lauf (jetzt %s)."), *FormatNumber(Econ->GetPlanktonForEruption()), *FormatNumber(S.LifetimeRun));
 	}
 	if (S.Eruptions == 0)
 	{
-		return TEXT("Der Vulkan grollt! Ausbruch: Kolonie weg, Lava bleibt. Mehr Lava = mehr Ertrag, für immer. Danach sinken Wracks mit Fundstücken herab.");
+		return TEXT("Der Vulkan grollt! Geh zum glühenden Schlot und lös den Ausbruch aus: Kolonie weg, Lava bleibt. Mehr Lava = mehr Ertrag, für immer. Danach sinken Wracks mit Fundstücken herab.");
 	}
 	const FString Milestone = NextLavaMilestoneText(Econ->GetBestLava());
 	if (!Milestone.IsEmpty())
@@ -178,7 +241,7 @@ FString ATKPlayerController::GoalText() const
 TSharedRef<SWidget> ATKPlayerController::BuildBuyModeButton(int32 Mode, const FString& Label)
 {
 	TWeakObjectPtr<ATKPlayerController> Self(this);
-	return SNew(SButton)
+	return SNew(SButton).IsFocusable(false)
 		.ContentPadding(FMargin(12.f, 4.f))
 		.ButtonColorAndOpacity_Lambda([Self, Mode]() { return FSlateColor(Self.IsValid() && Self->BuyMode == Mode ? FLinearColor(0.2f, 0.8f, 1.f) : Disabled); })
 		.OnClicked_Lambda([Self, Mode]() { if (Self.IsValid()) { Self->BuyMode = Mode; } return FReply::Handled(); })
@@ -198,7 +261,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildTierButton(int32 TierIndex)
 	};
 	auto Affordable = [Econ, Price]() { const UTKEconomySubsystem* E = Econ(); return E && Price() <= E->GetState().Cash; };
 
-	return SNew(SButton)
+	return SNew(SButton).IsFocusable(false)
 		.ContentPadding(FMargin(10.f, 6.f))
 		.Visibility_Lambda([Econ, TierIndex]()
 		{
@@ -274,7 +337,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildLavaNodeButton(int32 Id)
 	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
 	auto Affordable = [Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetLavaFree() >= LavaNodeCost(E->GetLavaNodeCount()); };
 
-	return SNew(SButton)
+	return SNew(SButton).IsFocusable(false)
 		.ContentPadding(FMargin(10.f, 5.f))
 		.Visibility_Lambda([Econ, Id]()
 		{
@@ -310,7 +373,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUpgradeButton(int32 Id)
 	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
 	auto Affordable = [Econ, Id]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetState().Cash >= Upgrade(Id).Cost; };
 
-	return SNew(SButton)
+	return SNew(SButton).IsFocusable(false)
 		.ContentPadding(FMargin(10.f, 5.f))
 		.Visibility_Lambda([Econ, Id]()
 		{
@@ -393,7 +456,223 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 	}
 
 	return SNew(SOverlay)
-		.Visibility(EVisibility::SelfHitTestInvisible) // clicks on empty space reach the 3D world
+		.Visibility_Lambda([Self]() { return Self.IsValid() && Self->bMenuOpen ? EVisibility::Visible : EVisibility::Collapsed; })
+
+		// Dim the world behind the menu
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.f, 0.01f, 0.03f, 0.55f))
+		]
+
+		// Top-left: title and close hint
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24.f, 24.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f) [ KeyCap(TEXT("Tab")) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ Caption(TEXT("LOGBUCH  ·  SCHLIESSEN"), Cyan) ]
+		]
+
+		// Right: shop and discoveries
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(16.f)
+		[
+			SNew(SBox).WidthOverride(440.f)
+			[
+				Panel(SNew(SScrollBox) + SScrollBox::Slot() [ Shop ])
+			]
+		]
+
+		// Bottom-center: always show the next goal; eruption button when ready
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f, 24.f, 480.f, 24.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
+			[
+				SNew(SButton).IsFocusable(false)
+				.ContentPadding(FMargin(22.f, 10.f))
+				.ButtonColorAndOpacity(FLinearColor(1.f, 0.35f, 0.05f))
+				.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->CanErupt() ? EVisibility::Visible : EVisibility::Collapsed; })
+				.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->Erupt(); } return FReply::Handled(); })
+				.ToolTipText(Txt(TEXT("Kolonie weg, Lava bleibt.")))
+				[
+					SNew(STextBlock).Font(UIFont(20))
+					.Text_Lambda([Econ]()
+					{
+						const UTKEconomySubsystem* E = Econ();
+						if (!E)
+						{
+							return FText();
+						}
+						const int32 Gain = E->GetLavaGainNow();
+						return Txt(FString::Printf(TEXT("VULKAN AUSBRECHEN LASSEN   +%d Lava  →  Ertrag x%.2f"), Gain, E->GetLavaMult(E->GetState().Lava + Gain)));
+					})
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
+			[
+				SNew(SButton).IsFocusable(false)
+				.ContentPadding(FMargin(22.f, 10.f))
+				.ButtonColorAndOpacity(FLinearColor(0.25f, 0.6f, 1.f))
+				.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->CanDrift() ? EVisibility::Visible : EVisibility::Collapsed; })
+				.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->Drift(); } return FReply::Handled(); })
+				.ToolTipText(Txt(TEXT("Lava, Adern und Kolonie starten neu. Platten und Fundstücke bleiben. Öffnet neue Tiefen.")))
+				[
+					SNew(STextBlock).Font(UIFont(20))
+					.Text_Lambda([Econ]()
+					{
+						const UTKEconomySubsystem* E = Econ();
+						return Txt(E ? FString::Printf(TEXT("KONTINENTE VERSCHIEBEN   +%d Platten  →  Ertrag x%.2f"), E->GetPlateGainNow(), PlateMult(E->GetState().Plates + E->GetPlateGainNow())) : FString());
+					})
+				]
+			]
+		]
+
+		// Bottom-left: accessibility toggle and reset
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				SNew(SButton).IsFocusable(false)
+				.OnClicked_Lambda([Self]()
+				{
+					if (Self.IsValid())
+					{
+						if (ATKHUD* HUD = Cast<ATKHUD>(Self->GetHUD()))
+						{
+							HUD->bIntenseEffects = !HUD->bIntenseEffects;
+						}
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Font(UIFont(11, "Regular"))
+					.Text_Lambda([Self]()
+					{
+						const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
+						return Txt(HUD && !HUD->bIntenseEffects ? TEXT("Wackeln/Blitze: aus") : TEXT("Wackeln/Blitze: an"));
+					})
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+			[
+				Panel(
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
+					[
+						SNew(STextBlock).Font(UIFont(11, "Regular"))
+						.Text_Lambda([Self]()
+						{
+							const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
+							return Txt(FString::Printf(TEXT("Ton %d%%"), FMath::RoundToInt((HUD ? HUD->SoundVolume : 1.f) * 100.f)));
+						})
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SBox).WidthOverride(140.f)
+						[
+							SNew(SSlider).IsFocusable(false)
+							.Value_Lambda([Self]()
+							{
+								const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
+								return HUD ? HUD->SoundVolume : 1.f;
+							})
+							.OnValueChanged_Lambda([Self](float NewValue)
+							{
+								if (ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr)
+								{
+									HUD->SoundVolume = FMath::Clamp(NewValue, 0.f, 1.f);
+								}
+							})
+						]
+					]
+				)
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).IsFocusable(false)
+				.OnClicked_Lambda([Self, Econ]()
+				{
+					if (!Self.IsValid())
+					{
+						return FReply::Handled();
+					}
+					const double Now = FPlatformTime::Seconds();
+					if (Now < Self->ResetArmedUntil)
+					{
+						if (UTKEconomySubsystem* E = Econ())
+						{
+							E->ResetEverything();
+						}
+						Self->DisplayedCash = 0.0;
+						Self->ResetArmedUntil = 0.0;
+					}
+					else
+					{
+						Self->ResetArmedUntil = Now + 3.0; // second click within 3 s confirms
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Font(UIFont(11, "Regular"))
+					.Text_Lambda([Self]()
+					{
+						const bool bArmed = Self.IsValid() && FPlatformTime::Seconds() < Self->ResetArmedUntil;
+						return Txt(bArmed ? TEXT("Wirklich alles löschen? Nochmal klicken") : TEXT("Neu anfangen"));
+					})
+				]
+			]
+		]
+
+		// Center: welcome-back celebration for offline progress
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBox)
+			.WidthOverride(520.f)
+			.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetOfflineGain() > 0.0 ? EVisibility::Visible : EVisibility::Collapsed; })
+			[
+				Panel(
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(STextBlock).Font(UIFont(26)).Text(Txt(TEXT("Willkommen zurück!")))
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 10.f)
+					[
+						SNew(STextBlock).Font(UIFont(16, "Regular")).AutoWrapText(true)
+						.Text_Lambda([Econ]()
+						{
+							const UTKEconomySubsystem* E = Econ();
+							return Txt(E ? FString::Printf(TEXT("In %s hat deine Kolonie %s Plankton gesammelt."), *FormatTime(E->GetOfflineSeconds()), *FormatNumber(E->GetOfflineGain())) : FString());
+						})
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(SButton).IsFocusable(false)
+						.ContentPadding(FMargin(24.f, 8.f))
+						.OnClicked_Lambda([Self, Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->ClearOfflineGain(); } if (Self.IsValid()) { Self->SetMenuOpen(false); } return FReply::Handled(); })
+						[
+							SNew(STextBlock).Font(UIFont(16)).Text(Txt(TEXT("Abtauchen")))
+						]
+					]
+				)
+			]
+		];
+}
+
+TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
+{
+	TWeakObjectPtr<ATKPlayerController> Self(this);
+	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
+	auto Diver = [Self]() -> const ATKDiver* { return Self.IsValid() ? Cast<ATKDiver>(Self->GetPawn()) : nullptr; };
+	auto Legend = [](const FString& Key, const FString& Label)
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 6.f, 0.f) [ KeyCap(Key) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ SNew(STextBlock).Font(UIFont(11, "Regular")).ColorAndOpacity(TextSoft).Text(Txt(Label)) ];
+	};
+
+	return SNew(SOverlay)
+		.Visibility(EVisibility::HitTestInvisible) // never takes the mouse
 
 		// Top-left: plankton, rate, light, lava
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24.f)
@@ -498,196 +777,67 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 			)
 		]
 
-		// Right: shop and discoveries
-		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Fill).Padding(16.f)
+		// Under the crosshair: what you look at and what the click does
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 150.f, 0.f, 0.f)
 		[
-			SNew(SBox).WidthOverride(440.f)
+			SNew(SBorder)
+			.BorderImage(PanelBrush())
+			.Padding(FMargin(14.f, 8.f))
+			.Visibility_Lambda([Self, Diver]()
+			{
+				const ATKDiver* D = Diver();
+				return D && D->HasFocus() && Self.IsValid() && !Self->bMenuOpen ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
 			[
-				Panel(SNew(SScrollBox) + SScrollBox::Slot() [ Shop ])
-			]
-		]
-
-		// Bottom-center: always show the next goal; eruption button when ready
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f, 24.f, 480.f, 24.f)
-		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
-			[
-				SNew(SButton)
-				.ContentPadding(FMargin(22.f, 10.f))
-				.ButtonColorAndOpacity(FLinearColor(1.f, 0.35f, 0.05f))
-				.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->CanErupt() ? EVisibility::Visible : EVisibility::Collapsed; })
-				.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->Erupt(); } return FReply::Handled(); })
-				.ToolTipText(Txt(TEXT("Kolonie weg, Lava bleibt.")))
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f) [ KeyCap(TEXT("LMB")) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(STextBlock).Font(UIFont(20))
-					.Text_Lambda([Econ]()
-					{
-						const UTKEconomySubsystem* E = Econ();
-						if (!E)
-						{
-							return FText();
-						}
-						const int32 Gain = E->GetLavaGainNow();
-						return Txt(FString::Printf(TEXT("VULKAN AUSBRECHEN LASSEN   +%d Lava  →  Ertrag x%.2f"), Gain, E->GetLavaMult(E->GetState().Lava + Gain)));
-					})
-				]
-			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
-			[
-				SNew(SButton)
-				.ContentPadding(FMargin(22.f, 10.f))
-				.ButtonColorAndOpacity(FLinearColor(0.25f, 0.6f, 1.f))
-				.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->CanDrift() ? EVisibility::Visible : EVisibility::Collapsed; })
-				.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->Drift(); } return FReply::Handled(); })
-				.ToolTipText(Txt(TEXT("Lava, Adern und Kolonie starten neu. Platten und Fundstücke bleiben. Öffnet neue Tiefen.")))
-				[
-					SNew(STextBlock).Font(UIFont(20))
-					.Text_Lambda([Econ]()
-					{
-						const UTKEconomySubsystem* E = Econ();
-						return Txt(E ? FString::Printf(TEXT("KONTINENTE VERSCHIEBEN   +%d Platten  →  Ertrag x%.2f"), E->GetPlateGainNow(), PlateMult(E->GetState().Plates + E->GetPlateGainNow())) : FString());
-					})
-				]
-			]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-			[
-				Panel(
-					SNew(STextBlock).Font(UIFont(15, "Regular")).AutoWrapText(true)
-					.Text_Lambda([Self]() { return Txt(Self.IsValid() ? Self->GoalText() : FString()); })
-				)
-			]
-		]
-
-		// Bottom-left: accessibility toggle and reset
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
-			[
-				SNew(SButton)
-				.OnClicked_Lambda([Self]()
-				{
-					if (Self.IsValid())
-					{
-						if (ATKHUD* HUD = Cast<ATKHUD>(Self->GetHUD()))
-						{
-							HUD->bIntenseEffects = !HUD->bIntenseEffects;
-						}
-					}
-					return FReply::Handled();
-				})
-				[
-					SNew(STextBlock).Font(UIFont(11, "Regular"))
-					.Text_Lambda([Self]()
-					{
-						const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
-						return Txt(HUD && !HUD->bIntenseEffects ? TEXT("Wackeln/Blitze: aus") : TEXT("Wackeln/Blitze: an"));
-					})
-				]
-			]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
-			[
-				Panel(
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 8.f, 0.f)
-					[
-						SNew(STextBlock).Font(UIFont(11, "Regular"))
-						.Text_Lambda([Self]()
-						{
-							const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
-							return Txt(FString::Printf(TEXT("Ton %d%%"), FMath::RoundToInt((HUD ? HUD->SoundVolume : 1.f) * 100.f)));
-						})
-					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-					[
-						SNew(SBox).WidthOverride(140.f)
-						[
-							SNew(SSlider)
-							.Value_Lambda([Self]()
-							{
-								const ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr;
-								return HUD ? HUD->SoundVolume : 1.f;
-							})
-							.OnValueChanged_Lambda([Self](float NewValue)
-							{
-								if (ATKHUD* HUD = Self.IsValid() ? Cast<ATKHUD>(Self->GetHUD()) : nullptr)
-								{
-									HUD->SoundVolume = FMath::Clamp(NewValue, 0.f, 1.f);
-								}
-							})
-						]
-					]
-				)
-			]
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SButton)
-				.OnClicked_Lambda([Self, Econ]()
-				{
-					if (!Self.IsValid())
-					{
-						return FReply::Handled();
-					}
-					const double Now = FPlatformTime::Seconds();
-					if (Now < Self->ResetArmedUntil)
-					{
-						if (UTKEconomySubsystem* E = Econ())
-						{
-							E->ResetEverything();
-						}
-						Self->DisplayedCash = 0.0;
-						Self->ResetArmedUntil = 0.0;
-					}
-					else
-					{
-						Self->ResetArmedUntil = Now + 3.0; // second click within 3 s confirms
-					}
-					return FReply::Handled();
-				})
-				[
-					SNew(STextBlock).Font(UIFont(11, "Regular"))
-					.Text_Lambda([Self]()
-					{
-						const bool bArmed = Self.IsValid() && FPlatformTime::Seconds() < Self->ResetArmedUntil;
-						return Txt(bArmed ? TEXT("Wirklich alles löschen? Nochmal klicken") : TEXT("Neu anfangen"));
-					})
+					SNew(STextBlock).Font(UIFont(15))
+					.ColorAndOpacity_Lambda([Diver]() { const ATKDiver* D = Diver(); return FSlateColor(D ? D->GetFocusColor() : FLinearColor::White); })
+					.Text_Lambda([Diver]() { const ATKDiver* D = Diver(); return Txt(D ? D->GetFocusPrompt() : FString()); })
 				]
 			]
 		]
 
-		// Center: welcome-back celebration for offline progress
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		// Bottom-center: the next goal, always visible
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f)
 		[
-			SNew(SBox)
-			.WidthOverride(520.f)
-			.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->GetOfflineGain() > 0.0 ? EVisibility::Visible : EVisibility::Collapsed; })
+			SNew(SBox).MaxDesiredWidth(720.f)
 			[
 				Panel(
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f) [ Caption(TEXT("NÄCHSTES ZIEL"), Gold) ]
+					+ SVerticalBox::Slot().AutoHeight()
 					[
-						SNew(STextBlock).Font(UIFont(26)).Text(Txt(TEXT("Willkommen zurück!")))
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 10.f)
-					[
-						SNew(STextBlock).Font(UIFont(16, "Regular")).AutoWrapText(true)
-						.Text_Lambda([Econ]()
-						{
-							const UTKEconomySubsystem* E = Econ();
-							return Txt(E ? FString::Printf(TEXT("In %s hat deine Kolonie %s Plankton gesammelt."), *FormatTime(E->GetOfflineSeconds()), *FormatNumber(E->GetOfflineGain())) : FString());
-						})
-					]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-					[
-						SNew(SButton)
-						.ContentPadding(FMargin(24.f, 8.f))
-						.OnClicked_Lambda([Econ]() { if (UTKEconomySubsystem* E = Econ()) { E->ClearOfflineGain(); } return FReply::Handled(); })
-						[
-							SNew(STextBlock).Font(UIFont(16)).Text(Txt(TEXT("Abtauchen")))
-						]
+						SNew(STextBlock).Font(UIFont(14, "Regular")).AutoWrapText(true)
+						.Text_Lambda([Self]() { return Txt(Self.IsValid() ? Self->GoalText() : FString()); })
 					]
 				)
 			]
+		]
+
+		// Bottom-left: controls
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("WASD"), TEXT("schwimmen  ·  Shift schneller  ·  Leertaste hoch")) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("LMB"), TEXT("benutzen  ·  halten = mehrfach kaufen")) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("Tab"), TEXT("Logbuch: Entdeckungen, Lava-Adern, Optionen")) ]
+		]
+
+		// Top-right: buy amount at terminals
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24.f)
+		[
+			Panel(
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f) [ Caption(TEXT("KAUFMENGE"), TextSoft) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f)
+				[
+					SNew(STextBlock).Font(UIFont(16)).ColorAndOpacity(Cyan)
+					.Text_Lambda([Self]() { return Txt(!Self.IsValid() ? FString() : Self->BuyMode < 0 ? FString(TEXT("MAX")) : FString::Printf(TEXT("x%d"), Self->BuyMode)); })
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ KeyCap(TEXT("Q")) ]
+			)
 		];
 }

@@ -251,6 +251,19 @@ double UTKEconomySubsystem::ClickHeart()
 	return Gain;
 }
 
+double UTKEconomySubsystem::CollectOrb()
+{
+	const double Gain = FMath::Max(1.0 + GetTotalOwned(), ComputeProduction(true) * OrbSeconds);
+	Earn(Gain);
+	return Gain;
+}
+
+double UTKEconomySubsystem::GetPlanktonForEruption() const
+{
+	const double Scale = TKEcon::MinLavaForEruption / (TKEcon::PlateMult(State.Plates) * (GetBestLava() >= TKEcon::MagmaStreamLava ? 1.5 : 1.0));
+	return 1e7 * Scale * Scale;
+}
+
 double UTKEconomySubsystem::CatchSwarm()
 {
 	if (!HasUpgrade(TKEcon::Up_CurrentNet))

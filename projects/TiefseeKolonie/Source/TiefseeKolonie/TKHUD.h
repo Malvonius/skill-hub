@@ -40,4 +40,5 @@ private:
 	TArray<FTKPopup> Popups;
 	FLinearColor FlashColor = FLinearColor::White;
 	float FlashAlpha = 0.f;
+	float CrossOpen = 0.f;
 };

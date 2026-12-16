@@ -59,6 +59,10 @@ public:
 	int32 GetPlateGainNow() const { return TKEcon::PlateGain(State.Lava + GetLavaGainNow()); }
 	bool CanDrift() const { return GetPlateGainNow() >= 1; }
 	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, GetBestLava(), State.Drifts); }
+	/** Run plankton at which the volcano wakes (inverse of LavaGain at the eruption minimum). */
+	double GetPlanktonForEruption() const;
+	/** What one heart click gives right now. */
+	double HeartGain() const;
 	double GetOfflineGain() const { return OfflineGain; }
 	double GetOfflineSeconds() const { return OfflineSeconds; }
 
@@ -71,6 +75,9 @@ public:
 	double ClickHeart();
 	/** Returns the plankton gained instantly; also starts the Rausch boost. */
 	double CatchSwarm();
+	/** A drifting plankton cloud the diver swims through: OrbSeconds of production. Returns the gain. */
+	double CollectOrb();
+	static constexpr double OrbSeconds = 2.0;
 	bool Erupt();
 	/** Second prestige: resets lava, veins and the colony; keeps finds, plates and drifts. */
 	bool Drift();
@@ -90,7 +97,6 @@ private:
 	bool HandleTick(float DeltaSeconds);
 	void Advance(double Dt);
 	void Earn(double Amount);
-	double HeartGain() const;
 	void GrantMemoryUpgrades();
 	/** Starts a new run: keeps what survives an eruption, plus run-start bonuses. */
 	void StartRun(FTKEconomyState&& Fresh);

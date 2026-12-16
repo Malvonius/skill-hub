@@ -7,7 +7,8 @@
 
 class UTKEconomySubsystem;
 
-/** Mouse-driven controller that owns the Slate UI (built in code, no widget assets). */
+/** First-person controller that owns the Slate UI (built in code, no widget assets): an always-on HUD
+ * layer and a Tab menu (shop, discoveries, settings) that frees the mouse cursor while open. */
 UCLASS()
 class ATKPlayerController : public APlayerController
 {
@@ -20,8 +21,16 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	bool IsMenuOpen() const { return bMenuOpen; }
+	/** Opens/closes the Tab menu: cursor + UI input while open, mouse-look while closed. */
+	void SetMenuOpen(bool bOpen);
+	/** x1 -> x10 -> max -> x1 (Q key). */
+	void CycleBuyMode();
+	int32 GetBuyMode() const { return BuyMode; }
+
 private:
 	TSharedRef<SWidget> BuildUI();
+	TSharedRef<SWidget> BuildHUDLayer();
 	TSharedRef<SWidget> BuildTierButton(int32 Tier);
 	TSharedRef<SWidget> BuildUpgradeButton(int32 Id);
 	TSharedRef<SWidget> BuildLavaNodeButton(int32 Id);
@@ -32,7 +41,10 @@ private:
 	int32 UnitsToBuy(int32 Tier) const;
 	FString GoalText() const;
 
-	TSharedPtr<SWidget> RootWidget;
+	TSharedPtr<SWidget> RootWidget; // Tab menu
+	TSharedPtr<SWidget> HudWidget;  // always visible
+	bool bMenuOpen = false;
+	bool bWelcomeShown = false;
 	double DisplayedCash = 0.0; // counts up toward the real value (juice)
 	int32 BuyMode = 1;          // 1, 10, or -1 = max
 	double ResetArmedUntil = 0.0;
