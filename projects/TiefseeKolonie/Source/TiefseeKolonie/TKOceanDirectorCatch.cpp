@@ -149,7 +149,7 @@ int32 ATKOceanDirector::SwingNet(const FVector& Eye, const FVector& Forward)
 		return 0;
 	}
 	const int32 NetLevel = Econ->GetGearLevel(TKCatch::Gear_NetSize);
-	const float Radius = TKCatch::NetRadius(NetLevel);
+	const float Radius = static_cast<float>(TKCatch::NetRadius(NetLevel));
 	const FVector Center = Eye + Forward.GetSafeNormal() * TKCatch::NetReach(NetLevel);
 	const double Now = FPlatformTime::Seconds();
 	int32 Caught = 0;
@@ -268,11 +268,11 @@ void ATKOceanDirector::UpdateDrones(float Dt, float Time)
 		}
 		if (D.Target == INDEX_NONE && D.Cooldown <= 0.f)
 		{
-			float Best = TNumericLimits<float>::Max();
+			double Best = TNumericLimits<double>::Max();
 			for (int32 i = 0; i < Creatures.Num(); ++i)
 			{
 				const bool bTaken = Drones.ContainsByPredicate([i](const FTKCatchDrone& O) { return O.Target == i; });
-				const float Dist = FVector::DistSquared(Creatures[i].Pos, D.Pos);
+				const double Dist = FVector::DistSquared(Creatures[i].Pos, D.Pos);
 				if (Creatures[i].bAlive && !bTaken && Dist < Best)
 				{
 					Best = Dist;
@@ -326,7 +326,7 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 
 	for (const FTKCatchCreature& C : Creatures)
 	{
-		FVector P;
+		FVector P = C.Pos;
 		const float S = C.Species == TKCatch::Sp_Plankton ? Visual(C, P) : 0.f;
 		for (int32 k = 0; k < SpecksPer; ++k)
 		{
@@ -341,7 +341,7 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 	{
 		for (const FTKCatchCreature& C : Creatures)
 		{
-			FVector P;
+			FVector P = C.Pos;
 			const bool bMine = bGold ? C.Species == TKCatch::Sp_GoldJelly : C.Species == TKCatch::Sp_Jelly;
 			const float S = bMine ? Visual(C, P) : 0.f;
 			const float Pulse = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.4f + C.Phase)), 3.f);
@@ -352,7 +352,7 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 
 	for (const FTKCatchCreature& C : Creatures)
 	{
-		FVector P;
+		FVector P = C.Pos;
 		const bool bJelly = C.Species == TKCatch::Sp_Jelly || C.Species == TKCatch::Sp_GoldJelly;
 		const float S = bJelly ? Visual(C, P) : 0.f;
 		const float RimR = 45.f * S;
@@ -381,7 +381,7 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 
 	for (const FTKCatchCreature& C : Creatures)
 	{
-		FVector P;
+		FVector P = C.Pos;
 		const float S = C.Species == TKCatch::Sp_Lantern ? Visual(C, P) : 0.f;
 		const FQuat Rot = FRotationMatrix::MakeFromX(C.Heading).ToQuat();
 		Scratch.Add(S > 0.f ? FTransform(Rot, P, FVector(S, S * 0.45f, S * 0.55f)) : Hidden(P));
@@ -389,7 +389,7 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 	Flush(FishBodyPool);
 	for (const FTKCatchCreature& C : Creatures)
 	{
-		FVector P;
+		FVector P = C.Pos;
 		const float S = C.Species == TKCatch::Sp_Lantern ? Visual(C, P) : 0.f;
 		const FVector Back = (-C.Heading + 0.25f * FMath::Sin(Time * 9.f + C.Phase) * FVector::CrossProduct(C.Heading, FVector::UpVector)).GetSafeNormal();
 		// Cone apex points along its +Z: lay it on its side, apex into the body, fin spreading backwards.
@@ -398,7 +398,7 @@ void ATKOceanDirector::UpdateCatchVisuals(float Time)
 	Flush(FishTailPool);
 	for (const FTKCatchCreature& C : Creatures)
 	{
-		FVector P;
+		FVector P = C.Pos;
 		const float S = C.Species == TKCatch::Sp_Lantern ? Visual(C, P) : 0.f;
 		const float Flicker = 0.85f + 0.15f * FMath::Sin(Time * 13.f + C.Phase);
 		Scratch.Add(S > 0.f ? FTransform(FQuat::Identity, P + C.Heading * (70.f * S) + FVector(0.f, 0.f, 45.f * S), FVector(0.18f * S * Flicker)) : Hidden(P));
@@ -438,8 +438,8 @@ void ATKOceanDirector::UpdateJellyHeart(float Time, float Pulse)
 	HeartInner->SetWorldLocation(C - FVector(0.f, 0.f, 6.f * S3.Z));
 	HeartInner->SetWorldScale3D(S3 * FVector(0.8f, 0.8f, 0.55f));
 
-	const float RimR = 48.f * S3.X;          // engine sphere radius is 50
-	const float RimZ = C.Z - 20.f * S3.Z;    // tentacles hang from the bell margin
+	const float RimR = 48.f * static_cast<float>(S3.X);         // engine sphere radius is 50
+	const float RimZ = static_cast<float>(C.Z - 20.0 * S3.Z);   // tentacles hang from the bell margin
 	for (int32 t = 0; t < HeartTentacles; ++t)
 	{
 		const float A = 2.f * PI * t / HeartTentacles;
