@@ -303,6 +303,8 @@ void FTKEconomyState::Sanitize()
 		Gear[G] = FMath::Clamp(Gear[G], 0, TKCatch::Gear(G).MaxLevel);
 	}
 	Fix(BestLava, 0.0);
+	BossMask &= (1 << TKCatch::NumWorlds) - 1;
+	World = TKCatch::WorldOpen(World, BossMask, Eruptions) ? World : 0;
 	// Old saves have no BestLava; a past drift needed far more lava than every milestone.
 	BestLava = FMath::Max3(BestLava, Lava, Drifts > 0 ? TKEcon::EternalLightLava : 0.0);
 	WrecksThisRun = FMath::Clamp(WrecksThisRun, 0, 2);

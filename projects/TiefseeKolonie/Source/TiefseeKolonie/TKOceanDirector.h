@@ -193,6 +193,11 @@ private:
 	void UpdateCatchField(float Dt, float Time);
 	void UpdateCatchVisuals(float Time);
 	void UpdateDrones(float Dt, float Time);
+	/** Floor tint and field sign of the current world. */
+	void UpdateWorldLook();
+	/** Boss swims in when the economy calls it, circles the field, flees the diver; drawn here too. */
+	void UpdateBoss(float Dt, float Time);
+	static constexpr float BossRadius = 230.f; // hit sphere (cm)
 	void SpawnCreature(FTKCatchCreature& C, float Time);
 	/** Grants the catch and starts the pull-in; returns the plankton gained. */
 	double CatchAt(int32 Index, const FVector& Into, int32 Streak, double Mult = 1.0);
@@ -284,6 +289,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FieldBeamPool; // light column over the field, seen from afar
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartTentaclePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartOrganPool; // gonads + oral arms
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BossPool;       // the world boss's mantle
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BossArmPool;    // its arms
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartInner;               // inner bell layer
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FieldLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> FieldSign;
@@ -310,6 +317,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> BaseMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> NeonMaterial; // optional, made by init_unreal.py: Color + Glow
 	UPROPERTY() TObjectPtr<UMaterialInterface> JellyMaterial; // optional translucent fresnel flesh (init_unreal.py)
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> FloorMid;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BossMid;
 
 	TWeakObjectPtr<UPrimitiveComponent> Highlighted;
 	TArray<FTKTierVisual> TierVisuals;
@@ -328,6 +337,13 @@ private:
 	float CrabLift = 0.f;                 // 0 for the Blender crab (pivot on the floor), half height for the fallback sphere
 	float CatchSpawnTimer = 0.f;
 	int32 LaidOutTerritory = -1; // Revier level the field ring was last laid out for
+	int32 ShownWorld = -1;       // world whose floor tint and sign are shown
+	bool bBossShown = false;     // boss visible (mirrors the economy's fight)
+	FVector BossPos = FVector::ZeroVector;
+	float BossAngle = 0.f;
+	float BossBorn = -100.f;
+	float BossStunnedUntil = -1.f;
+	float BossHitTime = -100.f;
 	float CatchLift[3] = {};     // per catchable prop species: 0 for Blender meshes (pivot on the floor), sphere half height else
 	int32 CatchStreak = 0;
 	double LastCatchTime = -10.0;

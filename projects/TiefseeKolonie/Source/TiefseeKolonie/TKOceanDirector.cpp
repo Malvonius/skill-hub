@@ -196,6 +196,8 @@ ATKOceanDirector::ATKOceanDirector()
 	FieldDotPool = MakeIsm(TEXT("CatchFieldDots"));
 	SafeDotPool = MakeIsm(TEXT("SafeZoneDots"));
 	FieldBeamPool = MakeIsm(TEXT("CatchFieldBeam"));
+	BossPool = MakeIsm(TEXT("BossBody"));
+	BossArmPool = MakeIsm(TEXT("BossArms"));
 	HeartTentaclePool = MakeIsm(TEXT("HeartTentacles"));
 	HeartOrganPool = MakeIsm(TEXT("HeartOrgans"));
 	HeartInner = MakePart(TEXT("HeartInner"), SphereMesh, false);
@@ -293,7 +295,8 @@ void ATKOceanDirector::BuildGround()
 {
 	Floor->SetWorldLocation(FVector(0.f, 0.f, -50.f));
 	Floor->SetWorldScale3D(FVector(140.f, 140.f, 1.f));
-	Floor->SetMaterial(0, MakeColor(TKLook::Sand));
+	FloorMid = MakeColor(TKLook::Sand); // tinted per world in UpdateWorldLook
+	Floor->SetMaterial(0, FloorMid);
 
 	HeartBase->SetWorldLocation(FVector(0.f, 0.f, 30.f));
 	HeartBase->SetWorldScale3D(FVector(2.6f, 2.6f, 0.6f));

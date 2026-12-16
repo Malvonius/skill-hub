@@ -20,6 +20,7 @@ namespace TKCatchLook
 	constexpr int32 NumPosts = 14;          // ring of marker posts around the field
 	constexpr int32 NumFieldDots = 72;      // glowing floor ring along the field edge
 	constexpr int32 NumSafeDots = 90;       // green floor ring of the safe zone
+	constexpr int32 NumBossArms = 8;
 	const FVector DotScale(0.7f, 0.7f, 0.04f); // flat glowing discs on the sand
 	constexpr int32 MaxDrones = 5;
 	constexpr int32 HeartTentacles = 32;
@@ -105,7 +106,9 @@ void ATKOceanDirector::LayoutFieldRing()
 	FieldLight->SetWorldLocation(Center + FVector(0.f, 0.f, 450.f));
 	FieldLight->SetAttenuationRadius(2600.f + 200.f * Territory);
 	FieldSign->SetWorldLocation(Center + (HeartLocation() - Center).GetSafeNormal2D() * Radius + FVector(0.f, 0.f, 300.f));
-	FieldSign->SetText(FText::FromString(FString::Printf(TEXT("FANGGRÜNDE  ·  Revier %d/%d\nKescher: Linksklick"), Territory, MaxTerritory())));
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	FieldSign->SetText(FText::FromString(FString::Printf(TEXT("%s  ·  FANGGRÜNDE  ·  Revier %d/%d\nKescher: Linksklick"),
+		UTF8_TO_TCHAR(TKCatch::World(Econ ? Econ->GetWorld() : 0).Name), Territory, MaxTerritory())));
 	if (bGrew)
 	{
 		FString NewSpecies;
@@ -149,6 +152,9 @@ void ATKOceanDirector::BuildCatchField()
 	MakePool(FieldPostPool, CylinderMesh, NumPosts, true)->SetMaterial(0, MakeColor(Marble, 0.f));
 	MakePool(FieldDotPool, SphereMesh, NumFieldDots, false)->SetMaterial(0, MakeColor(Gold, 10.f));
 	MakePool(FieldBeamPool, CylinderMesh, 1, false)->SetMaterial(0, MakeJelly(Gold, 1.2f));
+	BossMid = MakeJelly(FLinearColor::White, 3.f); // recoloured per world when a boss appears
+	MakePool(BossPool, SphereMesh, 1, true)->SetMaterial(0, BossMid);
+	MakePool(BossArmPool, ConeMesh, NumBossArms, false)->SetMaterial(0, BossMid);
 	MakePool(SafeDotPool, SphereMesh, NumSafeDots, false)->SetMaterial(0, MakeColor(FLinearColor(0.3f, 1.f, 0.55f), 8.f));
 	for (int32 i = 0; i < NumSafeDots; ++i) // the safe zone never moves: lay it out once
 	{
@@ -270,10 +276,46 @@ bool ATKOceanDirector::FireHarpoon(const FVector& Eye, const FVector& Forward)
 			BestT = T;
 		}
 	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	bool bBossHit = false;
+	if (bBossShown && Now > BossBorn + 0.5f) // the boss blocks shots at animals behind it
+	{
+		const FVector D = BossPos - Eye;
+		const float T = FVector::DotProduct(D, Dir);
+		if (T > 0.f && T < BestT && (D - Dir * T).SizeSquared() < FMath::Square(BossRadius))
+		{
+			bBossHit = true;
+			BestT = T;
+		}
+	}
 	const FVector Hit = Eye + Dir * BestT;
 	for (int32 k = 1; k <= 6; ++k)
 	{
 		SpawnBubbles(Eye + Dir * (BestT * k / 6.f), 1, 10.f); // the shot's trail
+	}
+	if (bBossHit)
+	{
+		const int32 WorldIndex = Econ->GetWorld();
+		const double Damage = TKCatch::HarpoonDamage(Econ->GetGearLevel(TKCatch::Gear_Barbs));
+		const double Reward = Econ->HitBoss(Damage);
+		BossHitTime = Now;
+		SpawnBubbles(Hit, 6, 40.f);
+		AddTrauma(0.12f);
+		Popup(Hit, FString::Printf(TEXT("-%.1f"), Damage), FLinearColor(1.f, 0.3f, 0.25f), 1.2f);
+		if (Reward > 0.0)
+		{
+			const int32 Next = WorldIndex + 1;
+			const FString NextText = Next >= TKCatch::NumWorlds ? FString(TEXT("Alle Welten bezwungen!"))
+				: Econ->IsWorldOpen(Next) ? FString::Printf(TEXT("Neue Welt offen: %s (Logbuch)"), UTF8_TO_TCHAR(TKCatch::World(Next).Name))
+				: FString::Printf(TEXT("%s braucht %d Ausbrüche"), UTF8_TO_TCHAR(TKCatch::World(Next).Name), TKCatch::World(Next).MinEruptions);
+			Popup(BossPos + FVector(0.f, 0.f, 320.f), FString::Printf(TEXT("%s BESIEGT!\n+%s  ·  %s"),
+				UTF8_TO_TCHAR(TKCatch::World(WorldIndex).BossName), *TKEcon::FormatNumber(Reward), *NextText), TKCatchLook::Gold, 2.2f);
+			SpawnBubbles(BossPos, 40, 250.f);
+			Synth->PlayUpgrade();
+			AddTrauma(0.6f);
+			bBossShown = false; // gone at once, no "swam off" bubbles
+		}
+		return true;
 	}
 	if (Best == INDEX_NONE)
 	{
@@ -348,6 +390,11 @@ int32 ATKOceanDirector::SonarPulse(const FVector& At)
 			++Stunned;
 		}
 	}
+	if (bBossShown && FVector::DistSquared(BossPos, At) < FMath::Square(Radius + BossRadius))
+	{
+		BossStunnedUntil = GetWorld()->GetTimeSeconds() + 0.5f * static_cast<float>(TKCatch::SonarStun(Level)); // big: shakes it off sooner
+		++Stunned;
+	}
 	SpawnBubbles(At, 20, 0.5f * Radius);
 	Synth->PlayHeart();
 	Popup(At + FVector(0.f, 0.f, 120.f), Stunned > 0 ? FString::Printf(TEXT("BETÄUBT x%d"), Stunned) : FString(TEXT("Sonar: nichts in Reichweite")), FLinearColor(0.4f, 0.85f, 1.f), 1.2f);
@@ -407,6 +454,10 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 		CatchSpawnTimer = TKCatch::SpawnInterval(Bait);
 	}
 
+	if (Econ->GetWorld() != ShownWorld)
+	{
+		UpdateWorldLook(); // travelled (or a save loaded): also forces the ring layout below
+	}
 	if (CurrentTerritory() != LaidOutTerritory)
 	{
 		LayoutFieldRing(); // Revier bought (or a fresh save loaded)
@@ -414,6 +465,7 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 	const FVector Center = CatchFieldCenter(LaidOutTerritory);
 	const float FieldR = CatchFieldRadius(LaidOutTerritory);
 	const FVector Player = PlayerLocation();
+	const float WorldSpeed = TKCatch::World(Econ->GetWorld()).SpeedMult;
 	for (FTKCatchCreature& C : Creatures)
 	{
 		if (C.CaughtT >= 0.f)
@@ -452,14 +504,85 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 		Desired.Z = bFloor ? 0.f : C.Pos.Z < 60.f ? 0.6f : C.Pos.Z > 300.f ? -0.6f : Desired.Z;
 		const float Turn = C.Species == TKCatch::Sp_Lantern || C.Species == TKCatch::Sp_ReefFish ? 3.f : 1.5f;
 		C.Heading = FMath::Lerp(C.Heading, Desired.GetSafeNormal(), FMath::Min(1.f, Dt * Turn)).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-		C.Pos += C.Heading * Speed * Dt;
+		C.Pos += C.Heading * Speed * WorldSpeed * Dt;
 		if (bFloor)
 		{
 			C.Pos.Z = 0.f; // stays on the sand
 		}
 	}
 	UpdateDrones(Dt, Time);
+	UpdateBoss(Dt, Time);
 	UpdateCatchVisuals(Time);
+}
+
+void ATKOceanDirector::UpdateWorldLook()
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	ShownWorld = Econ ? Econ->GetWorld() : 0;
+	const TKCatch::FWorldDef& W = TKCatch::World(ShownWorld);
+	if (FloorMid)
+	{
+		FloorMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(W.Floor[0], W.Floor[1], W.Floor[2]));
+	}
+	LaidOutTerritory = -1; // the field sign names the world
+}
+
+void ATKOceanDirector::UpdateBoss(float Dt, float Time)
+{
+	using namespace TKCatchLook;
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	const bool bActive = Econ && Econ->IsBossActive();
+	const FVector Center = CatchFieldCenter(LaidOutTerritory);
+	const float FieldR = CatchFieldRadius(LaidOutTerritory);
+	if (bActive != bBossShown)
+	{
+		bBossShown = bActive;
+		if (bActive)
+		{
+			const TKCatch::FWorldDef& W = TKCatch::World(Econ->GetWorld());
+			BossBorn = Time;
+			BossStunnedUntil = -1.f;
+			BossAngle = FMath::FRandRange(0.f, 2.f * PI);
+			BossPos = Center + FVector(FMath::Cos(BossAngle), FMath::Sin(BossAngle), 0.f) * (0.6f * FieldR) + FVector(0.f, 0.f, 300.f);
+			if (BossMid)
+			{
+				BossMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(W.Boss[0], W.Boss[1], W.Boss[2]));
+			}
+			Synth->PlaySwarm();
+			Popup(BossPos + FVector(0.f, 0.f, 320.f), FString::Printf(TEXT("BOSS: %s!\nHarpune (Taste 2) · Sonar (F) betäubt"), UTF8_TO_TCHAR(W.BossName)), FLinearColor(1.f, 0.3f, 0.25f), 2.f);
+			AddTrauma(0.4f);
+		}
+		else
+		{
+			SpawnBubbles(BossPos, 25, 200.f); // swam off: time up, surfaced or travelled
+		}
+	}
+	if (bActive && Time >= BossStunnedUntil)
+	{
+		const bool bChased = FVector::Dist2D(PlayerLocation(), BossPos) < 600.f;
+		BossAngle += Dt * (bChased ? 0.55f : 0.25f) * TKCatch::World(Econ->GetWorld()).SpeedMult;
+		const FVector Target = Center + FVector(FMath::Cos(BossAngle), FMath::Sin(BossAngle), 0.f) * (0.6f * FieldR)
+			+ FVector(0.f, 0.f, 300.f + 80.f * FMath::Sin(Time * 0.7f));
+		BossPos = FMath::VInterpTo(BossPos, Target, Dt, 2.f);
+	}
+
+	// Mantle pulses like a jelly and swells on a hit; arms trail below and sway.
+	const float Grow = bBossShown ? FMath::Clamp(Time - BossBorn, 0.f, 1.f) : 0.f;
+	const float Flash = 1.f + 0.15f * FMath::Clamp(1.f - (Time - BossHitTime) / 0.2f, 0.f, 1.f);
+	const float S = 4.2f * Grow * Flash;
+	const float Pulse = FMath::Sin(Time * 2.f);
+	const FQuat Facing = FRotator(0.f, FMath::RadiansToDegrees(BossAngle) + 90.f, 0.f).Quaternion();
+	BossPool->UpdateInstanceTransform(0, S > 0.f ? FTransform(Facing, BossPos, FVector(S * (1.f - 0.06f * Pulse), S * (1.f - 0.06f * Pulse), S * 0.8f * (1.f + 0.1f * Pulse))) : Hidden(BossPos), true, true, true);
+	for (int32 k = 0; k < NumBossArms; ++k)
+	{
+		const float A = 2.f * PI * k / NumBossArms + 0.3f * FMath::Sin(Time * 1.3f + k);
+		const FVector Dir = FVector(0.35f * FMath::Cos(A), 0.35f * FMath::Sin(A), -1.f).GetSafeNormal();
+		const FVector ArmRoot = BossPos + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * (S * 30.f) - FVector(0.f, 0.f, S * 25.f);
+		const float Len = S * 70.f;
+		Scratch.Add(S > 0.f ? FTransform(FRotationMatrix::MakeFromZ(Dir).ToQuat(), ArmRoot + Dir * (0.5f * Len), FVector(S * 0.12f, S * 0.12f, Len / 100.f)) : Hidden(ArmRoot));
+	}
+	BossArmPool->BatchUpdateInstancesTransforms(0, Scratch, true, true, false);
+	Scratch.Reset();
 }
 
 void ATKOceanDirector::UpdateDrones(float Dt, float Time)
