@@ -20,6 +20,7 @@
 #include "TKCatch.h"
 #include "TKEconomySubsystem.h"
 #include "TKHUD.h"
+#include "TKPlayerController.h"
 #include "TKSynth.h"
 #include "TiefseeKolonie.h"
 
@@ -127,6 +128,9 @@ ATKOceanDirector::ATKOceanDirector()
 	Volcano = MakePart(TEXT("Volcano"), ConeMesh, true);
 	Vent = MakePart(TEXT("Vent"), CylinderMesh, true);
 	Monolith = MakePart(TEXT("Monolith"), CubeMesh, true);
+	Merfolk = MakePart(TEXT("Merfolk"), SphereMesh, false);      // looks only: the mesh has no simple collision
+	MerfolkHit = MakePart(TEXT("MerfolkHit"), CylinderMesh, true); // invisible body the use-trace hits
+	MerfolkHit->SetHiddenInGame(true);
 
 	auto MakeLight = [this](const TCHAR* Name, USceneComponent* Parent, float Radius, const FLinearColor& Color)
 	{
@@ -196,6 +200,8 @@ ATKOceanDirector::ATKOceanDirector()
 	FieldDotPool = MakeIsm(TEXT("CatchFieldDots"));
 	SafeDotPool = MakeIsm(TEXT("SafeZoneDots"));
 	FieldBeamPool = MakeIsm(TEXT("CatchFieldBeam"));
+	PathDotPool = MakeIsm(TEXT("PathDots"));
+	PathArrowPool = MakeIsm(TEXT("PathArrows"));
 	BossPool = MakeIsm(TEXT("BossBody"));
 	BossArmPool = MakeIsm(TEXT("BossArms"));
 	HeartTentaclePool = MakeIsm(TEXT("HeartTentacles"));
@@ -288,7 +294,9 @@ bool ATKOceanDirector::IsOpenFloor(const FVector& P)
 		&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
 		&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
 		&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
-		&& FVector::Dist2D(P, CatchFieldCenter(MaxTerritory())) > CatchFieldRadius(MaxTerritory()) + 200.f; // room for the net to grow
+		&& FVector::Dist2D(P, CatchFieldCenter(MaxTerritory())) > CatchFieldRadius(MaxTerritory()) + 200.f // room for the net to grow
+		&& FMath::PointDistToSegment(FVector(P.X, P.Y, 0.f), PathStart(), PathEnd()) > 350.f // the path to the field stays clear
+		&& FVector::Dist2D(P, MerfolkLocation()) > 300.f;
 }
 
 void ATKOceanDirector::BuildGround()
@@ -774,6 +782,18 @@ bool ATKOceanDirector::DescribeTarget(const UPrimitiveComponent* Comp, int32 Buy
 		return false;
 	}
 	const FTKEconomyState& S = Econ->GetState();
+	if (Comp == MerfolkHit.Get())
+	{
+		int32 Ready = 0;
+		for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+		{
+			Ready += Econ->IsGearOpen(Gear) && !TKCatch::IsMaxed(Gear, Econ->GetGearLevel(Gear)) && S.Cash >= Econ->GetGearCost(Gear) ? 1 : 0;
+		}
+		OutPrompt = Ready > 0 ? FString::Printf(TEXT("Meermensch Nerea  ·  Ausrüstungsbaum  ·  %d Upgrade%s bereit!"), Ready, Ready == 1 ? TEXT("") : TEXT("s"))
+			: FString(TEXT("Meermensch Nerea  ·  Ausrüstungsbaum ansehen"));
+		OutColor = FLinearColor(0.35f, 1.f, 0.85f);
+		return true;
+	}
 	if (Comp == Heart.Get())
 	{
 		OutPrompt = TEXT("Herz-Qualle streicheln  ·  hier in der Safe-Zone füllt sich deine Luft");
@@ -850,6 +870,14 @@ bool ATKOceanDirector::UseTarget(UPrimitiveComponent* Comp, int32 BuyMode)
 {
 	if (!Comp)
 	{
+		return false;
+	}
+	if (Comp == MerfolkHit.Get())
+	{
+		if (ATKPlayerController* PC = Cast<ATKPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+		{
+			PC->OpenTree();
+		}
 		return false;
 	}
 	if (Comp == Heart.Get())

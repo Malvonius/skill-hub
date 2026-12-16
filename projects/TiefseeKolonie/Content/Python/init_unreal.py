@@ -18,7 +18,7 @@ DIVER_DIR = "/Game/Diver2"  # v2: glove hands with fingers; a new folder so old 
 LOOK_DIR = "/Game/Tiefsee"
 ANIMS = ("A_Idle", "A_Walk", "A_Press", "A_Swing")
 PROPS_DIR = "/Game/Props"
-PROPS = ("SM_ReefFish", "SM_Crab", "SM_Coral", "SM_FanCoral", "SM_BrainCoral", "SM_Anemone", "SM_SeaGrass", "SM_Starfish")
+PROPS = ("SM_ReefFish", "SM_Crab", "SM_Coral", "SM_FanCoral", "SM_BrainCoral", "SM_Anemone", "SM_SeaGrass", "SM_Starfish", "SM_Merfolk")
 KIT = ("SM_StoneBlock", "SM_FlutedColumn", "SM_Dome", "SM_Spire", "SM_Tower", "SM_House")  # Tools/Blender/make_atlantis_kit.py
 
 

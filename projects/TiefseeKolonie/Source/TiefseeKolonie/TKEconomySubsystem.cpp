@@ -251,7 +251,7 @@ bool UTKEconomySubsystem::TickDive(double Dt, bool bSafe)
 	}
 	if (bSafe)
 	{
-		AirLeft = FMath::Min(GetMaxAir(), AirLeft + GetMaxAir() * 0.5 * Dt); // full again in 2 s
+		AirLeft = GetMaxAir(); // safe zone: the tank stays full, never drains here
 		return false;
 	}
 	AirLeft = FMath::Max(0.0, AirLeft - Dt * TKCatch::AirDrain(GetGearLevel(TKCatch::Gear_Lungs)) * TKCatch::World(State.World).AirDrainMult);

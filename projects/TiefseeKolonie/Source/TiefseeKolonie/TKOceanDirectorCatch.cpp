@@ -21,6 +21,10 @@ namespace TKCatchLook
 	constexpr int32 NumFieldDots = 72;      // glowing floor ring along the field edge
 	constexpr int32 NumSafeDots = 90;       // green floor ring of the safe zone
 	constexpr int32 NumBossArms = 8;
+	constexpr float PathDotStep = 110.f;  // spacing of the lit stones on each side
+	constexpr float PathHalfWidth = 150.f;
+	constexpr float PathArrowStep = 260.f;
+	constexpr float MerfolkScale = 1.1f;  // Blender metres -> about 2.6 m tall
 	const FVector DotScale(0.7f, 0.7f, 0.04f); // flat glowing discs on the sand
 	constexpr int32 MaxDrones = 5;
 	constexpr int32 HeartTentacles = 32;
@@ -59,8 +63,10 @@ namespace TKCatchLook
 
 FVector ATKOceanDirector::CatchFieldCenter(int32 Territory)
 {
-	const FVector Base(-2400.f, 1000.f, 0.f); // north-west, the free gap in the station ring
-	return Base + Base.GetSafeNormal2D() * static_cast<float>(TKCatch::FieldShift(Territory));
+	// North-west through the free gap in the station ring. The near edge stays at 2900 - 900 = 2000 (past the
+	// safe zone, room for the path); the far edge ends at 5000, inside the wall rocks (5400+).
+	const FVector Dir = FVector(-2400.f, 1000.f, 0.f).GetSafeNormal2D();
+	return Dir * (2900.f + static_cast<float>(TKCatch::FieldShift(Territory)));
 }
 
 float ATKOceanDirector::CatchFieldRadius(int32 Territory) { return static_cast<float>(TKCatch::FieldRadius(Territory)); }
@@ -152,6 +158,7 @@ void ATKOceanDirector::BuildCatchField()
 	MakePool(FieldPostPool, CylinderMesh, NumPosts, true)->SetMaterial(0, MakeColor(Marble, 0.f));
 	MakePool(FieldDotPool, SphereMesh, NumFieldDots, false)->SetMaterial(0, MakeColor(Gold, 10.f));
 	MakePool(FieldBeamPool, CylinderMesh, 1, false)->SetMaterial(0, MakeJelly(Gold, 1.2f));
+	BuildPathAndMerfolk();
 	BossMid = MakeJelly(FLinearColor::White, 3.f); // recoloured per world when a boss appears
 	MakePool(BossPool, SphereMesh, 1, true)->SetMaterial(0, BossMid);
 	MakePool(BossArmPool, ConeMesh, NumBossArms, false)->SetMaterial(0, BossMid);
@@ -512,7 +519,81 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 	}
 	UpdateDrones(Dt, Time);
 	UpdateBoss(Dt, Time);
+	UpdatePathAndMerfolk(Time);
 	UpdateCatchVisuals(Time);
+}
+
+FVector ATKOceanDirector::PathStart() { return (CatchFieldCenter(0) - HeartLocation()).GetSafeNormal2D() * 420.f; }
+FVector ATKOceanDirector::PathEnd()
+{
+	const FVector Center = CatchFieldCenter(0); // the near edge never moves: Revier grows the field outward
+	return FVector(Center.X, Center.Y, 0.f) - (Center - HeartLocation()).GetSafeNormal2D() * (CatchFieldRadius(0) - 60.f);
+}
+FVector ATKOceanDirector::MerfolkLocation() { return FVector(-250.f, -420.f, 0.f); } // front-right of the spawn, inside the safe zone
+
+void ATKOceanDirector::BuildPathAndMerfolk()
+{
+	using namespace TKCatchLook;
+	const FVector A = PathStart();
+	const FVector B = PathEnd();
+	const FVector Along = (B - A).GetSafeNormal2D();
+	const FVector Side(-Along.Y, Along.X, 0.f);
+	const int32 Steps = FMath::Max(1, FMath::FloorToInt(FVector::Dist2D(A, B) / PathDotStep));
+	MakePool(PathDotPool, SphereMesh, 2 * (Steps + 1), false)->SetMaterial(0, MakeColor(FLinearColor(0.35f, 1.f, 0.85f), 10.f));
+	for (int32 i = 0; i <= Steps; ++i)
+	{
+		const FVector P = A + Along * (i * PathDotStep);
+		for (int32 k = 0; k < 2; ++k)
+		{
+			PathDotPool->UpdateInstanceTransform(2 * i + k, FTransform(FQuat::Identity, P + Side * (k ? PathHalfWidth : -PathHalfWidth) + FVector(0.f, 0.f, 4.f), FVector(0.22f, 0.22f, 0.08f)), true, false, true);
+		}
+	}
+	PathDotPool->MarkRenderStateDirty();
+	const int32 Arrows = FMath::Max(1, FMath::FloorToInt(FVector::Dist2D(A, B) / PathArrowStep));
+	MakePool(PathArrowPool, ConeMesh, Arrows, false)->SetMaterial(0, MakeColor(Gold, 8.f));
+
+	UMaterialInterface* VertexMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKVertex.M_TKVertex"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UStaticMesh* Mesh = VertexMat ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Props/SM_Merfolk.SM_Merfolk"), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	const FVector Spot = MerfolkLocation();
+	const float Yaw = (PlayerStartTransform().GetLocation() - Spot).Rotation().Yaw; // looks at the spawn
+	if (Mesh)
+	{
+		Merfolk->SetStaticMesh(Mesh);
+		Merfolk->SetMaterial(0, VertexMat);
+		Merfolk->SetWorldScale3D(FVector(MerfolkScale));
+	}
+	else
+	{
+		Merfolk->SetMaterial(0, MakeColor(FLinearColor(0.2f, 0.85f, 0.7f), 1.f)); // fallback until init_unreal.py imported it
+		Merfolk->SetWorldScale3D(FVector(1.f, 1.f, 2.4f));
+	}
+	Merfolk->SetWorldLocationAndRotation(Spot, FRotator(0.f, Yaw, 0.f));
+	MerfolkHit->SetWorldLocation(Spot + FVector(0.f, 0.f, 130.f));
+	MerfolkHit->SetWorldScale3D(FVector(1.2f, 1.2f, 2.6f)); // engine cylinder: 100 cm wide and tall
+}
+
+void ATKOceanDirector::UpdatePathAndMerfolk(float Time)
+{
+	const FVector A = PathStart();
+	const FVector B = PathEnd();
+	const FVector Along = (B - A).GetSafeNormal2D();
+	const float Length = FVector::Dist2D(A, B);
+	const int32 Arrows = PathArrowPool->GetInstanceCount();
+	const FQuat Flat = FRotationMatrix::MakeFromZX(Along, FVector::UpVector).ToQuat(); // tip along the path, local X up
+	for (int32 i = 0; i < Arrows; ++i)
+	{
+		const float T = (i + 0.5f) / Arrows;
+		const float Wave = FMath::Max(0.f, FMath::Sin((T * 6.f - Time * 2.f) * PI)); // a glow running toward the field
+		const float S = 0.45f + 0.25f * Wave;
+		Scratch.Add(FTransform(Flat, A + Along * (T * Length) + FVector(0.f, 0.f, 12.f), FVector(S * 0.25f, S, S * 0.8f))); // flattened on local X = up
+	}
+	PathArrowPool->BatchUpdateInstancesTransforms(0, Scratch, true, true, false);
+	Scratch.Reset();
+
+	// The merfolk floats a little and sways its tail.
+	const FVector Spot = MerfolkLocation();
+	const float Yaw = (PlayerStartTransform().GetLocation() - Spot).Rotation().Yaw;
+	Merfolk->SetWorldLocationAndRotation(Spot + FVector(0.f, 0.f, 10.f + 8.f * FMath::Sin(Time * 1.1f)), FRotator(2.f * FMath::Sin(Time * 0.8f), Yaw + 6.f * FMath::Sin(Time * 0.5f), 0.f));
 }
 
 void ATKOceanDirector::UpdateWorldLook()

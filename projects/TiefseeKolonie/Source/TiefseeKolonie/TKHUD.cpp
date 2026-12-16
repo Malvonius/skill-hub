@@ -123,6 +123,15 @@ void ATKHUD::DrawWaypoints(UFont* Font)
 	{
 		DrawWaypoint(Field + FVector(0.f, 0.f, 200.f), TEXT("FANGGRUND"), FLinearColor(1.f, 0.78f, 0.25f), Font);
 	}
+	int32 Ready = 0;
+	for (int32 G = 0; G < TKCatch::NumGear; ++G)
+	{
+		Ready += Econ->IsGearOpen(G) && !TKCatch::IsMaxed(G, Econ->GetGearLevel(G)) && Econ->GetState().Cash >= Econ->GetGearCost(G) ? 1 : 0;
+	}
+	if (Ready > 0 && Econ->IsInSafeZone() && FVector::Dist2D(Me, ATKOceanDirector::MerfolkLocation()) > 400.f)
+	{
+		DrawWaypoint(ATKOceanDirector::MerfolkLocation() + FVector(0.f, 0.f, 300.f), TEXT("NEREA  ·  Upgrades"), FLinearColor(0.35f, 1.f, 0.85f), Font);
+	}
 	const bool bLowAir = Econ->GetAirLeft() < 0.35 * Econ->GetMaxAir();
 	if (bLowAir && !Econ->IsInSafeZone())
 	{

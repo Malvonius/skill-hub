@@ -182,8 +182,8 @@ namespace TKCatch
 	}
 
 	/** The catch ground grows with Revier: wider, and its centre moves away from the heart so the plaza stays free. */
-	inline double FieldRadius(int Territory) { return 900.0 + 200.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
-	inline double FieldShift(int Territory) { return 200.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
+	inline double FieldRadius(int Territory) { return 900.0 + 150.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
+	inline double FieldShift(int Territory) { return 150.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
 
 	/** Worlds: each one deeper, richer and harder. A world opens once the boss of the one before is beaten
 	 * and you have erupted often enough (Ausbrüche). */
@@ -233,6 +233,41 @@ namespace TKCatch
 			Beaten += (BossMask >> w) & 1;
 		}
 		return 1.0 + 0.25 * Beaten;
+	}
+
+	/** Tidy tree layout for the gear tree screen: every leaf gets its own column (depth-first order, so
+	 * a subtree stays together), a parent sits centred over its children, depth = rows above its root.
+	 * Out arrays have NumGear entries; returns the number of columns. */
+	inline int TreeLayout(float OutColumn[NumGear], int OutDepth[NumGear])
+	{
+		int NextLeaf = 0;
+		struct FWalk
+		{
+			static float Place(int Node, int Depth, int& NextLeaf, float* Column, int* DepthOut)
+			{
+				DepthOut[Node] = Depth;
+				float Sum = 0.f;
+				int Children = 0;
+				for (int c = 0; c < NumGear; ++c)
+				{
+					if (Gear(c).Parent == Node)
+					{
+						Sum += Place(c, Depth + 1, NextLeaf, Column, DepthOut);
+						++Children;
+					}
+				}
+				Column[Node] = Children > 0 ? Sum / Children : static_cast<float>(NextLeaf++);
+				return Column[Node];
+			}
+		};
+		for (int g = 0; g < NumGear; ++g)
+		{
+			if (Gear(g).Parent < 0)
+			{
+				FWalk::Place(g, 0, NextLeaf, OutColumn, OutDepth);
+			}
+		}
+		return NextLeaf;
 	}
 
 	/** Offset from the net centre lies inside the net sphere (creature size counts). */
