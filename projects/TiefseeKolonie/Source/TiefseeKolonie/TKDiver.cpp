@@ -1,4 +1,5 @@
 #include "TKDiver.h"
+#include "TKSettings.h"
 
 #include "Animation/AnimSequenceBase.h"
 #include "Camera/CameraComponent.h"
@@ -35,7 +36,6 @@ namespace TKDiverTuning
 	constexpr float SprintSpeed = 640.f;
 	constexpr float GravityScale = 0.45f;  // water: slow falls, long floaty jumps
 	constexpr float JumpVelocity = 460.f;
-	constexpr float LookSensitivity = 0.6f;
 	constexpr float BobAmount = 2.2f;      // cm of head bob at full walk speed
 	constexpr float FirstRepeatDelay = 0.35f;
 	constexpr float RepeatInterval = 0.11f;
@@ -329,9 +329,10 @@ void ATKDiver::Look(const FInputActionValue& Value)
 	{
 		return;
 	}
-	const FVector2D Axis = Value.Get<FVector2D>() * TKDiverTuning::LookSensitivity;
+	const FTKSettings& Settings = FTKSettings::Get();
+	const FVector2D Axis = Value.Get<FVector2D>() * Settings.MouseSensitivity;
 	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y);
+	AddControllerPitchInput(Settings.bInvertY ? -Axis.Y : Axis.Y);
 	LookLag += Axis;
 }
 
@@ -476,6 +477,7 @@ void ATKDiver::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	Camera->SetFieldOfView(FTKSettings::Get().FieldOfView);
 	UpdateFocus();
 	if (bUseHeld)
 	{

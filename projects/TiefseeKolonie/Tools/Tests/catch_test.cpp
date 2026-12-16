@@ -36,7 +36,9 @@ int main()
 	CHECK(CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0) == 1.0);
 	CHECK(CatchValue(Sp_Plankton, 0.0, 0.0, 0, 0) == 1.0);        // flat scale never below 1
 	CHECK(CatchValue(Sp_Plankton, -50.0, 1.0, 0, 0) == 1.0);      // no negative production
-	CHECK(CatchValue(Sp_Jelly, 1000.0, 1.0, 0, 0) == 2500.0);
+	CHECK(CatchValue(Sp_Jelly, 1000.0, 1.0, 0, 0) == 2500.0 * ProdShare);
+	// Air: base dive, grows per tank level, capped at max level.
+	CHECK(AirSeconds(0) == 25.0 && AirSeconds(1) > AirSeconds(0) && AirSeconds(99) == AirSeconds(Gear(Gear_Air).MaxLevel) && AirSeconds(-4) == 25.0);
 	CHECK(CatchValue(Sp_Jelly, 0.0, 1.0, 0, 0) > CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0));
 	CHECK(CatchValue(Sp_Lantern, 1.0, 1.0, 1, 10) == 15.0 * 1.3 * 2.0);
 	// Species gates: each Revier level opens a richer species; weights split the rest.

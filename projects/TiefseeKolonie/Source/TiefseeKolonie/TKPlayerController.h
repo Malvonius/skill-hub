@@ -46,6 +46,8 @@ private:
 	TSharedPtr<SWidget> HudWidget;  // always visible
 	bool bMenuOpen = false;
 	bool bWelcomeShown = false;
+	/** Air ran out: back to the start, logbook open. */
+	void Surface();
 	double DisplayedCash = 0.0; // counts up toward the real value (juice)
 	int32 BuyMode = 1;          // 1, 10, or -1 = max
 	double ResetArmedUntil = 0.0;

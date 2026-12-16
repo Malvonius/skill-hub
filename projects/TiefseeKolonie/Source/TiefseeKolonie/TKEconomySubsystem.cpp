@@ -24,6 +24,7 @@ void UTKEconomySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	SaveObject = NewObject<UTKSaveGame>(this);
 	LoadAndApplyOffline();
+	StartDive();
 	LastTickTime = FPlatformTime::Seconds();
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(
 		FTickerDelegate::CreateUObject(this, &UTKEconomySubsystem::HandleTick), TickInterval);
@@ -63,15 +64,7 @@ void UTKEconomySubsystem::Advance(double Dt)
 		State.Light = FMath::Clamp(State.Light + (Regen - Decay) * Dt, Floor, 100.0);
 	}
 	RauschLeft = FMath::Max(0.0, RauschLeft - Dt);
-	if (HasLavaNode(TKEcon::Ln_MagmaPulse))
-	{
-		PulseTimer += Dt;
-		const double Pulses = FMath::FloorToDouble(PulseTimer / 2.0);
-		PulseTimer -= Pulses * 2.0;
-		// Plain beat: 1 s of production, without Echo-Ping or the bell (those are for real clicks).
-		Earn(FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true)) * Pulses);
-	}
-	Earn(ComputeProduction(true) * Dt);
+	// No income per second: plankton comes from catching; the colony pays out when a dive ends.
 
 	SaveTimer += Dt;
 	if (SaveTimer >= AutosaveInterval)
@@ -88,6 +81,10 @@ void UTKEconomySubsystem::Earn(double Amount)
 		State.Cash += Amount;
 		State.LifetimeRun += Amount;
 		State.LifetimeTotal += Amount;
+		if (!bSurfaced)
+		{
+			DiveCaught += Amount;
+		}
 	}
 }
 
@@ -208,12 +205,6 @@ bool UTKEconomySubsystem::BuyUpgrade(int32 Id)
 	return true;
 }
 
-double UTKEconomySubsystem::HeartGain() const
-{
-	const double Seconds = HasUpgrade(TKEcon::Up_EchoPing) ? 5.0 : 1.0;
-	return FMath::Max(1.0 + 0.5 * GetTotalOwned(), ComputeProduction(true) * Seconds) * (HasRelic(TKEcon::Re_ShipBell) ? 3.0 : 1.0);
-}
-
 bool UTKEconomySubsystem::BuyLavaNode(int32 Id)
 {
 	if (Id < 0 || Id >= TKEcon::NumLavaNodes || HasLavaNode(Id))
@@ -241,10 +232,55 @@ void UTKEconomySubsystem::GrantMemoryUpgrades()
 	State.UpgradeMask |= (1 << TKEcon::Up_Lanterns) | (1 << TKEcon::Up_EchoPing) | (1 << TKEcon::Up_CurrentNet);
 }
 
+double UTKEconomySubsystem::GetMaxAir() const
+{
+	return TKCatch::AirSeconds(GetGearLevel(TKCatch::Gear_Air)) + (HasLavaNode(TKEcon::Ln_MagmaPulse) ? 10.0 : 0.0);
+}
+
+double UTKEconomySubsystem::HeartAirGain() const
+{
+	if (bSurfaced || bHeartAirUsed || GetMaxAir() - AirLeft < 1.0) // keep the bubble until it helps
+	{
+		return 0.0;
+	}
+	const double Bubble = GetMaxAir() * (HasUpgrade(TKEcon::Up_EchoPing) ? 1.0 : 0.5);
+	return FMath::Min(Bubble, GetMaxAir() - AirLeft);
+}
+
+bool UTKEconomySubsystem::TickDive(double Dt)
+{
+	if (bSurfaced || !(Dt > 0.0))
+	{
+		return false;
+	}
+	AirLeft = FMath::Max(0.0, AirLeft - Dt);
+	if (AirLeft > 0.0)
+	{
+		return false;
+	}
+	bSurfaced = true; // before the payout, so it does not count as this dive's catch
+	LastDiveBonus = GetDiveBonus();
+	Earn(LastDiveBonus);
+	Save(true);
+	return true;
+}
+
+void UTKEconomySubsystem::StartDive()
+{
+	bSurfaced = false;
+	bHeartAirUsed = false;
+	AirLeft = GetMaxAir();
+	DiveCaught = 0.0;
+}
+
 double UTKEconomySubsystem::ClickHeart()
 {
-	const double Gain = HeartGain();
-	Earn(Gain);
+	const double Gain = HeartAirGain();
+	if (Gain > 0.0)
+	{
+		AirLeft += Gain;
+		bHeartAirUsed = true;
+	}
 	if (IsLightUnlocked())
 	{
 		State.Light = FMath::Min(100.0, State.Light + (HasRelic(TKEcon::Re_ShipBell) ? 25.0 : HeartLightBoost));
@@ -254,7 +290,7 @@ double UTKEconomySubsystem::ClickHeart()
 
 double UTKEconomySubsystem::CollectOrb()
 {
-	const double Gain = FMath::Max(1.0 + GetTotalOwned(), ComputeProduction(true) * OrbSeconds);
+	const double Gain = FMath::Max(1.0 + TKCatch::FlatPerOwned * GetTotalOwned(), ComputeProduction(true) * OrbSeconds);
 	Earn(Gain);
 	return Gain;
 }
@@ -292,7 +328,7 @@ double UTKEconomySubsystem::CatchCreature(int32 Species, int32 Streak)
 	{
 		return CatchSwarm(); // golden jelly = Rausch
 	}
-	const double Gain = TKCatch::CatchValue(Species, ComputeProduction(true), 1.0 + 0.5 * GetTotalOwned(), GetGearLevel(TKCatch::Gear_Value), Streak);
+	const double Gain = TKCatch::CatchValue(Species, ComputeProduction(true), 1.0 + TKCatch::FlatPerOwned * GetTotalOwned(), GetGearLevel(TKCatch::Gear_Value), Streak);
 	Earn(Gain);
 	return Gain;
 }
@@ -309,7 +345,7 @@ double UTKEconomySubsystem::CatchSwarm()
 	{
 		return 0.0; // upgrade lost in an eruption while a swarm was on screen
 	}
-	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 8.0);
+	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 2.0);
 	Earn(Gain);
 	RauschLeft = RauschDuration * (HasRelic(TKEcon::Re_Compass) ? 2.0 : 1.0);
 	return Gain;
@@ -398,6 +434,7 @@ void UTKEconomySubsystem::ResetEverything()
 	State = FTKEconomyState();
 	RauschLeft = 0.0;
 	ClearOfflineGain();
+	StartDive();
 	Save(false);
 	OnReset.Broadcast();
 }
@@ -468,7 +505,8 @@ void UTKEconomySubsystem::LoadAndApplyOffline()
 	const bool bHull = HasUpgrade(TKEcon::Up_PressureHull);
 	const double Capped = FMath::Min(Elapsed, (bHull ? 24.0 : 8.0) * 3600.0);
 	const bool bFullRate = bHull || HasRelic(TKEcon::Re_Logbook);
-	const double Gain = ComputeProduction(false) * Capped * (bFullRate ? 1.0 : 0.5);
+	// About one dive bonus per 5 min away (half without the hull or logbook).
+	const double Gain = ComputeProduction(false) * Capped * (TKCatch::StationBonusSeconds / 300.0) * (bFullRate ? 1.0 : 0.5);
 	if (Gain > 0.0)
 	{
 		Earn(Gain);
