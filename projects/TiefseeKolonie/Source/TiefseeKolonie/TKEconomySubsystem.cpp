@@ -245,15 +245,23 @@ bool UTKEconomySubsystem::TickDive(double Dt, bool bSafe)
 	{
 		return false;
 	}
+	if (bBossActive && (BossTimeLeft -= Dt) <= 0.0)
+	{
+		EndBoss(true); // it got away; hiding in the safe zone does not stop the clock
+	}
 	if (bSafe)
 	{
 		AirLeft = FMath::Min(GetMaxAir(), AirLeft + GetMaxAir() * 0.5 * Dt); // full again in 2 s
 		return false;
 	}
-	AirLeft = FMath::Max(0.0, AirLeft - Dt * TKCatch::AirDrain(GetGearLevel(TKCatch::Gear_Lungs)));
+	AirLeft = FMath::Max(0.0, AirLeft - Dt * TKCatch::AirDrain(GetGearLevel(TKCatch::Gear_Lungs)) * TKCatch::World(State.World).AirDrainMult);
 	if (AirLeft > 0.0)
 	{
 		return false;
+	}
+	if (bBossActive)
+	{
+		EndBoss(true);
 	}
 	bSurfaced = true; // before the payout, so it does not count as this dive's catch
 	LastDiveBonus = GetDiveBonus();
@@ -319,9 +327,56 @@ double UTKEconomySubsystem::CatchCreature(int32 Species, int32 Streak, double Mu
 	}
 	const double Lucky = FMath::FRand() < TKCatch::LuckChance(GetGearLevel(TKCatch::Gear_Luck)) ? 2.0 : 1.0;
 	const double Gain = TKCatch::CatchValue(Species, ComputeProduction(true), 1.0 + TKCatch::FlatPerOwned * GetTotalOwned(), GetGearLevel(TKCatch::Gear_Value), Streak)
-		* FMath::Max(0.0, Mult) * Lucky;
+		* FMath::Max(0.0, Mult) * Lucky * GetWorldCatchMult();
 	Earn(Gain);
+	if (!bBossActive && !bSurfaced && ++BossCharge >= TKCatch::BossChargeNeeded)
+	{
+		bBossActive = true; // the director sees it next tick and lets it swim in
+		BossCharge = 0;
+		BossHP = TKCatch::World(State.World).BossHP;
+		BossTimeLeft = TKCatch::BossSeconds;
+	}
 	return Gain;
+}
+
+double UTKEconomySubsystem::HitBoss(double Damage)
+{
+	if (!bBossActive || !(Damage > 0.0))
+	{
+		return 0.0;
+	}
+	BossHP -= Damage;
+	if (BossHP > 0.0)
+	{
+		return 0.0;
+	}
+	// Before the new bonus counts; a boss beaten before still pays a quarter (repeatable, not the main income).
+	const double Reward = TKCatch::BossReward(State.World, ComputeProduction(true)) * (IsBossBeaten(State.World) ? 0.25 : 1.0);
+	EndBoss(false);
+	State.BossMask |= 1 << State.World;
+	Earn(Reward);
+	Save(true);
+	return Reward;
+}
+
+void UTKEconomySubsystem::EndBoss(bool bKeepHalf)
+{
+	bBossActive = false;
+	BossHP = 0.0;
+	BossTimeLeft = 0.0;
+	BossCharge = bKeepHalf ? TKCatch::BossChargeNeeded / 2 : 0;
+}
+
+bool UTKEconomySubsystem::SetWorld(int32 World)
+{
+	if (!IsWorldOpen(World) || World == State.World)
+	{
+		return false;
+	}
+	State.World = World;
+	EndBoss(false);
+	Save(true);
+	return true;
 }
 
 double UTKEconomySubsystem::GetPlanktonForEruption() const
@@ -336,7 +391,7 @@ double UTKEconomySubsystem::CatchSwarm()
 	{
 		return 0.0; // upgrade lost in an eruption while a swarm was on screen
 	}
-	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 2.0);
+	const double Gain = FMath::Max(10.0, ComputeProduction(true) * 2.0) * GetWorldCatchMult();
 	Earn(Gain);
 	RauschLeft = RauschDuration * (HasRelic(TKEcon::Re_Compass) ? 2.0 : 1.0);
 	return Gain;
@@ -380,6 +435,9 @@ void UTKEconomySubsystem::StartRun(FTKEconomyState&& Fresh)
 	Fresh.RelicMask = State.RelicMask;
 	Fresh.Gear = State.Gear;
 	Fresh.BestLava = FMath::Max3(Fresh.BestLava, Fresh.Lava, GetBestLava());
+	Fresh.World = State.World;
+	Fresh.BossMask = State.BossMask;
+	EndBoss(false);
 	if (Fresh.Plates <= 0.0)
 	{
 		Fresh.Plates = State.Plates;
@@ -424,6 +482,7 @@ void UTKEconomySubsystem::ResetEverything()
 {
 	State = FTKEconomyState();
 	RauschLeft = 0.0;
+	EndBoss(false);
 	ClearOfflineGain();
 	StartDive();
 	Save(false);

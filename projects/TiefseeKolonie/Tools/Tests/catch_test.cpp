@@ -37,6 +37,20 @@ int main()
 	CHECK(CatchValue(Sp_Plankton, 0.0, 0.0, 0, 0) == 1.0);        // flat scale never below 1
 	CHECK(CatchValue(Sp_Plankton, -50.0, 1.0, 0, 0) == 1.0);      // no negative production
 	CHECK(CatchValue(Sp_Jelly, 1000.0, 1.0, 0, 0) == 2500.0 * ProdShare);
+	// Worlds: richer and harder in order; each opens only after the boss before it and enough eruptions.
+	for (int w = 1; w < NumWorlds; ++w)
+	{
+		CHECK(World(w).ValueMult > World(w - 1).ValueMult);
+		CHECK(World(w).BossHP > World(w - 1).BossHP);
+		CHECK(World(w).SpeedMult >= World(w - 1).SpeedMult);
+		CHECK(!WorldOpen(w, 0, 99));                                  // boss not beaten
+		CHECK(!WorldOpen(w, 1 << (w - 1), World(w).MinEruptions - 1)); // too few eruptions
+		CHECK(WorldOpen(w, 1 << (w - 1), World(w).MinEruptions));
+	}
+	CHECK(WorldOpen(0, 0, 0) && !WorldOpen(-1, 15, 9) && !WorldOpen(NumWorlds, 15, 9));
+	CHECK(BossBonus(0) == 1.0 && BossBonus(0b1011) == 1.75);
+	CHECK(BossReward(0, 0.0) == 300.0 && BossReward(1, 10.0) == 1200.0 * 5.0);
+	CHECK(HarpoonDamage(4) == 2.0 && HarpoonDamage(-2) == 1.0);
 	// Air: base dive, grows per tank level, capped at max level.
 	CHECK(AirSeconds(0) == 25.0 && AirSeconds(1) > AirSeconds(0) && AirSeconds(99) == AirSeconds(Gear(Gear_Air).MaxLevel) && AirSeconds(-4) == 25.0);
 	CHECK(CatchValue(Sp_Jelly, 0.0, 1.0, 0, 0) > CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0));

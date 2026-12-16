@@ -686,6 +686,58 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildLavaNodeButton(Id) ];
 	}
 
+	// Worlds: travel between beaten worlds; locked ones say what opens them.
+	TSharedRef<SHorizontalBox> Worlds = SNew(SHorizontalBox);
+	for (int32 W = 0; W < TKCatch::NumWorlds; ++W)
+	{
+		Worlds->AddSlot().AutoWidth().Padding(4.f, 0.f)
+		[
+			SNew(SButton).IsFocusable(false)
+			.ContentPadding(FMargin(14.f, 6.f))
+			.IsEnabled_Lambda([Econ, W]() { const UTKEconomySubsystem* E = Econ(); return E && E->IsWorldOpen(W); })
+			.ButtonColorAndOpacity_Lambda([Econ, W]()
+			{
+				const UTKEconomySubsystem* E = Econ();
+				const float* B = TKCatch::World(W).Boss;
+				return FSlateColor(FLinearColor(B[0], B[1], B[2], 1.f) * (E && E->GetWorld() == W ? 1.f : 0.45f));
+			})
+			.OnClicked_Lambda([Econ, W]() { if (UTKEconomySubsystem* E = Econ()) { E->SetWorld(W); } return FReply::Handled(); })
+			.ToolTipText(Txt(FString::Printf(TEXT("Fang x%.0f · Tiere %.0f %% schneller · Luft %.0f %% schneller leer · Boss: %s"),
+				TKCatch::World(W).ValueMult, (TKCatch::World(W).SpeedMult - 1.f) * 100.f, (TKCatch::World(W).AirDrainMult - 1.0) * 100.0, UTF8_TO_TCHAR(TKCatch::World(W).BossName))))
+			[
+				SNew(STextBlock).Font(UIFont(12)).Justification(ETextJustify::Center)
+				.Text_Lambda([Econ, W]()
+				{
+					const UTKEconomySubsystem* E = Econ();
+					const TKCatch::FWorldDef& Def = TKCatch::World(W);
+					const FString Name = FString(UTF8_TO_TCHAR(Def.Name)).ToUpper();
+					if (!E)
+					{
+						return Txt(Name);
+					}
+					FString Status;
+					if (E->GetWorld() == W)
+					{
+						Status = TEXT("hier");
+					}
+					else if (E->IsWorldOpen(W))
+					{
+						Status = TEXT("reisen");
+					}
+					else if (!E->IsBossBeaten(W - 1))
+					{
+						Status = FString::Printf(TEXT("besiege: %s"), UTF8_TO_TCHAR(TKCatch::World(W - 1).BossName));
+					}
+					else
+					{
+						Status = FString::Printf(TEXT("braucht %d Ausbrüche"), Def.MinEruptions);
+					}
+					return Txt(FString::Printf(TEXT("%s  x%.0f%s\n%s"), *Name, Def.ValueMult, E->IsBossBeaten(W) ? TEXT("  ★") : TEXT(""), *Status));
+				})
+			]
+		];
+	}
+
 	return SNew(SOverlay)
 		.Visibility_Lambda([Self]() { return Self.IsValid() && Self->bMenuOpen ? EVisibility::Visible : EVisibility::Collapsed; })
 
@@ -734,6 +786,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(24.f, 24.f, 480.f, 24.f)
 		[
 			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f) [ Worlds ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 0.f, 0.f, 10.f)
 			[
 				SNew(SButton).IsFocusable(false)
@@ -1019,6 +1072,45 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 							const bool bLow = E && E->GetAirLeft() < 0.25 * E->GetMaxAir();
 							return FSlateColor(E && E->IsInSafeZone() ? FLinearColor(0.3f, 1.f, 0.6f) : bLow ? FLinearColor(1.f, 0.25f, 0.2f) : FLinearColor(0.4f, 0.85f, 1.f));
 						})
+					]
+				]
+				// Boss: call progress in the world, then its health and clock during the fight
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).Font(UIFont(13))
+					.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->IsDiving() ? EVisibility::Visible : EVisibility::Collapsed; })
+					.ColorAndOpacity_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return FSlateColor(E && E->IsBossActive() ? FLinearColor(1.f, 0.4f, 0.3f) : FLinearColor(0.75f, 0.8f, 0.9f)); })
+					.Text_Lambda([Econ]()
+					{
+						const UTKEconomySubsystem* E = Econ();
+						if (!E)
+						{
+							return FText::GetEmpty();
+						}
+						const TKCatch::FWorldDef& W = TKCatch::World(E->GetWorld());
+						if (E->IsBossActive())
+						{
+							const bool bHarpoon = E->GetGearLevel(TKCatch::Gear_Harpoon) > 0;
+							return Txt(FString::Printf(TEXT("BOSS %s  ·  %.0f s  ·  %s"), UTF8_TO_TCHAR(W.BossName), FMath::CeilToDouble(E->GetBossTimeLeft()),
+								bHarpoon ? TEXT("Harpune: Taste 2") : TEXT("Du brauchst die Harpune (Ausrüstungsbaum)!")));
+						}
+						return Txt(FString::Printf(TEXT("%s  ·  Boss-Ruf %d/%d Fänge%s"), UTF8_TO_TCHAR(W.Name), E->GetBossCharge(), TKCatch::BossChargeNeeded,
+							E->IsBossBeaten(E->GetWorld()) ? TEXT("  ·  besiegt") : TEXT("")));
+					})
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+				[
+					SNew(SBox).WidthOverride(360.f).HeightOverride(10.f)
+					.Visibility_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return E && E->IsDiving() && E->IsBossActive() ? EVisibility::Visible : EVisibility::Collapsed; })
+					[
+						SNew(SProgressBar)
+						.Percent_Lambda([Econ]()
+						{
+							const UTKEconomySubsystem* E = Econ();
+							const double Max = E ? TKCatch::World(E->GetWorld()).BossHP : 0.0;
+							return TOptional<float>(Max > 0.0 ? static_cast<float>(FMath::Max(0.0, E->GetBossHP()) / Max) : 0.f);
+						})
+						.FillColorAndOpacity(FLinearColor(1.f, 0.25f, 0.2f))
 					]
 				]
 			)

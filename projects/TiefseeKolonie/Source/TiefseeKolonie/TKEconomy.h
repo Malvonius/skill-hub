@@ -154,6 +154,8 @@ struct FTKEconomyState
 	UPROPERTY() int32 Drifts = 0;
 	UPROPERTY() TArray<int32> Gear;      // catch gear levels (TKCatch::EGear); kept through everything but a full reset
 	UPROPERTY() double BestLava = 0.0;  // max lava ever; kept through drifts (milestones)
+	UPROPERTY() int32 World = 0;        // TKCatch world the diver hunts in; kept through everything but a full reset
+	UPROPERTY() int32 BossMask = 0;     // bit w: boss of world w beaten; kept through everything but a full reset
 
 	FTKEconomyState() { Owned.SetNumZeroed(TKEcon::NumTiers); }
 

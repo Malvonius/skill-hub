@@ -73,6 +73,21 @@ public:
 	/** Colony payout when a dive ends: the stations are a small passive bonus. */
 	double GetDiveBonus() const { return ComputeProduction(true) * TKCatch::StationBonusSeconds; }
 	double GetLastDiveBonus() const { return LastDiveBonus; }
+	// --- Worlds and bosses (TKCatch::World) ---
+	int32 GetWorld() const { return State.World; }
+	bool IsWorldOpen(int32 World) const { return TKCatch::WorldOpen(World, State.BossMask, State.Eruptions); }
+	bool IsBossBeaten(int32 World) const { return World >= 0 && World < TKCatch::NumWorlds && ((State.BossMask >> World) & 1) != 0; }
+	/** Travels to an open world. Ends any boss fight and its call charge. */
+	bool SetWorld(int32 World);
+	/** Catches in this world toward calling its boss (0..BossChargeNeeded). */
+	int32 GetBossCharge() const { return BossCharge; }
+	bool IsBossActive() const { return bBossActive; }
+	double GetBossHP() const { return BossHP; }
+	double GetBossTimeLeft() const { return BossTimeLeft; }
+	/** Damages the active boss. Returns the plankton reward when this hit beat it, else 0. */
+	double HitBoss(double Damage);
+	/** All catch multipliers from worlds and beaten bosses. */
+	double GetWorldCatchMult() const { return TKCatch::World(State.World).ValueMult * TKCatch::BossBonus(State.BossMask); }
 	double GetOfflineGain() const { return OfflineGain; }
 	double GetOfflineSeconds() const { return OfflineSeconds; }
 
@@ -128,6 +143,8 @@ private:
 	/** Starts a new run: keeps what survives an eruption, plus run-start bonuses. */
 	void StartRun(FTKEconomyState&& Fresh);
 	double ComputeProduction(bool bIncludeTransient) const;
+	/** The boss swims off (time out, surfacing, travel). bKeepHalf: half the call charge stays. */
+	void EndBoss(bool bKeepHalf);
 	void Save(bool bAsync);
 	void LoadAndApplyOffline();
 
@@ -141,6 +158,10 @@ private:
 	double LastDiveBonus = 0.0;
 	bool bSurfaced = false;
 	bool bInSafeZone = false;
+	bool bBossActive = false;
+	int32 BossCharge = 0;
+	double BossHP = 0.0;
+	double BossTimeLeft = 0.0;
 	bool bSaveInFlight = false;
 	bool bSavePending = false;
 	double LastTickTime = 0.0;
