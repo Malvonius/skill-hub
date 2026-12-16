@@ -78,6 +78,20 @@ namespace
 	}
 }
 
+namespace
+{
+	/** Gear upgrades the player can buy right now (drives the Logbuch badge). */
+	int32 ReadyGearCount(const UTKEconomySubsystem* E)
+	{
+		int32 Ready = 0;
+		for (int32 g = 0; E && g < TKCatch::NumGear; ++g)
+		{
+			Ready += !TKCatch::IsMaxed(g, E->GetGearLevel(g)) && E->GetGearCost(g) <= E->GetState().Cash;
+		}
+		return Ready;
+	}
+}
+
 ATKPlayerController::ATKPlayerController()
 {
 	bShowMouseCursor = false;    // first person: the mouse looks around, the cursor only shows in the menu
@@ -883,6 +897,34 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("WASD"), TEXT("schwimmen  ·  Shift schneller  ·  Leertaste hoch")) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("LMB"), TEXT("benutzen  ·  ins Leere = Kescher schwingen  ·  halten = wiederholen")) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("Tab"), TEXT("Logbuch: Entdeckungen, Lava-Adern, Optionen")) ]
+		]
+
+		// Right edge: big Logbuch badge, pulses gold while gear is affordable
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(24.f)
+		[
+			Panel(
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock).Font(UIFont(30)).ShadowOffset(FVector2D(2.f, 2.f)).Text(Txt(TEXT("\u2261")))
+					.ColorAndOpacity_Lambda([Econ]()
+					{
+						const float Pulse = ReadyGearCount(Econ()) > 0 ? 0.5f + 0.5f * FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 4.f) : 0.f;
+						return FSlateColor(FMath::Lerp(Cyan, Gold, Pulse));
+					})
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center) [ Caption(TEXT("LOGBUCH"), Gold) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f) [ KeyCap(TEXT("Tab")) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock).Font(UIFont(11, "Regular")).ColorAndOpacity(Gold)
+					.Text_Lambda([Econ]()
+					{
+						const int32 Ready = ReadyGearCount(Econ());
+						return Txt(Ready > 0 ? FString::Printf(TEXT("%d Upgrade%s bereit!"), Ready, Ready > 1 ? TEXT("s") : TEXT("")) : FString(TEXT("Upgrades")));
+					})
+				]
+			)
 		]
 
 		// Top-right: buy amount at terminals

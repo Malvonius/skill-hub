@@ -126,6 +126,8 @@ int32 UTKSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 			}
 		}
 
+		UpdateMusic(Dt, L, R);
+
 		// Drone: one slow, breathing voice per colony depth.
 		DroneLfo += Dt * 0.05f;
 		DroneLfo -= FMath::FloorToFloat(DroneLfo);
@@ -294,4 +296,47 @@ void UTKSynth::PlayUpgrade()
 void UTKSynth::SetDroneLayers(int32 Layers)
 {
 	DroneLayers.store(FMath::Clamp(Layers, 0, DroneVoices), std::memory_order_relaxed);
+}
+
+void UTKSynth::UpdateMusic(float Dt, float& L, float& R)
+{
+	// Am7(9) -> Fmaj7 -> Cmaj9 -> Em7: semitones from A2, one chord every 12 s, voices glide ~2 s.
+	static const float Chords[4][PadVoices] = { { 0.f, 7.f, 10.f, 14.f }, { -4.f, 3.f, 7.f, 12.f }, { 3.f, 10.f, 14.f, 17.f }, { -5.f, 2.f, 5.f, 10.f } };
+	static const float Bells[] = { 24.f, 27.f, 29.f, 31.f, 34.f, 36.f, 39.f }; // A minor pentatonic, two octaves up
+	MusicTime += Dt;
+	const int32 Chord = static_cast<int32>(MusicTime / 12.0) % 4;
+	const float Swell = 0.75f + 0.25f * FMath::Sin(static_cast<float>(MusicTime) * 0.21f);
+	float PadL = 0.f;
+	float PadR = 0.f;
+	for (int32 v = 0; v < PadVoices; ++v)
+	{
+		const float Target = NoteHz(Chords[Chord][v]);
+		PadHz[v] = PadHz[v] <= 0.f ? Target : PadHz[v] + (Target - PadHz[v]) * (Dt / 2.f);
+		for (int32 d = 0; d < 2; ++d) // two detuned triangles per note: slow chorus, one per ear
+		{
+			float& Ph = PadPhase[v * 2 + d];
+			Ph += PadHz[v] * (d == 0 ? 0.9977f : 1.0023f) * Dt;
+			Ph -= FMath::FloorToFloat(Ph);
+			const float Tri = 4.f * FMath::Abs(Ph - 0.5f) - 1.f;
+			(d == 0 ? PadL : PadR) += Tri * 0.011f * Swell;
+		}
+	}
+	PadFilterL += 0.02f * (PadL - PadFilterL); // dark, soft pad
+	PadFilterR += 0.02f * (PadR - PadFilterR);
+	L += PadFilterL;
+	R += PadFilterR;
+
+	BellIn -= Dt;
+	if (BellIn <= 0.f)
+	{
+		BellIn = 2.5f + 4.5f * (0.5f + 0.5f * NextNoise());
+		FTKSynthVoice Bell;
+		Bell.Wave = ETKWave::Sine;
+		Bell.FreqStart = Bell.FreqEnd = NoteHz(Bells[static_cast<int32>((0.5f + 0.5f * NextNoise()) * 6.99f)]);
+		Bell.Amp = 0.025f;
+		Bell.DecayTime = 1.4f;
+		Bell.Duration = 4.f;
+		Bell.Pan = 0.6f * NextNoise();
+		StartVoice(Bell);
+	}
 }

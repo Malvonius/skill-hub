@@ -179,6 +179,8 @@ ATKOceanDirector::ATKOceanDirector()
 	DomePool = MakeIsm(TEXT("AtlantisDomes"));
 	SpirePool = MakeIsm(TEXT("AtlantisSpires"));
 	RunePool = MakeIsm(TEXT("AtlantisRunes"));
+	TowerPool = MakeIsm(TEXT("AtlantisTowers"));
+	HousePool = MakeIsm(TEXT("AtlantisHouses"));
 	RelicPool = MakeIsm(TEXT("RelicShrine"));
 	TempleLight = MakeLight(TEXT("TempleLight"), Root, 3500.f, TKLook::RuneCyan);
 	SpeckPool = MakeIsm(TEXT("CatchPlankton"));
@@ -196,6 +198,12 @@ ATKOceanDirector::ATKOceanDirector()
 	HeartInner = MakePart(TEXT("HeartInner"), SphereMesh, false);
 	FieldLight = MakeLight(TEXT("FieldLight"), Root, 2600.f, TKLook::OrbColor);
 	FieldSign = MakeSign(TEXT("FieldSign"));
+	DecoFishPool = MakeIsm(TEXT("DecoFish"));
+	CrabPool = MakeIsm(TEXT("DecoCrabs"));
+	for (int32 i = 0; i < NumPlantKinds; ++i)
+	{
+		PlantPools.Add(MakeIsm(*FString::Printf(TEXT("DecoPlants%d"), i)));
+	}
 
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
@@ -258,6 +266,22 @@ FVector ATKOceanDirector::VolcanoLocation() { return FVector(3300.f, -2500.f, 50
 FVector ATKOceanDirector::VentLocation() { return FVector(2550.f, -1930.f, 90.f); }
 FVector ATKOceanDirector::MonolithLocation() { return FVector(-3200.f, 2500.f, 400.f); }
 
+bool ATKOceanDirector::IsOpenFloor(const FVector& P)
+{
+	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
+	{
+		if (FVector::Dist2D(P, StationAnchor(Tier)) < 800.f)
+		{
+			return false;
+		}
+	}
+	return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
+		&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
+		&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
+		&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
+		&& FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 200.f; // open water for the net
+}
+
 void ATKOceanDirector::BuildGround()
 {
 	Floor->SetWorldLocation(FVector(0.f, 0.f, -50.f));
@@ -272,21 +296,6 @@ void ATKOceanDirector::BuildGround()
 	MakePool(RockPool, SphereMesh, TKLook::RockCount + TKLook::WallRockCount, true);
 	RockPool->SetMaterial(0, MakeColor(TKLook::Basalt));
 	FRandomStream Rng(42);
-	auto FarFromLandmarks = [](const FVector& P)
-	{
-		for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
-		{
-			if (FVector::Dist2D(P, StationAnchor(Tier)) < 800.f)
-			{
-				return false;
-			}
-		}
-		return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
-			&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
-			&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
-			&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
-			&& FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 200.f; // open water for the net
-	};
 	for (int32 i = 0; i < TKLook::RockCount + TKLook::WallRockCount; ++i)
 	{
 		const bool bWall = i >= TKLook::RockCount;
@@ -297,7 +306,7 @@ void ATKOceanDirector::BuildGround()
 			const float A = Rng.FRandRange(0.f, 2.f * PI);
 			const float R = bWall ? Rng.FRandRange(5400.f, 6000.f) : Rng.FRandRange(1000.f, 4800.f);
 			P = FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.f);
-		} while (!bWall && !FarFromLandmarks(P) && ++Tries < 20);
+		} while (!bWall && !IsOpenFloor(P) && ++Tries < 20);
 		const FVector Scale = bWall
 			? FVector(Rng.FRandRange(8.f, 14.f), Rng.FRandRange(8.f, 14.f), Rng.FRandRange(6.f, 12.f))
 			: FVector(Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(0.6f, 2.5f));
@@ -316,7 +325,7 @@ void ATKOceanDirector::BuildGround()
 			const float A = Rng.FRandRange(0.f, 2.f * PI);
 			const float R = Rng.FRandRange(600.f, 5200.f);
 			K.Base = FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.f);
-		} while (!FarFromLandmarks(K.Base) && ++Tries < 20);
+		} while (!IsOpenFloor(K.Base) && ++Tries < 20);
 		K.Height = Rng.FRandRange(2.f, 7.f);
 		K.Phase = Rng.FRandRange(0.f, 2.f * PI);
 	}
@@ -423,10 +432,34 @@ void ATKOceanDirector::BuildAtlantis()
 		Pool->SetCastShadow(bCollide);
 		Pool->SetMaterial(0, Mid);
 	};
-	Prep(StonePool, CubeMesh, true, MakeColor(TKLook::Marble));
-	Prep(ColumnPool, CylinderMesh, true, MakeColor(TKLook::Marble));
-	Prep(DomePool, SphereMesh, true, MakeColor(TKLook::Orichalcum, 0.3f));
-	Prep(SpirePool, ConeMesh, false, MakeColor(TKLook::Marble * 0.8f));
+	// Blender kit (Tools/Blender/make_atlantis_kit.py): same 1 m centred box as the basic shapes, so every Put below
+	// fits either. Missing kit assets fall back to the basic shapes.
+	UMaterialInterface* VertexMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKVertex.M_TKVertex"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	auto Kit = [VertexMat](const TCHAR* Path) { return VertexMat ? LoadObject<UStaticMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr; };
+	auto Tint = [this, VertexMat](UStaticMesh* KitMesh, const FLinearColor& Color, float Glow = 0.f)
+	{
+		if (!KitMesh)
+		{
+			return MakeColor(Color, Glow);
+		}
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(VertexMat, this);
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mid->SetScalarParameterValue(TEXT("Glow"), Glow);
+		return Mid;
+	};
+	UStaticMesh* KitStone = Kit(TEXT("/Game/Props/SM_StoneBlock.SM_StoneBlock"));
+	UStaticMesh* KitColumn = Kit(TEXT("/Game/Props/SM_FlutedColumn.SM_FlutedColumn"));
+	UStaticMesh* KitDome = Kit(TEXT("/Game/Props/SM_Dome.SM_Dome"));
+	UStaticMesh* KitSpire = Kit(TEXT("/Game/Props/SM_Spire.SM_Spire"));
+	UStaticMesh* KitTower = Kit(TEXT("/Game/Props/SM_Tower.SM_Tower"));
+	UStaticMesh* KitHouse = Kit(TEXT("/Game/Props/SM_House.SM_House"));
+	Prep(StonePool, KitStone ? KitStone : CubeMesh.Get(), true, Tint(KitStone, TKLook::Marble));
+	Prep(ColumnPool, KitColumn ? KitColumn : CylinderMesh.Get(), true, Tint(KitColumn, TKLook::Marble));
+	Prep(DomePool, KitDome ? KitDome : SphereMesh.Get(), true, Tint(KitDome, TKLook::Orichalcum, 0.3f));
+	Prep(SpirePool, KitSpire ? KitSpire : ConeMesh.Get(), false, Tint(KitSpire, TKLook::Marble * 0.8f));
+	Prep(TowerPool, KitTower ? KitTower : CylinderMesh.Get(), true, Tint(KitTower, TKLook::Marble));
+	Prep(HousePool, KitHouse ? KitHouse : CubeMesh.Get(), true, Tint(KitHouse, TKLook::Marble));
+	const float DomeLift = KitDome ? 135.f : 0.f; // the kit dome stands on its drum; the sphere sank half into the roof
 	RuneMid = MakeColor(TKLook::RuneCyan, 3.f);
 	Prep(RunePool, CubeMesh, false, RuneMid);
 
@@ -486,8 +519,8 @@ void ATKOceanDirector::BuildAtlantis()
 	}
 	Put(RunePool, T + FVector(0.f, 0.f, 652.f), FVector(700.f, 700.f, 6.f)); // glowing ceiling
 	Put(StonePool, T + FVector(0.f, 0.f, 680.f), FVector(780.f, 780.f, 50.f));
-	Put(DomePool, T + FVector(0.f, 0.f, 760.f), FVector(560.f, 560.f, 380.f));
-	Put(SpirePool, T + FVector(0.f, 0.f, 1080.f), FVector(70.f, 70.f, 320.f));
+	Put(DomePool, T + FVector(0.f, 0.f, 760.f + DomeLift), FVector(560.f, 560.f, 380.f));
+	Put(SpirePool, T + FVector(0.f, 0.f, 1080.f + DomeLift), FVector(70.f, 70.f, 320.f));
 	TempleLight->SetWorldLocation(T + FVector(0.f, 0.f, 450.f));
 	// Relic shrine: one pedestal per find inside the colonnade; RelicPool shows the found ones (UpdateAtlantis).
 	MakePool(RelicPool, SphereMesh, TKEcon::NumRelics, false)->SetMaterial(0, MakeColor(TKLook::RelicGlow, 5.f));
@@ -542,7 +575,7 @@ void ATKOceanDirector::BuildAtlantis()
 		const FVector Base = Dir * Rng.FRandRange(6300.f, 6900.f);
 		const float Width = Rng.FRandRange(300.f, 700.f);
 		const float Height = Rng.FRandRange(1300.f, 3800.f);
-		Put(ColumnPool, Base + FVector(0.f, 0.f, Height * 0.5f), FVector(Width, Width, Height));
+		Put(TowerPool, Base + FVector(0.f, 0.f, Height * 0.5f), FVector(Width, Width, Height), FMath::RadiansToDegrees(A)); // a face toward the plaza
 		if (i % 3 == 0)
 		{
 			Put(DomePool, Base + FVector(0.f, 0.f, Height), FVector(Width * 1.1f, Width * 1.1f, Width * 0.8f));
@@ -562,6 +595,33 @@ void ATKOceanDirector::BuildAtlantis()
 	{
 		const float A = 2.f * PI * (i + 0.5f) / 6.f;
 		Put(DomePool, FVector(7600.f * FMath::Cos(A), 7600.f * FMath::Sin(A), 0.f), FVector(2600.f, 2600.f, 1800.f));
+	}
+	// 5. Temple houses: a small quarter of the old city between the temple and the avenue, facing the heart.
+	if (KitHouse)
+	{
+		TArray<FVector> Houses;
+		for (int32 Tries = 0; Houses.Num() < 8 && Tries < 400; ++Tries)
+		{
+			const FVector Near = Tries % 2 ? T : C;
+			const float A = Rng.FRandRange(0.f, 2.f * PI);
+			const FVector P = Near + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Rng.FRandRange(1700.f, 2500.f);
+			bool bFree = P.Size2D() > 1900.f && P.Size2D() < 5000.f && FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 700.f
+				&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 1200.f;
+			for (int32 Tier = 0; bFree && Tier < TKEcon::NumTiers; ++Tier)
+			{
+				bFree = FVector::Dist2D(P, StationAnchor(Tier)) > 1100.f;
+			}
+			for (const FVector& Other : Houses)
+			{
+				bFree = bFree && FVector::Dist2D(P, Other) > 1000.f;
+			}
+			if (bFree)
+			{
+				Houses.Add(P);
+				const FVector Size(Rng.FRandRange(700.f, 1000.f), Rng.FRandRange(500.f, 700.f), Rng.FRandRange(450.f, 600.f));
+				Put(HousePool, P + FVector(0.f, 0.f, Size.Z * 0.5f), Size, (-P).Rotation().Yaw);
+			}
+		}
 	}
 	StonePool->MarkRenderStateDirty();
 }
@@ -618,6 +678,7 @@ void ATKOceanDirector::BeginPlay()
 	BuildLandmarks();
 	BuildAtlantis();
 	BuildCatchField();
+	BuildDecor();
 
 	Fog->SetVolumetricFog(true);
 	Fog->SetFogHeightFalloff(0.0004f);
@@ -842,6 +903,7 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 	UpdateOrbs(DeltaSeconds, Time);
 	UpdateHeart(DeltaSeconds, Time);
 	UpdateCatchField(DeltaSeconds, Time);
+	UpdateDecor(DeltaSeconds, Time);
 	UpdateFish(DeltaSeconds, Time);
 	UpdateWreck(DeltaSeconds, Time);
 	UpdateLandmarks(Time);

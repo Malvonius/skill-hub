@@ -2,7 +2,7 @@
 
 Incremental game for Unreal Engine 5.7. You build a colony **downward** into the deep sea. Every new depth gets darker, has new creatures, and adds a voice to the music. Built with the `game-dev-knowledge` skills (incremental-game-design, game-feel, ue5-game-dev) from this repo.
 
-You play in **first person** as a diver: walk around the sea floor, look at things and click them. Almost everything is code: no `.umap`, no widget Blueprints, no Blueprints at all. The world uses the engine's basic shapes, lights, volumetric fog and post-processing; all sound is synthesized live. The only art assets are the diver's arms, modelled and animated by a Blender script (`Tools/Blender/make_diver_arms.py` → `Tools/Art/*.fbx`), and one glowing material. The editor imports both by itself (`Content/Python/init_unreal.py`).
+You play in **first person** as a diver: walk around the sea floor, look at things and click them. Almost everything is code: no `.umap`, no widget Blueprints, no Blueprints at all. The world uses the engine's basic shapes, lights, volumetric fog and post-processing; all sound is synthesized live. The only art assets are the diver's arms, modelled and animated by a Blender script (`Tools/Blender/make_diver_arms.py` → `Tools/Art/*.fbx`), the sea life (fish, crab, corals, anemone, sea grass, starfish from `Tools/Blender/make_sea_props.py` → `Tools/Art/Props/*.fbx`, see `Tools/Art/Props/preview_props.png`), the Atlantis building kit (masonry, fluted columns, ribbed domes, spires, towers, temple houses from `Tools/Blender/make_atlantis_kit.py`, see `Tools/Art/Props/preview_atlantis.png`), and a few materials. Missing assets fall back to the engine's basic shapes. The editor imports both by itself (`Content/Python/init_unreal.py`).
 
 ## Start
 
@@ -59,6 +59,7 @@ Pacing, checked with `Tools/balance_twin.py` (greedy idle buyer, no clicks): fir
 | `TKDiver.*` | First-person character: Enhanced Input built in code, crosshair trace, hold-to-buy, head bob, head lamp, Blender glove arms (five jointed fingers, the right fist grips the net pole through the `grip_r` bones) with idle/walk/press/swing animations |
 | `TKCatch.h` | Pure catch math without engine types (gear costs, net size, swing speed, drones, species, catch value). Tested by `Tools/Tests/catch_test.cpp` |
 | `TKOceanDirectorCatch.cpp` | Catch grounds: animals, drones, net hits, and the animated heart medusa |
+| `TKOceanDirectorDecor.cpp` | Scenery only: fish schools, walking crabs, reefs, swaying sea grass and anemones |
 | `TKGameMode.*` | Spawns the director and the diver on the plaza |
 | `TKSynth.*` | `USynthComponent`: drone per depth, pentatonic purchase plucks rising in streaks, whale ping, eruption rumble, ping-pong echo |
 | `TKHUD.*` | Crosshair, floating "+N" popups and screen flashes |

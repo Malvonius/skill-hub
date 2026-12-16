@@ -62,6 +62,28 @@ struct FTKOrb
 	bool bActive = false;
 };
 
+/** A school of decorative fish circling far out in the water (no gameplay). */
+struct FTKDecoSchool
+{
+	FVector Center = FVector::ZeroVector;
+	FVector2D Radius = FVector2D(2000.f, 2000.f);
+	float Height = 400.f;
+	float Speed = 0.05f; // radians per second along its ellipse
+	float Phase = 0.f;
+};
+
+/** A crab on the sea floor: scuttles sideways, pauses, turns (no gameplay). */
+struct FTKCrab
+{
+	FVector Pos = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Dir = 1.f;     // +1 / -1: walking to its right or left
+	float Timer = 0.f;   // seconds left in the current walk or pause
+	float Phase = 0.f;
+	float Scale = 0.3f;
+	bool bWalking = false;
+};
+
 /** One animal in the catch field (plankton puff, jellyfish, lantern fish, golden jelly). */
 struct FTKCatchCreature
 {
@@ -162,6 +184,11 @@ private:
 	/** Grants the catch and starts the pull-in; returns the plankton gained. */
 	double CatchAt(int32 Index, const FVector& Into, int32 Streak);
 	void UpdateJellyHeart(float Time, float Pulse);
+	static constexpr int32 NumPlantKinds = 6; // coral, fan coral, brain coral, anemone, sea grass, starfish
+	void BuildDecor();
+	void UpdateDecor(float Dt, float Time);
+	/** True away from stations, landmarks, the plaza ring, the spawn and the catch field: free sea floor. */
+	static bool IsOpenFloor(const FVector& P);
 
 	// Helpers
 	void SpawnBubbles(const FVector& At, int32 Count, float Spread);
@@ -218,6 +245,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DomePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SpirePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RunePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> TowerPool; // skyline towers (Blender kit)
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HousePool; // temple houses (Blender kit)
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RelicPool; // found relics glow on the temple's pedestals
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> TempleLight;
 	// Catch field and the realistic heart jellyfish
@@ -236,6 +265,9 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartInner;               // inner bell layer
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FieldLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> FieldSign;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DecoFishPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> CrabPool;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> PlantPools; // one per TKDecorLook::Plants entry
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> TierPools;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPointLightComponent>> TierLights;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> StationBases;
@@ -263,6 +295,12 @@ private:
 	TArray<FTKCatchCreature> Creatures;
 	TArray<FTKCatchDrone> Drones;
 	TArray<FTransform> Scratch; // reused per pool for batched instance updates
+	TArray<FTKDecoSchool> Schools;
+	TArray<FVector> DecoFishOffset; // per fish: place in its school (forward, side, up)
+	TArray<FVector2D> DecoFishLook; // per fish: x = scale, y = wiggle phase
+	TArray<FTKCrab> Crabs;
+	TArray<TArray<FTransform>> PlantSway; // rest transforms of the plants that sway (empty for rigid ones)
+	float CrabLift = 0.f;                 // 0 for the Blender crab (pivot on the floor), half height for the fallback sphere
 	float CatchSpawnTimer = 0.f;
 	int32 CatchStreak = 0;
 	double LastCatchTime = -10.0;
