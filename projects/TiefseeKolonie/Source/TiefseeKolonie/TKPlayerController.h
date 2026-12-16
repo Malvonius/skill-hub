@@ -34,7 +34,8 @@ private:
 	TSharedRef<SWidget> BuildTierButton(int32 Tier);
 	TSharedRef<SWidget> BuildUpgradeButton(int32 Id);
 	TSharedRef<SWidget> BuildLavaNodeButton(int32 Id);
-	TSharedRef<SWidget> BuildGearButton(int32 Gear);
+	/** One card of the gear tree; bFirstInBranch drops the connector line above it. */
+	TSharedRef<SWidget> BuildGearButton(int32 Gear, bool bFirstInBranch);
 	TSharedRef<SWidget> BuildBuyModeButton(int32 Mode, const FString& Label);
 
 	UTKEconomySubsystem* GetEconomy() const;

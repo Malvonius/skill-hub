@@ -18,6 +18,9 @@ namespace TKCatchLook
 	constexpr int32 JellySegments = 4;
 	constexpr int32 TentaclesPer = JellyTentacles * JellySegments;
 	constexpr int32 NumPosts = 14;          // ring of marker posts around the field
+	constexpr int32 NumFieldDots = 72;      // glowing floor ring along the field edge
+	constexpr int32 NumSafeDots = 90;       // green floor ring of the safe zone
+	const FVector DotScale(0.7f, 0.7f, 0.04f); // flat glowing discs on the sand
 	constexpr int32 MaxDrones = 5;
 	constexpr int32 HeartTentacles = 32;
 	constexpr int32 HeartSegments = 8;
@@ -89,7 +92,15 @@ void ATKOceanDirector::LayoutFieldRing()
 			SpawnBubbles(Base + FVector(0.f, 0.f, 60.f), 3, 40.f);
 		}
 	}
+	for (int32 i = 0; i < NumFieldDots; ++i)
+	{
+		const float A = 2.f * PI * i / NumFieldDots;
+		FieldDotPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Center + FVector(FMath::Cos(A) * Radius, FMath::Sin(A) * Radius, 3.f), DotScale), true, false, true);
+	}
+	FieldBeamPool->UpdateInstanceTransform(0, FTransform(FQuat::Identity, Center + FVector(0.f, 0.f, 1500.f), FVector(1.6f, 1.6f, 30.f)), true, false, true);
 	FieldPostPool->MarkRenderStateDirty();
+	FieldDotPool->MarkRenderStateDirty();
+	FieldBeamPool->MarkRenderStateDirty();
 	LurePool->MarkRenderStateDirty();
 	FieldLight->SetWorldLocation(Center + FVector(0.f, 0.f, 450.f));
 	FieldLight->SetAttenuationRadius(2600.f + 200.f * Territory);
@@ -136,6 +147,16 @@ void ATKOceanDirector::BuildCatchField()
 	MakePool(DronePool, SphereMesh, MaxDrones, true)->SetMaterial(0, MakeColor(Steel, 0.3f));
 	MakePool(DroneNetPool, ConeMesh, MaxDrones, false)->SetMaterial(0, MakeJelly(FLinearColor(0.8f, 0.9f, 0.9f), 0.6f));
 	MakePool(FieldPostPool, CylinderMesh, NumPosts, true)->SetMaterial(0, MakeColor(Marble, 0.f));
+	MakePool(FieldDotPool, SphereMesh, NumFieldDots, false)->SetMaterial(0, MakeColor(Gold, 10.f));
+	MakePool(FieldBeamPool, CylinderMesh, 1, false)->SetMaterial(0, MakeJelly(Gold, 1.2f));
+	MakePool(SafeDotPool, SphereMesh, NumSafeDots, false)->SetMaterial(0, MakeColor(FLinearColor(0.3f, 1.f, 0.55f), 8.f));
+	for (int32 i = 0; i < NumSafeDots; ++i) // the safe zone never moves: lay it out once
+	{
+		const float A = 2.f * PI * i / NumSafeDots;
+		const FVector P = HeartLocation() + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * SafeZoneRadius;
+		SafeDotPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, FVector(P.X, P.Y, 3.f), DotScale), true, false, true);
+	}
+	SafeDotPool->MarkRenderStateDirty();
 
 	UMaterialInterface* VertexMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKVertex.M_TKVertex"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	UInstancedStaticMeshComponent* PropPools[3] = { StarCatchPool, CrabCatchPool, ReefCatchPool };

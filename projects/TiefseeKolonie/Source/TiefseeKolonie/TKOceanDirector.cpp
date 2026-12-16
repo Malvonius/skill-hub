@@ -193,6 +193,9 @@ ATKOceanDirector::ATKOceanDirector()
 	DronePool = MakeIsm(TEXT("CatchDrones"));
 	DroneNetPool = MakeIsm(TEXT("CatchDroneNets"));
 	FieldPostPool = MakeIsm(TEXT("CatchFieldPosts"));
+	FieldDotPool = MakeIsm(TEXT("CatchFieldDots"));
+	SafeDotPool = MakeIsm(TEXT("SafeZoneDots"));
+	FieldBeamPool = MakeIsm(TEXT("CatchFieldBeam"));
 	HeartTentaclePool = MakeIsm(TEXT("HeartTentacles"));
 	HeartOrganPool = MakeIsm(TEXT("HeartOrgans"));
 	HeartInner = MakePart(TEXT("HeartInner"), SphereMesh, false);
@@ -265,6 +268,7 @@ FVector ATKOceanDirector::StationAnchor(int32 Tier)
 }
 
 FVector ATKOceanDirector::HeartLocation() { return FVector(0.f, 0.f, 240.f); }
+bool ATKOceanDirector::IsInSafeZone(const FVector& At) { return FVector::DistSquared2D(At, HeartLocation()) < FMath::Square(SafeZoneRadius); }
 FVector ATKOceanDirector::VolcanoLocation() { return FVector(3300.f, -2500.f, 500.f); }
 FVector ATKOceanDirector::VentLocation() { return FVector(2550.f, -1930.f, 90.f); }
 FVector ATKOceanDirector::MonolithLocation() { return FVector(-3200.f, 2500.f, 400.f); }
@@ -769,8 +773,7 @@ bool ATKOceanDirector::DescribeTarget(const UPrimitiveComponent* Comp, int32 Buy
 	const FTKEconomyState& S = Econ->GetState();
 	if (Comp == Heart.Get())
 	{
-		const double Air = Econ->HeartAirGain();
-		OutPrompt = Air > 0.0 ? FString::Printf(TEXT("Herz-Qualle streicheln  ·  +%.0f s Luft"), Air) : FString(TEXT("Herz-Qualle streicheln  ·  gerade keine Luftblase"));
+		OutPrompt = TEXT("Herz-Qualle streicheln  ·  hier in der Safe-Zone füllt sich deine Luft");
 		OutColor = TKLook::HeartColor;
 		return true;
 	}
@@ -1378,15 +1381,12 @@ void ATKOceanDirector::UseHeart()
 	{
 		return;
 	}
-	const double Gain = Econ->ClickHeart();
+	Econ->ClickHeart();
 	Synth->PlayHeart();
 	HeartPunch = 1.f;
 	HeartGlow = 1.f;
 	SpawnBubbles(Heart->GetComponentLocation(), 5, 80.f);
-	if (Gain > 0.0)
-	{
-		Popup(Heart->GetComponentLocation() + FVector(0.f, 0.f, 120.f), FString::Printf(TEXT("+%.0f s Luft"), Gain), TKLook::HeartColor);
-	}
+
 }
 
 bool ATKOceanDirector::UseTerminal(int32 Tier, int32 BuyMode)

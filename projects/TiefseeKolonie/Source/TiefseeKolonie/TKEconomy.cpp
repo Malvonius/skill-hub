@@ -20,7 +20,7 @@ namespace TKEcon
 	static const FUpgradeDef GUpgrades[NumUpgrades] =
 	{
 		{ TEXT("Laternen-Ranken"),   TEXT("Licht sinkt 50% langsamer."),                       1500.0, 1 },
-		{ TEXT("Echo-Ping"),         TEXT("Die Luftblase der Herz-Qualle füllt die Flasche ganz statt halb."),          8000.0, 1 },
+		{ TEXT("Echo-Ping"),         TEXT("Flasche +20 % Luft."),          8000.0, 1 },
 		{ TEXT("Strömungs-Netz"),    TEXT("Goldene Schwärme ziehen vorbei. Fang = Rausch x5."), 30000.0, 2 },
 		{ TEXT("Krill-Symbiose"),    TEXT("Krill-Netze x4."),                                  120000.0, 2 },
 		{ TEXT("Druckhülle"),        TEXT("Offline: bis 24 h und voller Ertrag."),             1.5e6, 3 },

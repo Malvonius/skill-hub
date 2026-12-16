@@ -461,6 +461,10 @@ void ATKDiver::UseFocus()
 	if (!Target)
 	{
 		// Nothing to use: the tool in hand works. Held = the net keeps sweeping; suction runs in Tick.
+		if (ATKOceanDirector::IsInSafeZone(GetActorLocation()))
+		{
+			return; // no catching from the safe zone (it has endless air)
+		}
 		const UTKEconomySubsystem* Econ = GetEconomy();
 		if (ActiveTool == Tool_Harpoon && Econ && HarpoonCooldownLeft <= 0.f)
 		{
@@ -578,7 +582,7 @@ void ATKDiver::Tick(float DeltaSeconds)
 			UseFocus();
 		}
 	}
-	if (bUseHeld && ActiveTool == Tool_Suction && !Focus.IsValid() && !IsMenuOpen())
+	if (bUseHeld && ActiveTool == Tool_Suction && !Focus.IsValid() && !IsMenuOpen() && !ATKOceanDirector::IsInSafeZone(GetActorLocation()))
 	{
 		if (ATKOceanDirector* Dir = GetDirector())
 		{
