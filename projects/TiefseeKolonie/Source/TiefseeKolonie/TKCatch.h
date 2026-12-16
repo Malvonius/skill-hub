@@ -16,6 +16,7 @@ namespace TKCatch
 		Gear_Drones,      // extra nets that catch on their own
 		Gear_Bait,        // more creatures, faster respawn
 		Gear_Value,       // every catch worth more
+		Gear_Territory,   // the catch ground grows and new species move in
 		NumGear
 	};
 
@@ -25,6 +26,9 @@ namespace TKCatch
 		Sp_Jelly,
 		Sp_Lantern,
 		Sp_GoldJelly, // starts the Rausch (needs the Strömungsnetz upgrade)
+		Sp_Starfish,  // lies on the floor: look down to net it
+		Sp_Crab,      // scuttles over the floor and runs from you
+		Sp_ReefFish,  // fast and shy
 		NumSpecies
 	};
 
@@ -42,8 +46,10 @@ namespace TKCatch
 		const char* Name;
 		double Flat;        // plankton per catch before the colony produces anything
 		double Seconds;     // seconds of production per catch once it does
-		int MinDeepestTier; // shows up once the colony reaches this tier (-1 = always)
+		int MinTerritory;   // moves in at this Revier level (-1: only by its own rule, the golden jelly)
+		int Weight;         // share of spawns once unlocked
 		float Size;         // visual scale
+		bool bFloor;        // lives on the sea floor
 	};
 
 	inline const FGearDef& Gear(int Index)
@@ -54,6 +60,7 @@ namespace TKCatch
 			{ "Fangdrohne", "Eine Drohne mehr, die alle 2,5 s selbst fängt.", 350.0, 4.0, 5 },
 			{ "Lockstoff", "Mehr Tiere im Fanggrund, schnellerer Nachschub.", 90.0, 2.0, 8 },
 			{ "Feines Garn", "Jeder Fang +30 % wert.", 150.0, 2.2, 15 },
+			{ "Revier erweitern", "Der Fanggrund wächst. Neue Tiere ziehen ein: Seestern, Laternenfisch, Krabbe, Rifffisch.", 120.0, 4.0, 4 },
 		};
 		return Defs[std::clamp(Index, 0, NumGear - 1)];
 	}
@@ -61,10 +68,13 @@ namespace TKCatch
 	inline const FSpeciesDef& Species(int Index)
 	{
 		static const FSpeciesDef Defs[NumSpecies] = {
-			{ "Plankton", 1.0, 0.6, -1, 0.10f },
-			{ "Qualle", 4.0, 2.5, 0, 0.32f },
-			{ "Laternenfisch", 15.0, 8.0, 2, 0.28f },
-			{ "Goldqualle", 10.0, 8.0, -1, 0.36f },
+			{ "Plankton", 1.0, 0.6, 0, 55, 0.10f, false },
+			{ "Qualle", 4.0, 2.5, 0, 30, 0.32f, false },
+			{ "Laternenfisch", 15.0, 8.0, 2, 12, 0.28f, false },
+			{ "Goldqualle", 10.0, 8.0, -1, 0, 0.36f, false },
+			{ "Seestern", 8.0, 4.0, 1, 16, 0.30f, true },
+			{ "Krabbe", 30.0, 14.0, 3, 9, 0.30f, true },
+			{ "Rifffisch", 60.0, 25.0, 4, 7, 0.30f, false },
 		};
 		return Defs[std::clamp(Index, 0, NumSpecies - 1)];
 	}
@@ -97,23 +107,33 @@ namespace TKCatch
 		return std::max(S.Flat * std::max(1.0, FlatScale), std::max(0.0, Production) * S.Seconds) * ValueMult(ValueLevel) * ComboMult(Streak);
 	}
 
-	/** Roll in [0,1). Rarer, richer species need a deeper colony. */
-	inline int PickSpecies(double Roll, int DeepestTier, bool bGoldAllowed)
+	/** Roll in [0,1). Each Revier level lets one richer species move in; spawns split by weight. */
+	inline int PickSpecies(double Roll, int Territory, bool bGoldAllowed)
 	{
 		if (bGoldAllowed && Roll < 0.03)
 		{
 			return Sp_GoldJelly;
 		}
-		if (DeepestTier >= Species(Sp_Lantern).MinDeepestTier && Roll < 0.15)
+		auto Open = [Territory](int i) { return Species(i).MinTerritory >= 0 && Territory >= Species(i).MinTerritory; };
+		int Total = 0;
+		for (int i = 0; i < NumSpecies; ++i)
 		{
-			return Sp_Lantern;
+			Total += Open(i) ? Species(i).Weight : 0;
 		}
-		if (DeepestTier >= Species(Sp_Jelly).MinDeepestTier && Roll < 0.45)
+		double Pick = std::clamp(Roll, 0.0, 0.999999) * Total;
+		for (int i = 0; i < NumSpecies; ++i)
 		{
-			return Sp_Jelly;
+			if (Open(i) && (Pick -= Species(i).Weight) < 0.0)
+			{
+				return i;
+			}
 		}
 		return Sp_Plankton;
 	}
+
+	/** The catch ground grows with Revier: wider, and its centre moves away from the heart so the plaza stays free. */
+	inline double FieldRadius(int Territory) { return 900.0 + 200.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
+	inline double FieldShift(int Territory) { return 200.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
 
 	/** Offset from the net centre lies inside the net sphere (creature size counts). */
 	inline bool InNet(double Dx, double Dy, double Dz, double Radius, double CreatureSize)

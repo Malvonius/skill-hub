@@ -198,6 +198,9 @@ ATKOceanDirector::ATKOceanDirector()
 	HeartInner = MakePart(TEXT("HeartInner"), SphereMesh, false);
 	FieldLight = MakeLight(TEXT("FieldLight"), Root, 2600.f, TKLook::OrbColor);
 	FieldSign = MakeSign(TEXT("FieldSign"));
+	StarCatchPool = MakeIsm(TEXT("CatchStarfish"));
+	CrabCatchPool = MakeIsm(TEXT("CatchCrabs"));
+	ReefCatchPool = MakeIsm(TEXT("CatchReefFish"));
 	DecoFishPool = MakeIsm(TEXT("DecoFish"));
 	CrabPool = MakeIsm(TEXT("DecoCrabs"));
 	for (int32 i = 0; i < NumPlantKinds; ++i)
@@ -279,7 +282,7 @@ bool ATKOceanDirector::IsOpenFloor(const FVector& P)
 		&& FVector::Dist2D(P, TKLook::TempleSpot) > 1500.f && FVector::Dist2D(P, TKLook::ColonnadeSpot) > 1500.f
 		&& FMath::Abs(P.Size2D() - 1050.f) > 120.f // keep the plaza's rune column ring clear
 		&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f
-		&& FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 200.f; // open water for the net
+		&& FVector::Dist2D(P, CatchFieldCenter(MaxTerritory())) > CatchFieldRadius(MaxTerritory()) + 200.f; // room for the net to grow
 }
 
 void ATKOceanDirector::BuildGround()
@@ -605,7 +608,7 @@ void ATKOceanDirector::BuildAtlantis()
 			const FVector Near = Tries % 2 ? T : C;
 			const float A = Rng.FRandRange(0.f, 2.f * PI);
 			const FVector P = Near + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * Rng.FRandRange(1700.f, 2500.f);
-			bool bFree = P.Size2D() > 1900.f && P.Size2D() < 5000.f && FVector::Dist2D(P, CatchFieldCenter()) > CatchFieldRadius + 700.f
+			bool bFree = P.Size2D() > 1900.f && P.Size2D() < 5000.f && FVector::Dist2D(P, CatchFieldCenter(MaxTerritory())) > CatchFieldRadius(MaxTerritory()) + 700.f
 				&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 1200.f;
 			for (int32 Tier = 0; bFree && Tier < TKEcon::NumTiers; ++Tier)
 			{

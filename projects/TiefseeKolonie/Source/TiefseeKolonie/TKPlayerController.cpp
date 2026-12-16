@@ -216,6 +216,15 @@ FString ATKPlayerController::GoalText() const
 	{
 		return TEXT("Schwimm zu den FANGGRÜNDEN im Nordwesten (leuchtende Säulen). Linksklick ins Leere schwingt den Kescher: Plankton und Quallen fangen. Besseren Kescher gibt es im Logbuch (Tab).");
 	}
+	int32 GearSum = 0;
+	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+	{
+		GearSum += Econ->GetGearLevel(Gear);
+	}
+	if (Econ->GetGearLevel(TKCatch::Gear_Territory) == 0 && GearSum >= 3)
+	{
+		return TEXT("Erweitere im Logbuch (Tab) dein REVIER: der Fanggrund wächst, und Seesterne ziehen ein. Schau beim Schwingen nach unten!");
+	}
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
 		if (S.Owned[TierIndex] == 0)
