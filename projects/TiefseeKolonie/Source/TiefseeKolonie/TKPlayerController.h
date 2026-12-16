@@ -27,6 +27,8 @@ public:
 	/** x1 -> x10 -> max -> x1 (Q key). */
 	void CycleBuyMode();
 	int32 GetBuyMode() const { return BuyMode; }
+	/** Opens the menu on the gear tree page (the merfolk Nerea). */
+	void OpenTree();
 
 private:
 	TSharedRef<SWidget> BuildUI();
@@ -34,8 +36,10 @@ private:
 	TSharedRef<SWidget> BuildTierButton(int32 Tier);
 	TSharedRef<SWidget> BuildUpgradeButton(int32 Id);
 	TSharedRef<SWidget> BuildLavaNodeButton(int32 Id);
-	/** One card of the gear tree; bFirstInBranch drops the connector line above it. */
-	TSharedRef<SWidget> BuildGearButton(int32 Gear, bool bFirstInBranch);
+	/** One node of the gear tree screen (fixed size, placed by TKCatch::TreeLayout). */
+	TSharedRef<SWidget> BuildGearNode(int32 Gear);
+	/** Full-screen gear tree, opened by talking to the merfolk. */
+	TSharedRef<SWidget> BuildTreePage();
 	TSharedRef<SWidget> BuildBuyModeButton(int32 Mode, const FString& Label);
 
 	UTKEconomySubsystem* GetEconomy() const;
@@ -46,6 +50,7 @@ private:
 	TSharedPtr<SWidget> RootWidget; // Tab menu
 	TSharedPtr<SWidget> HudWidget;  // always visible
 	bool bMenuOpen = false;
+	bool bTreePage = false; // menu shows the gear tree instead of the logbook
 	bool bWelcomeShown = false;
 	/** Air ran out: back to the start, logbook open. */
 	void Surface();

@@ -137,7 +137,12 @@ public:
 	/** Where the player spawns: on the plaza, looking at the heart. */
 	static FTransform PlayerStartTransform();
 	/** Safe zone around the heart and the station ring: air refills there, nothing can be caught. */
-	static constexpr float SafeZoneRadius = 1650.f;
+	static constexpr float SafeZoneRadius = 1800.f;
+	/** Lit path from the heart plaza to the near edge of the catch field. */
+	static FVector PathStart();
+	static FVector PathEnd();
+	/** Nerea, the merfolk who sells catch gear (the gear tree). */
+	static FVector MerfolkLocation();
 	static bool IsInSafeZone(const FVector& At);
 	/** Hand net swing from the eye: catches every animal inside the net ring. Returns how many were caught. */
 	int32 SwingNet(const FVector& Eye, const FVector& Forward);
@@ -195,6 +200,10 @@ private:
 	void UpdateDrones(float Dt, float Time);
 	/** Floor tint and field sign of the current world. */
 	void UpdateWorldLook();
+	/** Lit path + arrows from the heart to the field, and the merfolk who keeps the gear tree. */
+	void BuildPathAndMerfolk();
+	void UpdatePathAndMerfolk(float Time);
+
 	/** Boss swims in when the economy calls it, circles the field, flees the diver; drawn here too. */
 	void UpdateBoss(float Dt, float Time);
 	static constexpr float BossRadius = 230.f; // hit sphere (cm)
@@ -252,6 +261,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> WreckLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Volcano;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Vent;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Merfolk;    // keeper of the gear tree (Blender SM_Merfolk)
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> MerfolkHit; // hidden, for the use trace
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> VentLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> CraterLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Monolith;
@@ -289,6 +300,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FieldBeamPool; // light column over the field, seen from afar
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartTentaclePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartOrganPool; // gonads + oral arms
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> PathDotPool;    // lit path from the heart to the field
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> PathArrowPool;  // arrows on it, pointing to the field
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BossPool;       // the world boss's mantle
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BossArmPool;    // its arms
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartInner;               // inner bell layer

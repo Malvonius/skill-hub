@@ -51,6 +51,25 @@ int main()
 	CHECK(BossBonus(0) == 1.0 && BossBonus(0b1011) == 1.75);
 	CHECK(BossReward(0, 0.0) == 300.0 && BossReward(1, 10.0) == 1200.0 * 5.0);
 	CHECK(HarpoonDamage(4) == 2.0 && HarpoonDamage(-2) == 1.0);
+	// Tree layout: children one row up, parents centred over them, no two nodes on the same spot.
+	{
+		float Col[NumGear];
+		int Depth[NumGear];
+		const int Columns = TreeLayout(Col, Depth);
+		CHECK(Columns >= 2 && Columns <= NumGear);
+		for (int g = 0; g < NumGear; ++g)
+		{
+			CHECK(Col[g] >= 0.f && Col[g] <= Columns - 1);
+			if (Gear(g).Parent >= 0)
+			{
+				CHECK(Depth[g] == Depth[Gear(g).Parent] + 1);
+			}
+			for (int h = g + 1; h < NumGear; ++h)
+			{
+				CHECK(!(Depth[g] == Depth[h] && std::fabs(Col[g] - Col[h]) < 0.5f));
+			}
+		}
+	}
 	// Air: base dive, grows per tank level, capped at max level.
 	CHECK(AirSeconds(0) == 25.0 && AirSeconds(1) > AirSeconds(0) && AirSeconds(99) == AirSeconds(Gear(Gear_Air).MaxLevel) && AirSeconds(-4) == 25.0);
 	CHECK(CatchValue(Sp_Jelly, 0.0, 1.0, 0, 0) > CatchValue(Sp_Plankton, 0.0, 1.0, 0, 0));
@@ -76,7 +95,7 @@ int main()
 	CHECK(Species(Sp_ReefFish).MinTerritory <= Gear(Gear_Territory).MaxLevel); // the last one is reachable
 	CHECK(CatchValue(Sp_ReefFish, 0.0, 1.0, 0, 0) > CatchValue(Sp_Crab, 0.0, 1.0, 0, 0));
 	// The grown field stays inside the arena (cliffs at 5400 cm, base centre 2600 cm from the heart).
-	CHECK(2600.0 + FieldShift(99) + FieldRadius(99) < 5300.0 && 2600.0 + FieldShift(99) - FieldRadius(99) > 1500.0);
+	CHECK(2900.0 + FieldShift(99) + FieldRadius(99) <= 5000.0 && 2900.0 + FieldShift(99) - FieldRadius(99) >= 2000.0); // clear of the wall rocks and the safe zone (1800)
 	// Net sphere test incl. creature size.
 	CHECK(InNet(70, 0, 0, 70, 0) && !InNet(71, 0, 0, 70, 0) && InNet(75, 0, 0, 70, 5));
 	// Upgrade tree: parents exist, chains reach a root (no cycles), every branch has a root reachable node.

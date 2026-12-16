@@ -10,7 +10,11 @@
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/SCanvas.h"
+#include "Widgets/SLeafWidget.h"
+#include "Rendering/DrawElements.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
@@ -178,6 +182,12 @@ void ATKPlayerController::BeginPlay()
 	}
 }
 
+void ATKPlayerController::OpenTree()
+{
+	bTreePage = true;
+	SetMenuOpen(true); // no-op if the logbook was already open: the page just switches
+}
+
 void ATKPlayerController::SetMenuOpen(bool bOpen)
 {
 	if (bMenuOpen == bOpen || !IsLocalController())
@@ -198,6 +208,7 @@ void ATKPlayerController::SetMenuOpen(bool bOpen)
 	else
 	{
 		SetInputMode(FInputModeGameOnly());
+		bTreePage = false; // Tab always opens the logbook
 		if (UTKEconomySubsystem* Econ = GetEconomy(); Econ && !Econ->IsDiving())
 		{
 			Econ->StartDive(); // closing the logbook after surfacing = dive again
@@ -207,6 +218,7 @@ void ATKPlayerController::SetMenuOpen(bool bOpen)
 
 void ATKPlayerController::Surface()
 {
+	bTreePage = false; // surfacing shows the logbook summary
 	if (APawn* Diver = GetPawn())
 	{
 		const FTransform Start = ATKOceanDirector::PlayerStartTransform();
@@ -286,7 +298,7 @@ FString ATKPlayerController::GoalText() const
 	}
 	if (!bAnyGear)
 	{
-		return TEXT("Schwimm zu den FANGGRÜNDEN im Nordwesten (leuchtende Säulen). Linksklick ins Leere schwingt den Kescher: Plankton und Quallen fangen. Besseren Kescher gibt es im Logbuch (Tab).");
+		return TEXT("Schwimm zu den FANGGRÜNDEN im Nordwesten (leuchtende Säulen). Linksklick ins Leere schwingt den Kescher: Plankton und Quallen fangen. Besseren Kescher gibt es bei Meermensch NEREA in der Safe-Zone (hinschwimmen, E).");
 	}
 	int32 GearSum = 0;
 	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
@@ -295,11 +307,11 @@ FString ATKPlayerController::GoalText() const
 	}
 	if (Econ->GetGearLevel(TKCatch::Gear_Territory) == 0 && Econ->IsGearOpen(TKCatch::Gear_Territory) && GearSum >= 3)
 	{
-		return TEXT("Erweitere im Logbuch (Tab) dein REVIER: der Fanggrund wächst, und Seesterne ziehen ein. Schau beim Schwingen nach unten!");
+		return TEXT("Erweitere bei Meermensch NEREA dein REVIER: der Fanggrund wächst, und Seesterne ziehen ein. Schau beim Schwingen nach unten!");
 	}
 	if (Econ->GetGearLevel(TKCatch::Gear_Harpoon) == 0 && Econ->IsGearOpen(TKCatch::Gear_Harpoon) && GearSum >= 5)
 	{
-		return TEXT("Neu im Ausrüstungsbaum: die HARPUNE (Taste 2). Sie trifft scheue Tiere auf Distanz. Taste 1 = Kescher.");
+		return TEXT("Neu bei Nerea im Ausrüstungsbaum: die HARPUNE (Taste 2). Sie trifft scheue Tiere auf Distanz. Taste 1 = Kescher.");
 	}
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
@@ -513,104 +525,262 @@ TSharedRef<SWidget> ATKPlayerController::BuildUpgradeButton(int32 Id)
 		];
 }
 
-TSharedRef<SWidget> ATKPlayerController::BuildGearButton(int32 Gear, bool bFirstInBranch)
+namespace
+{
+	// Gear tree screen geometry (Slate units). Roots at the bottom, branches grow upward.
+	constexpr float TreeColW = 172.f;
+	constexpr float TreeRowH = 148.f;
+	constexpr float TreeNodeW = 152.f;
+	constexpr float TreeNodeH = 112.f;
+	constexpr float TreeRootH = 64.f; // sea floor under the trunks, where the roots go
+
+	struct FTreeGeo
+	{
+		float Col[TKCatch::NumGear] = {};
+		int32 Depth[TKCatch::NumGear] = {};
+		int32 Columns = 1;
+		int32 Rows = 1;
+
+		FTreeGeo()
+		{
+			Columns = FMath::Max(1, TKCatch::TreeLayout(Col, Depth));
+			for (int32 G = 0; G < TKCatch::NumGear; ++G)
+			{
+				Rows = FMath::Max(Rows, Depth[G] + 1);
+			}
+		}
+		FVector2D Size() const { return FVector2D(Columns * TreeColW, Rows * TreeRowH + TreeRootH); }
+		FVector2D NodePos(int32 G) const
+		{
+			return FVector2D(Col[G] * TreeColW + 0.5f * (TreeColW - TreeNodeW), (Rows - 1 - Depth[G]) * TreeRowH + 0.5f * (TreeRowH - TreeNodeH));
+		}
+		FVector2D Top(int32 G) const { return NodePos(G) + FVector2D(0.5f * TreeNodeW, 0.f); }
+		FVector2D Bottom(int32 G) const { return NodePos(G) + FVector2D(0.5f * TreeNodeW, TreeNodeH); }
+	};
+	const FTreeGeo& TreeGeo()
+	{
+		static const FTreeGeo Geo;
+		return Geo;
+	}
+
+	/** Branches between the gear nodes and roots under the trunks; lit in the branch colour as you buy. */
+	class STKTreeLines : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(STKTreeLines) {}
+			SLATE_ARGUMENT(TFunction<int32(int32)>, Level)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args) { Level = Args._Level; }
+
+		virtual FVector2D ComputeDesiredSize(float) const override { return TreeGeo().Size(); }
+
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&, FSlateWindowElementList& Out,
+			int32 LayerId, const FWidgetStyle&, bool) const override
+		{
+			const FTreeGeo& Geo = TreeGeo();
+			auto LevelOf = [this](int32 G) { return Level ? Level(G) : 0; };
+			// Cubic curve with vertical ends: grows straight out of a node and bends between the rows.
+			auto Curve = [&](const FVector2D& From, const FVector2D& To, const FLinearColor& Color, float Thickness)
+			{
+				TArray<FVector2f> Points;
+				const double MidY = 0.5 * (From.Y + To.Y);
+				const FVector2D P1(From.X, MidY);
+				const FVector2D P2(To.X, MidY);
+				for (int32 i = 0; i <= 14; ++i)
+				{
+					const double T = i / 14.0;
+					const double U = 1.0 - T;
+					Points.Add(FVector2f(U * U * U * From + 3.0 * U * U * T * P1 + 3.0 * U * T * T * P2 + T * T * T * To));
+				}
+				FSlateDrawElement::MakeLines(Out, LayerId, Geometry.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None, Color, true, Thickness);
+			};
+			for (int32 G = 0; G < TKCatch::NumGear; ++G)
+			{
+				const int32 Parent = TKCatch::Gear(G).Parent;
+				const bool bOwned = LevelOf(G) > 0;
+				if (Parent < 0)
+				{
+					// A trunk's roots spread into the sea floor.
+					const FVector2D Base = Geo.Bottom(G);
+					const FLinearColor Root(0.55f, 0.36f, 0.2f, bOwned ? 1.f : 0.55f);
+					for (int32 k = -2; k <= 2; ++k)
+					{
+						Curve(Base, FVector2D(Base.X + 46.f * k, Geo.Size().Y - 6.f - 12.f * FMath::Abs(k)), Root, 5.f - FMath::Abs(k));
+					}
+					continue;
+				}
+				const FLinearColor Accent = BranchColor(TKCatch::Gear(G).Branch);
+				const bool bOpen = LevelOf(Parent) > 0;
+				const FLinearColor Color = bOwned ? Accent : bOpen ? FLinearColor(Accent.R * 0.6f, Accent.G * 0.6f, Accent.B * 0.6f, 0.9f) : FLinearColor(0.22f, 0.25f, 0.28f, 0.7f);
+				Curve(Geo.Bottom(G), Geo.Top(Parent), Color, bOwned ? 5.f : bOpen ? 3.f : 2.f);
+			}
+			return LayerId + 1;
+		}
+
+	private:
+		TFunction<int32(int32)> Level;
+	};
+}
+
+TSharedRef<SWidget> ATKPlayerController::BuildGearNode(int32 Gear)
 {
 	TWeakObjectPtr<ATKPlayerController> Self(this);
 	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
 	const TKCatch::FGearDef& Def = TKCatch::Gear(Gear);
 	const FLinearColor Accent = BranchColor(Def.Branch);
 	const FString GearName = UTF8_TO_TCHAR(Def.Name);
-	const FString Desc = UTF8_TO_TCHAR(Def.Desc);
-	const int32 Parent = Def.Parent;
-	const FString ParentName = Parent >= 0 ? FString(UTF8_TO_TCHAR(TKCatch::Gear(Parent).Name)) : FString();
+	const FString ParentName = Def.Parent >= 0 ? FString(UTF8_TO_TCHAR(TKCatch::Gear(Def.Parent).Name)) : FString();
+	const FString Tip = FString::Printf(TEXT("%s  (%s)\n%s%s"), *GearName, *FString(UTF8_TO_TCHAR(TKCatch::BranchName(Def.Branch))),
+		UTF8_TO_TCHAR(Def.Desc), Def.Parent >= 0 ? *(TEXT("\nÖffnet sich mit: ") + ParentName) : TEXT(""));
 	auto Level = [Econ, Gear]() { const UTKEconomySubsystem* E = Econ(); return E ? E->GetGearLevel(Gear) : 0; };
 	auto Open = [Econ, Gear]() { const UTKEconomySubsystem* E = Econ(); return E && E->IsGearOpen(Gear); };
 	auto Maxed = [Level, Gear]() { return TKCatch::IsMaxed(Gear, Level()); };
 	auto Affordable = [Econ, Gear, Open, Maxed]() { const UTKEconomySubsystem* E = Econ(); return E && Open() && !Maxed() && E->GetState().Cash >= E->GetGearCost(Gear); };
 
-	return SNew(SVerticalBox)
-		// Tree: a node shows once its parent is open (locked teaser), and unlocks when the parent is bought.
-		.Visibility_Lambda([Econ, Parent]() { const UTKEconomySubsystem* E = Econ(); return E && (Parent < 0 || E->IsGearOpen(Parent)) ? EVisibility::Visible : EVisibility::Collapsed; })
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-		[
-			// Connector to the node above: lit once this node is open.
-			SNew(SBox).WidthOverride(3.f).HeightOverride(bFirstInBranch ? 0.f : 12.f)
-			[
-				SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-				.BorderBackgroundColor_Lambda([Open, Accent]() { return FSlateColor(Open() ? Accent : Disabled); })
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SBorder).BorderImage(CardBrush()).Padding(FMargin(10.f, 8.f))
-			.BorderBackgroundColor_Lambda([Open, Level, Accent]()
+	return SNew(SBorder).BorderImage(CardBrush()).Padding(FMargin(8.f, 6.f))
+		.ToolTipText(Txt(Tip))
+		.BorderBackgroundColor_Lambda([Open, Level, Maxed, Affordable, Accent]()
+		{
+			// Locked: dim stone. Open: dark glass. Bought: branch tint. Max: full colour. Affordable: pulses.
+			if (!Open())
 			{
-				// Bought: tinted in the branch colour. Open: dark glass. Locked: dim.
-				return FSlateColor(!Open() ? FLinearColor(0.03f, 0.04f, 0.05f, 0.75f)
-					: Level() > 0 ? FLinearColor(Accent.R * 0.22f, Accent.G * 0.22f, Accent.B * 0.22f, 0.95f)
-					: FLinearColor(0.04f, 0.08f, 0.13f, 0.95f));
-			})
+				return FSlateColor(FLinearColor(0.03f, 0.04f, 0.05f, 0.8f));
+			}
+			if (Maxed())
+			{
+				return FSlateColor(FLinearColor(Accent.R * 0.45f, Accent.G * 0.45f, Accent.B * 0.45f, 1.f));
+			}
+			const float Pulse = Affordable() ? 0.5f + 0.5f * FMath::Sin(static_cast<float>(FPlatformTime::Seconds()) * 4.f) : 0.f;
+			const float Tint = (Level() > 0 ? 0.22f : 0.08f) + 0.12f * Pulse;
+			return FSlateColor(FLinearColor(Accent.R * Tint, Accent.G * Tint, Accent.B * Tint + 0.04f, 0.97f));
+		})
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().FillHeight(1.f)
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
+				SNew(STextBlock).Font(UIFont(11)).AutoWrapText(true).Justification(ETextJustify::Center).Text(Txt(GearName))
+				.ColorAndOpacity_Lambda([Open]() { return FSlateColor(Open() ? FLinearColor::White : TextSoft * 0.6f); })
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 				[
-					SNew(STextBlock).Font(UIFont(12)).AutoWrapText(true).Text(Txt(GearName))
-					.ColorAndOpacity_Lambda([Open]() { return FSlateColor(Open() ? FLinearColor::White : TextSoft * 0.7f); })
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					SNew(SBox).HeightOverride(6.f)
 					[
-						SNew(SBox).HeightOverride(6.f)
+						SNew(SProgressBar).FillColorAndOpacity(Accent)
+						.Percent_Lambda([Level, Gear]() { return TOptional<float>(static_cast<float>(Level()) / FMath::Max(1, TKCatch::Gear(Gear).MaxLevel)); })
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(5.f, 0.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).Font(UIFont(10)).ColorAndOpacity(Accent)
+					.Text_Lambda([Level, Gear]() { return Txt(FString::Printf(TEXT("%d/%d"), Level(), TKCatch::Gear(Gear).MaxLevel)); })
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SButton).IsFocusable(false).HAlign(HAlign_Center).ContentPadding(FMargin(4.f, 2.f))
+				.IsEnabled_Lambda(Affordable)
+				.ButtonColorAndOpacity_Lambda([Affordable, Accent]() { return FSlateColor(Affordable() ? Accent : Disabled); })
+				.OnClicked_Lambda([Econ, Gear]()
+				{
+					if (UTKEconomySubsystem* E = Econ())
+					{
+						E->BuyGear(Gear);
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(STextBlock).Font(UIFont(10)).ShadowOffset(FVector2D(1.f, 1.f))
+					.Text_Lambda([Econ, Gear, Open, Maxed]()
+					{
+						const UTKEconomySubsystem* E = Econ();
+						if (!E || !Open())
+						{
+							return Txt(TEXT("gesperrt"));
+						}
+						if (Maxed())
+						{
+							return Txt(TEXT("MAX"));
+						}
+						const double Cost = E->GetGearCost(Gear);
+						return Txt(E->GetState().Cash >= Cost ? TEXT("Kaufen ") + FormatNumber(Cost) : FString::Printf(TEXT("noch %s"), *FormatNumber(Cost - E->GetState().Cash)));
+					})
+				]
+			]
+		];
+}
+
+TSharedRef<SWidget> ATKPlayerController::BuildTreePage()
+{
+	TWeakObjectPtr<ATKPlayerController> Self(this);
+	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
+	const FTreeGeo& Geo = TreeGeo();
+	TSharedRef<SCanvas> Nodes = SNew(SCanvas);
+	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+	{
+		Nodes->AddSlot().Position(Geo.NodePos(Gear)).Size(FVector2D(TreeNodeW, TreeNodeH)) [ BuildGearNode(Gear) ];
+	}
+	TSharedRef<SHorizontalBox> Legend = SNew(SHorizontalBox);
+	for (int32 Branch = 0; Branch < TKCatch::NumBranches; ++Branch)
+	{
+		Legend->AddSlot().AutoWidth().Padding(4.f, 0.f)
+		[
+			SNew(SBorder).BorderImage(CardBrush()).BorderBackgroundColor(BranchColor(Branch)).Padding(FMargin(8.f, 3.f))
+			[
+				SNew(STextBlock).Font(UIFont(10)).ColorAndOpacity(FLinearColor(0.02f, 0.04f, 0.07f)).Text(Txt(FString(UTF8_TO_TCHAR(TKCatch::BranchName(Branch))).ToUpper()))
+			]
+		];
+	}
+
+	return SNew(SOverlay)
+		.Visibility_Lambda([Self]() { return Self.IsValid() && Self->bMenuOpen && Self->bTreePage ? EVisibility::Visible : EVisibility::Collapsed; })
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(0.f, 0.01f, 0.03f, 0.7f))
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Fill).Padding(24.f)
+		[
+			Panel(
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock).Font(UIFont(22)).ColorAndOpacity(FLinearColor(0.35f, 1.f, 0.85f)).Text(Txt(TEXT("NEREAS AUSRÜSTUNGSBAUM")))
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 4.f)
+				[
+					SNew(STextBlock).Font(UIFont(11, "Regular")).ColorAndOpacity(TextSoft).Justification(ETextJustify::Center)
+					.Text(Txt(TEXT("Unten die Wurzeln: Kescher und Luft. Jede gekaufte Stufe öffnet die Äste darüber.\nMaus auf einen Knoten: was er kann. Alles hier bleibt bei Ausbruch und Drift.")))
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 2.f, 0.f, 8.f)
+				[
+					SNew(STextBlock).Font(UIFont(16)).ColorAndOpacity(Gold)
+					.Text_Lambda([Econ]() { const UTKEconomySubsystem* E = Econ(); return Txt(E ? FString::Printf(TEXT("Plankton: %s"), *FormatNumber(E->GetState().Cash)) : FString()); })
+				]
+				+ SVerticalBox::Slot().FillHeight(1.f).HAlign(HAlign_Center)
+				[
+					SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+					[
+						SNew(SBox).WidthOverride(static_cast<float>(Geo.Size().X)).HeightOverride(static_cast<float>(Geo.Size().Y))
 						[
-							SNew(SProgressBar).FillColorAndOpacity(Accent)
-							.Percent_Lambda([Level, Gear]() { return TOptional<float>(static_cast<float>(Level()) / FMath::Max(1, TKCatch::Gear(Gear).MaxLevel)); })
+							SNew(SOverlay)
+							+ SOverlay::Slot() [ SNew(STKTreeLines).Level([Econ](int32 G) { const UTKEconomySubsystem* E = Econ(); return E ? E->GetGearLevel(G) : 0; }) ]
+							+ SOverlay::Slot() [ Nodes ]
 						]
 					]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6.f, 0.f, 0.f, 0.f)
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 8.f, 0.f, 0.f) [ Legend ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 10.f, 0.f, 0.f)
+				[
+					SNew(SButton).IsFocusable(false).ContentPadding(FMargin(22.f, 6.f))
+					.OnClicked_Lambda([Self]() { if (Self.IsValid()) { Self->SetMenuOpen(false); } return FReply::Handled(); })
 					[
-						SNew(STextBlock).Font(UIFont(10)).ColorAndOpacity(Accent)
-						.Text_Lambda([Level, Gear]() { return Txt(FString::Printf(TEXT("%d/%d"), Level(), TKCatch::Gear(Gear).MaxLevel)); })
+						SNew(STextBlock).Font(UIFont(14)).Text(Txt(TEXT("Zurück ins Wasser  (Tab)")))
 					]
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f)
-				[
-					SNew(STextBlock).Font(UIFont(10, "Regular")).ColorAndOpacity(TextSoft).AutoWrapText(true).Text(Txt(Desc))
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SButton).IsFocusable(false).HAlign(HAlign_Center).ContentPadding(FMargin(6.f, 3.f))
-					.IsEnabled_Lambda(Affordable)
-					.ButtonColorAndOpacity_Lambda([Affordable, Accent]() { return FSlateColor(Affordable() ? Accent : Disabled); })
-					.OnClicked_Lambda([Econ, Gear]()
-					{
-						if (UTKEconomySubsystem* E = Econ())
-						{
-							E->BuyGear(Gear);
-						}
-						return FReply::Handled();
-					})
-					[
-						SNew(STextBlock).Font(UIFont(11)).ShadowOffset(FVector2D(1.f, 1.f))
-						.Text_Lambda([Econ, Gear, Open, Maxed, ParentName]()
-						{
-							const UTKEconomySubsystem* E = Econ();
-							if (!E || !Open())
-							{
-								return Txt(TEXT("Gesperrt: braucht ") + ParentName);
-							}
-							if (Maxed())
-							{
-								return Txt(TEXT("MAX"));
-							}
-							const double Cost = E->GetGearCost(Gear);
-							return Txt(E->GetState().Cash >= Cost ? TEXT("Kaufen  ·  ") + FormatNumber(Cost)
-								: FString::Printf(TEXT("%s  (noch %s)"), *FormatNumber(Cost), *FormatNumber(Cost - E->GetState().Cash)));
-						})
-					]
-				]
-			]
+			)
 		];
 }
 
@@ -634,29 +804,6 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
 		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildTierButton(TierIndex) ];
-	}
-	// Gear tree: one column per branch, nodes in tree order (parents come first in the table).
-	TSharedRef<SHorizontalBox> Tree = SNew(SHorizontalBox);
-	for (int32 Branch = 0; Branch < TKCatch::NumBranches; ++Branch)
-	{
-		TSharedRef<SVerticalBox> Column = SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
-			[
-				SNew(SBorder).BorderImage(CardBrush()).BorderBackgroundColor(BranchColor(Branch)).HAlign(HAlign_Center).Padding(FMargin(8.f, 4.f))
-				[
-					SNew(STextBlock).Font(UIFont(12)).ColorAndOpacity(FLinearColor(0.02f, 0.04f, 0.07f)).Text(Txt(FString(UTF8_TO_TCHAR(TKCatch::BranchName(Branch))).ToUpper()))
-				]
-			];
-		bool bFirst = true;
-		for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
-		{
-			if (TKCatch::Gear(Gear).Branch == Branch)
-			{
-				Column->AddSlot().AutoHeight() [ BuildGearButton(Gear, bFirst) ];
-				bFirst = false;
-			}
-		}
-		Tree->AddSlot().AutoWidth().Padding(4.f, 0.f) [ SNew(SBox).WidthOverride(176.f) [ Column ] ];
 	}
 	Shop->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
 	[
@@ -738,8 +885,8 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 		];
 	}
 
-	return SNew(SOverlay)
-		.Visibility_Lambda([Self]() { return Self.IsValid() && Self->bMenuOpen ? EVisibility::Visible : EVisibility::Collapsed; })
+	TSharedRef<SWidget> Logbook = SNew(SOverlay)
+		.Visibility_Lambda([Self]() { return Self.IsValid() && Self->bMenuOpen && !Self->bTreePage ? EVisibility::Visible : EVisibility::Collapsed; })
 
 		// Dim the world behind the menu
 		+ SOverlay::Slot()
@@ -755,21 +902,12 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ Caption(TEXT("LOGBUCH  ·  SCHLIESSEN"), Cyan) ]
 		]
 
-		// Centre-top: gear tree (kept through eruption and drift)
+		// Centre-top: where the gear tree lives now
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24.f, 72.f, 480.f, 24.f)
 		[
 			Panel(
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
-				[
-					SNew(STextBlock).Font(UIFont(18)).ColorAndOpacity(FLinearColor(0.35f, 1.f, 0.85f)).Text(Txt(TEXT("AUSRÜSTUNGSBAUM")))
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 10.f)
-				[
-					SNew(STextBlock).Font(UIFont(11, "Regular")).ColorAndOpacity(TextSoft)
-					.Text(Txt(TEXT("Jeder Kauf öffnet neue Knoten. Alles hier bleibt bei Ausbruch und Drift.")))
-				]
-				+ SVerticalBox::Slot().AutoHeight() [ SNew(SBox).MaxDesiredHeight(640.f) [ SNew(SScrollBox) + SScrollBox::Slot() [ Tree ] ] ]
+				SNew(STextBlock).Font(UIFont(13)).ColorAndOpacity(FLinearColor(0.35f, 1.f, 0.85f)).Justification(ETextJustify::Center)
+				.Text(Txt(TEXT("AUSRÜSTUNG kaufst du bei MEERMENSCH NEREA\nin der Safe-Zone neben dem Start: hinschwimmen, E drücken.")))
 			)
 		]
 
@@ -1016,6 +1154,9 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 				)
 			]
 		];
+	return SNew(SOverlay)
+		+ SOverlay::Slot() [ Logbook ]
+		+ SOverlay::Slot() [ BuildTreePage() ];
 }
 
 TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
@@ -1051,7 +1192,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 						return Txt(E->IsDiving()
 							? (E->IsInSafeZone() ? FString(TEXT("SAFE-ZONE  ·  Luft füllt sich  ·  Fangen geht erst draußen"))
 								: FString::Printf(TEXT("LUFT  %.0f s"), FMath::CeilToDouble(E->GetAirLeft())))
-							: FString::Printf(TEXT("AUFGETAUCHT!  Fang +%s  ·  Kolonie +%s\nKauf im Logbuch ein, dann Tab: wieder abtauchen."),
+							: FString::Printf(TEXT("AUFGETAUCHT!  Fang +%s  ·  Kolonie +%s\nKolonie im Logbuch, Ausrüstung bei Nerea. Tab: wieder abtauchen."),
 								*FormatNumber(E->GetDiveCaught()), *FormatNumber(E->GetLastDiveBonus())));
 					})
 				]
@@ -1092,7 +1233,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 						{
 							const bool bHarpoon = E->GetGearLevel(TKCatch::Gear_Harpoon) > 0;
 							return Txt(FString::Printf(TEXT("BOSS %s  ·  %.0f s  ·  %s"), UTF8_TO_TCHAR(W.BossName), FMath::CeilToDouble(E->GetBossTimeLeft()),
-								bHarpoon ? TEXT("Harpune: Taste 2") : TEXT("Du brauchst die Harpune (Ausrüstungsbaum)!")));
+								bHarpoon ? TEXT("Harpune: Taste 2") : TEXT("Du brauchst die Harpune (bei Nerea)!")));
 						}
 						return Txt(FString::Printf(TEXT("%s  ·  Boss-Ruf %d/%d Fänge%s"), UTF8_TO_TCHAR(W.Name), E->GetBossCharge(), TKCatch::BossChargeNeeded,
 							E->IsBossBeaten(E->GetWorld()) ? TEXT("  ·  besiegt") : TEXT("")));
@@ -1291,7 +1432,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 					.Text_Lambda([Econ]()
 					{
 						const int32 Ready = ReadyGearCount(Econ());
-						return Txt(Ready > 0 ? FString::Printf(TEXT("%d Upgrade%s bereit!"), Ready, Ready > 1 ? TEXT("s") : TEXT("")) : FString(TEXT("Upgrades")));
+						return Txt(Ready > 0 ? FString::Printf(TEXT("%d Upgrade%s bereit\nbei Nerea!"), Ready, Ready > 1 ? TEXT("s") : TEXT("")) : FString(TEXT("Kolonie & Welten")));
 					})
 				]
 			)

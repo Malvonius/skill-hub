@@ -182,8 +182,93 @@ namespace TKCatch
 	}
 
 	/** The catch ground grows with Revier: wider, and its centre moves away from the heart so the plaza stays free. */
-	inline double FieldRadius(int Territory) { return 900.0 + 200.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
-	inline double FieldShift(int Territory) { return 200.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
+	inline double FieldRadius(int Territory) { return 900.0 + 150.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
+	inline double FieldShift(int Territory) { return 150.0 * std::clamp(Territory, 0, Gear(Gear_Territory).MaxLevel); }
+
+	/** Worlds: each one deeper, richer and harder. A world opens once the boss of the one before is beaten
+	 * and you have erupted often enough (Ausbrüche). */
+	struct FWorldDef
+	{
+		const char* Name;
+		const char* BossName;
+		double ValueMult;    // every catch in this world
+		float SpeedMult;     // animals swim faster
+		double AirDrainMult; // the deep eats air faster
+		int MinEruptions;    // Ausbrüche needed (with the previous boss beaten)
+		double BossHP;       // harpoon damage to beat the boss (one shot = HarpoonDamage)
+		float Floor[3];      // sea-floor tint (linear RGB; the Riff is the original sand)
+		float Boss[3];       // boss colour
+	};
+	constexpr int NumWorlds = 4;
+	inline const FWorldDef& World(int Index)
+	{
+		static const FWorldDef Defs[NumWorlds] = {
+			{ "Riff", "Riesenqualle", 1.0, 1.0f, 1.0, 0, 12.0, { 0.05f, 0.07f, 0.08f }, { 1.0f, 0.35f, 0.75f } },
+			{ "Tiefsee", "Riesenkalmar", 5.0, 1.2f, 1.2, 1, 40.0, { 0.02f, 0.03f, 0.07f }, { 0.9f, 0.15f, 0.10f } },
+			{ "Atlantis", "Tempelwächter", 25.0, 1.4f, 1.4, 2, 90.0, { 0.07f, 0.11f, 0.12f }, { 0.25f, 0.95f, 1.0f } },
+			{ "Abyss", "Leviathan", 125.0, 1.6f, 1.6, 3, 180.0, { 0.02f, 0.008f, 0.025f }, { 0.55f, 0.2f, 1.0f } },
+		};
+		return Defs[std::clamp(Index, 0, NumWorlds - 1)];
+	}
+	/** BossMask bit w = boss of world w beaten. */
+	inline bool WorldOpen(int Index, int BossMask, int Eruptions)
+	{
+		if (Index <= 0 || Index >= NumWorlds)
+		{
+			return Index == 0;
+		}
+		return ((BossMask >> (Index - 1)) & 1) != 0 && Eruptions >= World(Index).MinEruptions;
+	}
+	constexpr int BossChargeNeeded = 40;  // catches in a world call its boss
+	constexpr double BossSeconds = 75.0;  // then it swims off
+	constexpr double BossRewardSeconds = 120.0; // seconds of production (times the world value)
+	inline double HarpoonDamage(int BarbLevel) { return 1.0 + 0.25 * std::max(0, BarbLevel); }
+	inline double BossReward(int WorldIndex, double Production) { return std::max(300.0, std::max(0.0, Production) * BossRewardSeconds) * World(WorldIndex).ValueMult; }
+	/** Every boss ever beaten: +25 % on all catches, for good. */
+	inline double BossBonus(int BossMask)
+	{
+		int Beaten = 0;
+		for (int w = 0; w < NumWorlds; ++w)
+		{
+			Beaten += (BossMask >> w) & 1;
+		}
+		return 1.0 + 0.25 * Beaten;
+	}
+
+	/** Tidy tree layout for the gear tree screen: every leaf gets its own column (depth-first order, so
+	 * a subtree stays together), a parent sits centred over its children, depth = rows above its root.
+	 * Out arrays have NumGear entries; returns the number of columns. */
+	inline int TreeLayout(float OutColumn[NumGear], int OutDepth[NumGear])
+	{
+		int NextLeaf = 0;
+		struct FWalk
+		{
+			static float Place(int Node, int Depth, int& NextLeaf, float* Column, int* DepthOut)
+			{
+				DepthOut[Node] = Depth;
+				float Sum = 0.f;
+				int Children = 0;
+				for (int c = 0; c < NumGear; ++c)
+				{
+					if (Gear(c).Parent == Node)
+					{
+						Sum += Place(c, Depth + 1, NextLeaf, Column, DepthOut);
+						++Children;
+					}
+				}
+				Column[Node] = Children > 0 ? Sum / Children : static_cast<float>(NextLeaf++);
+				return Column[Node];
+			}
+		};
+		for (int g = 0; g < NumGear; ++g)
+		{
+			if (Gear(g).Parent < 0)
+			{
+				FWalk::Place(g, 0, NextLeaf, OutColumn, OutDepth);
+			}
+		}
+		return NextLeaf;
+	}
 
 	/** Worlds: each one deeper, richer and harder. A world opens once the boss of the one before is beaten
 	 * and you have erupted often enough (Ausbrüche). */
