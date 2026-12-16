@@ -180,10 +180,11 @@ void ATKOceanDirector::SpawnCreature(FTKCatchCreature& C, float Time)
 	C.Phase = FMath::FRandRange(0.f, 2.f * PI);
 	C.Born = Time;
 	C.CaughtT = -1.f;
+	C.StunnedUntil = -1.f;
 	C.bAlive = true;
 }
 
-double ATKOceanDirector::CatchAt(int32 Index, const FVector& Into, int32 Streak)
+double ATKOceanDirector::CatchAt(int32 Index, const FVector& Into, int32 Streak, double Mult)
 {
 	FTKCatchCreature& C = Creatures[Index];
 	C.bAlive = false;
@@ -199,7 +200,138 @@ double ATKOceanDirector::CatchAt(int32 Index, const FVector& Into, int32 Streak)
 		Synth->PlaySwarm();
 		Popup(C.Pos + FVector(0.f, 0.f, 80.f), TEXT("RAUSCH!"), TKCatchLook::Gold, 1.5f);
 	}
-	return Econ->CatchCreature(C.Species, Streak);
+	return Econ->CatchCreature(C.Species, Streak, Mult);
+}
+
+int32 ATKOceanDirector::BumpStreak()
+{
+	const double Now = FPlatformTime::Seconds();
+	CatchStreak = (Now - LastCatchTime < TKCatch::ComboWindow) ? CatchStreak + 1 : 0;
+	LastCatchTime = Now;
+	return CatchStreak;
+}
+
+void ATKOceanDirector::CatchFeedback(const FVector& At, double Sum, int32 Caught)
+{
+	if (Caught <= 0)
+	{
+		return;
+	}
+	Synth->PlayBuy(0, CatchStreak); // pitch climbs with the streak
+	const FString Text = Caught > 1 ? FString::Printf(TEXT("+%s  (%d)"), *TKEcon::FormatNumber(Sum), Caught) : TEXT("+") + TKEcon::FormatNumber(Sum);
+	Popup(At + FVector(0.f, 0.f, 40.f), Text, TKCatchLook::Plankton, 1.f + 0.1f * FMath::Min(Caught, 5));
+	AddTrauma(FMath::Min(0.25f, 0.05f * Caught));
+}
+
+bool ATKOceanDirector::FireHarpoon(const FVector& Eye, const FVector& Forward)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ)
+	{
+		return false;
+	}
+	const FVector Dir = Forward.GetSafeNormal();
+	float BestT = static_cast<float>(TKCatch::HarpoonRange(Econ->GetGearLevel(TKCatch::Gear_Harpoon)));
+	int32 Best = INDEX_NONE;
+	for (int32 i = 0; i < Creatures.Num(); ++i)
+	{
+		const FTKCatchCreature& C = Creatures[i];
+		if (!C.bAlive)
+		{
+			continue;
+		}
+		const FVector D = C.Pos - Eye;
+		const float T = FVector::DotProduct(D, Dir);
+		const float HitRadius = 45.f + 80.f * TKCatch::Species(C.Species).Size; // forgiving aim
+		if (T > 0.f && T < BestT && (D - Dir * T).SizeSquared() < FMath::Square(HitRadius))
+		{
+			Best = i;
+			BestT = T;
+		}
+	}
+	const FVector Hit = Eye + Dir * BestT;
+	for (int32 k = 1; k <= 6; ++k)
+	{
+		SpawnBubbles(Eye + Dir * (BestT * k / 6.f), 1, 10.f); // the shot's trail
+	}
+	if (Best == INDEX_NONE)
+	{
+		return false;
+	}
+	const double Gain = CatchAt(Best, Hit, BumpStreak(), TKCatch::HarpoonMult(Econ->GetGearLevel(TKCatch::Gear_Barbs)));
+	CatchFeedback(Hit, Gain, 1);
+	return true;
+}
+
+int32 ATKOceanDirector::Suck(const FVector& Eye, const FVector& Forward, float Dt)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || Dt <= 0.f)
+	{
+		return 0;
+	}
+	const int32 Level = Econ->GetGearLevel(TKCatch::Gear_Suction);
+	const float Range = static_cast<float>(TKCatch::SuctionRange(Level));
+	const float Pull = static_cast<float>(TKCatch::SuctionPull(Level));
+	const FVector Dir = Forward.GetSafeNormal();
+	const FVector Mouth = Eye + Dir * 60.f;
+	int32 Caught = 0;
+	double Sum = 0.0;
+	for (int32 i = 0; i < Creatures.Num(); ++i)
+	{
+		FTKCatchCreature& C = Creatures[i];
+		if (!C.bAlive || TKCatch::IsShy(C.Species))
+		{
+			continue;
+		}
+		const FVector D = C.Pos - Eye;
+		const float Dist = D.Size();
+		if (Dist > Range || Dist < UE_KINDA_SMALL_NUMBER || FVector::DotProduct(D / Dist, Dir) < 0.85f)
+		{
+			continue;
+		}
+		if (D.Size2D() < 90.f && FMath::Abs(D.Z) < 250.f) // floor animals only come close in the plane
+		{
+			Sum += CatchAt(i, Mouth, BumpStreak(), TKCatch::SuctionMult);
+			++Caught;
+		}
+		else
+		{
+			C.Pos -= D / Dist * Pull * Dt;
+		}
+	}
+	if (FMath::FRand() < Dt * 12.f)
+	{
+		SpawnBubbles(Mouth + Dir * FMath::FRandRange(0.f, Range), 1, 20.f); // the current you suck in
+	}
+	CatchFeedback(Mouth, Sum, Caught);
+	return Caught;
+}
+
+int32 ATKOceanDirector::SonarPulse(const FVector& At)
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ)
+	{
+		return 0;
+	}
+	const int32 Level = Econ->GetGearLevel(TKCatch::Gear_Sonar);
+	const float Radius = static_cast<float>(TKCatch::SonarRadius(Level));
+	const float Until = GetWorld()->GetTimeSeconds() + static_cast<float>(TKCatch::SonarStun(Level));
+	int32 Stunned = 0;
+	for (FTKCatchCreature& C : Creatures)
+	{
+		if (C.bAlive && FVector::DistSquared(C.Pos, At) < FMath::Square(Radius))
+		{
+			C.StunnedUntil = Until;
+			++Stunned;
+		}
+	}
+	SpawnBubbles(At, 20, 0.5f * Radius);
+	Synth->PlayHeart();
+	Popup(At + FVector(0.f, 0.f, 120.f), Stunned > 0 ? FString::Printf(TEXT("BETÄUBT x%d"), Stunned) : FString(TEXT("Sonar: nichts in Reichweite")), FLinearColor(0.4f, 0.85f, 1.f), 1.2f);
+	AddTrauma(0.15f);
+	return Stunned;
 }
 
 int32 ATKOceanDirector::SwingNet(const FVector& Eye, const FVector& Forward)
@@ -212,7 +344,6 @@ int32 ATKOceanDirector::SwingNet(const FVector& Eye, const FVector& Forward)
 	const int32 NetLevel = Econ->GetGearLevel(TKCatch::Gear_NetSize);
 	const float Radius = static_cast<float>(TKCatch::NetRadius(NetLevel));
 	const FVector Center = Eye + Forward.GetSafeNormal() * TKCatch::NetReach(NetLevel);
-	const double Now = FPlatformTime::Seconds();
 	int32 Caught = 0;
 	double Sum = 0.0;
 	for (int32 i = 0; i < Creatures.Num(); ++i)
@@ -221,20 +352,12 @@ int32 ATKOceanDirector::SwingNet(const FVector& Eye, const FVector& Forward)
 		const FVector D = C.Pos - Center;
 		if (C.bAlive && TKCatch::InNet(D.X, D.Y, D.Z, Radius, 50.0 * TKCatch::Species(C.Species).Size))
 		{
-			CatchStreak = (Now - LastCatchTime < TKCatch::ComboWindow) ? CatchStreak + 1 : 0;
-			LastCatchTime = Now;
-			Sum += CatchAt(i, Center, CatchStreak);
+			Sum += CatchAt(i, Center, BumpStreak());
 			++Caught;
 		}
 	}
 	SpawnBubbles(Center, Caught > 0 ? 8 : 3, 0.5f * Radius);
-	if (Caught > 0)
-	{
-		Synth->PlayBuy(0, CatchStreak); // pitch climbs with the streak
-		const FString Text = Caught > 1 ? FString::Printf(TEXT("+%s  (%d)"), *TKEcon::FormatNumber(Sum), Caught) : TEXT("+") + TKEcon::FormatNumber(Sum);
-		Popup(Center + FVector(0.f, 0.f, 40.f), Text, TKCatchLook::Plankton, 1.f + 0.1f * FMath::Min(Caught, 5));
-		AddTrauma(FMath::Min(0.25f, 0.05f * Caught));
-	}
+	CatchFeedback(Center, Sum, Caught);
 	return Caught;
 }
 
@@ -281,12 +404,12 @@ void ATKOceanDirector::UpdateCatchField(float Dt, float Time)
 			}
 			continue;
 		}
-		if (!C.bAlive)
+		if (!C.bAlive || Time < C.StunnedUntil)
 		{
-			continue;
+			continue; // stunned animals hang still in the water
 		}
 		const bool bJelly = C.Species == TKCatch::Sp_Jelly || C.Species == TKCatch::Sp_GoldJelly;
-		const bool bShy = C.Species == TKCatch::Sp_Lantern || C.Species == TKCatch::Sp_GoldJelly || C.Species == TKCatch::Sp_Crab || C.Species == TKCatch::Sp_ReefFish;
+		const bool bShy = TKCatch::IsShy(C.Species);
 		const bool bFloor = TKCatch::Species(C.Species).bFloor;
 		// Jellies move in strokes, fish glide, plankton drifts, starfish creep, crabs scuttle.
 		float Speed = bJelly ? 12.f + 70.f * FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.4f + C.Phase)), 3.f)

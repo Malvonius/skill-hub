@@ -18,6 +18,13 @@ namespace TKCatch
 		Gear_Value,       // every catch worth more
 		Gear_Territory,   // the catch ground grows and new species move in
 		Gear_Air,         // bigger tank: longer dives
+		Gear_Harpoon,     // tool 2: long-range single shot, hits shy animals
+		Gear_Suction,     // tool 3: hold to suck in calm animals
+		Gear_Sonar,       // F: stuns every animal around you
+		Gear_Fins,        // swim faster
+		Gear_Lungs,       // air lasts longer
+		Gear_Barbs,       // harpoon catches worth more
+		Gear_Luck,        // chance of a double catch
 		NumGear
 	};
 
@@ -40,6 +47,8 @@ namespace TKCatch
 		double BaseCost;
 		double Rate;
 		int MaxLevel;
+		int Parent;  // upgrade tree: opens once the parent has level 1 (-1: a root)
+		int Branch;  // tree column (see BranchName)
 	};
 
 	struct FSpeciesDef
@@ -56,13 +65,20 @@ namespace TKCatch
 	inline const FGearDef& Gear(int Index)
 	{
 		static const FGearDef Defs[NumGear] = {
-			{ "Weiter Kescher", "Netzring +22 cm: mehr Tiere pro Schwung.", 40.0, 1.9, 10 },
-			{ "Leichter Stiel", "Schwung 14 % schneller.", 60.0, 1.85, 10 },
-			{ "Fangdrohne", "Eine Drohne mehr, die alle 2,5 s selbst fängt.", 350.0, 4.0, 5 },
-			{ "Lockstoff", "Mehr Tiere im Fanggrund, schnellerer Nachschub.", 90.0, 2.0, 8 },
-			{ "Feines Garn", "Jeder Fang +30 % wert.", 150.0, 2.2, 15 },
-			{ "Revier erweitern", "Der Fanggrund wächst. Neue Tiere ziehen ein: Seestern, Laternenfisch, Krabbe, Rifffisch.", 120.0, 4.0, 4 },
-			{ "Größere Flasche", "+6 s Luft pro Tauchgang.", 50.0, 1.8, 15 },
+			{ "Weiter Kescher", "Netzring +22 cm: mehr Tiere pro Schwung.", 40.0, 1.9, 10, -1, 0 },
+			{ "Leichter Stiel", "Schwung 14 % schneller.", 60.0, 1.85, 10, Gear_NetSize, 0 },
+			{ "Fangdrohne", "Eine Drohne mehr, die alle 2,5 s selbst fängt.", 350.0, 4.0, 5, Gear_Bait, 0 },
+			{ "Lockstoff", "Mehr Tiere im Fanggrund, schnellerer Nachschub.", 90.0, 2.0, 8, Gear_SwingSpeed, 0 },
+			{ "Feines Garn", "Jeder Fang +30 % wert.", 150.0, 2.2, 15, Gear_NetSize, 1 },
+			{ "Revier erweitern", "Der Fanggrund wächst. Neue Tiere ziehen ein: Seestern, Laternenfisch, Krabbe, Rifffisch.", 120.0, 4.0, 4, Gear_Value, 1 },
+			{ "Größere Flasche", "+6 s Luft pro Tauchgang.", 50.0, 1.8, 15, -1, 2 },
+			{ "Harpune", "Taste 2: Schuss auf Distanz, trifft ein Tier, auch scheue. Stufe: weiter, schneller nachladen.", 400.0, 2.2, 8, Gear_Value, 3 },
+			{ "Saugrohr", "Taste 3, gedrückt halten: saugt ruhige Tiere vor dir ein. Stufe: weiter und stärker.", 900.0, 2.2, 8, Gear_Bait, 4 },
+			{ "Sonar-Puls", "Taste F: betäubt alle Tiere um dich herum. Stufe: größer, länger, schneller bereit.", 3000.0, 2.4, 6, Gear_Suction, 4 },
+			{ "Flossen", "+8 % Schwimmtempo.", 80.0, 1.9, 8, Gear_Air, 2 },
+			{ "Ruhige Atmung", "Luft hält 5 % länger.", 200.0, 2.0, 8, Gear_Air, 2 },
+			{ "Widerhaken", "Harpunen-Fang +25 % wert.", 1200.0, 2.1, 10, Gear_Harpoon, 3 },
+			{ "Glücksgriff", "+5 % Chance auf doppelten Fang.", 500.0, 2.1, 8, Gear_Value, 1 },
 		};
 		return Defs[std::clamp(Index, 0, NumGear - 1)];
 	}
@@ -108,6 +124,30 @@ namespace TKCatch
 	constexpr double FlatPerOwned = 0.02;
 	/** Seconds of colony production paid out when a dive ends (stations are a passive bonus). */
 	constexpr double StationBonusSeconds = 2.0;
+	/** Shy species flee from the diver: the net needs cornering, the harpoon hits them from afar. */
+	inline bool IsShy(int S) { return S == Sp_Lantern || S == Sp_GoldJelly || S == Sp_Crab || S == Sp_ReefFish; }
+
+	constexpr int NumBranches = 5;
+	inline const char* BranchName(int Branch)
+	{
+		static const char* const Names[NumBranches] = { "Kescher", "Wert & Revier", "Luft", "Harpune", "Saugrohr & Sonar" };
+		return Names[std::clamp(Branch, 0, NumBranches - 1)];
+	}
+
+	// Tools (level 0 = not bought yet).
+	inline double HarpoonRange(int Level) { return 1200.0 + 150.0 * std::max(0, Level); }  // cm
+	inline double HarpoonCooldown(int Level) { return std::max(0.4, 1.5 * std::pow(0.88, std::max(0, Level))); }
+	inline double HarpoonMult(int BarbLevel) { return 1.5 + 0.25 * std::max(0, BarbLevel); }
+	inline double SuctionRange(int Level) { return 350.0 + 50.0 * std::max(0, Level); }
+	inline double SuctionPull(int Level) { return 260.0 + 40.0 * std::max(0, Level); }  // cm/s, faster than any calm animal
+	constexpr double SuctionMult = 0.8;
+	inline double SonarRadius(int Level) { return 600.0 + 120.0 * std::max(0, Level); }
+	inline double SonarCooldown(int Level) { return std::max(4.0, 14.0 - 1.5 * std::max(0, Level)); }
+	inline double SonarStun(int Level) { return 3.0 + 0.5 * std::max(0, Level); }
+	inline double SwimMult(int FinLevel) { return 1.0 + 0.08 * std::max(0, FinLevel); }
+	inline double AirDrain(int LungLevel) { return 1.0 / (1.0 + 0.05 * std::max(0, LungLevel)); }
+	inline double LuckChance(int Level) { return 0.05 * std::max(0, Level); }
+
 	inline double AirSeconds(int Level) { return 25.0 + 6.0 * std::clamp(Level, 0, Gear(Gear_Air).MaxLevel); }
 
 	/** FlatScale grows with the colony so early catches stay worth it before production starts. */

@@ -253,7 +253,7 @@ bool UTKEconomySubsystem::TickDive(double Dt)
 	{
 		return false;
 	}
-	AirLeft = FMath::Max(0.0, AirLeft - Dt);
+	AirLeft = FMath::Max(0.0, AirLeft - Dt * TKCatch::AirDrain(GetGearLevel(TKCatch::Gear_Lungs)));
 	if (AirLeft > 0.0)
 	{
 		return false;
@@ -302,7 +302,7 @@ double UTKEconomySubsystem::GetGearCost(int32 Gear) const
 
 bool UTKEconomySubsystem::BuyGear(int32 Gear)
 {
-	if (Gear < 0 || Gear >= TKCatch::NumGear || TKCatch::IsMaxed(Gear, GetGearLevel(Gear)))
+	if (Gear < 0 || Gear >= TKCatch::NumGear || !IsGearOpen(Gear) || TKCatch::IsMaxed(Gear, GetGearLevel(Gear)))
 	{
 		return false;
 	}
@@ -322,13 +322,15 @@ bool UTKEconomySubsystem::BuyGear(int32 Gear)
 	return true;
 }
 
-double UTKEconomySubsystem::CatchCreature(int32 Species, int32 Streak)
+double UTKEconomySubsystem::CatchCreature(int32 Species, int32 Streak, double Mult)
 {
 	if (Species == TKCatch::Sp_GoldJelly)
 	{
 		return CatchSwarm(); // golden jelly = Rausch
 	}
-	const double Gain = TKCatch::CatchValue(Species, ComputeProduction(true), 1.0 + TKCatch::FlatPerOwned * GetTotalOwned(), GetGearLevel(TKCatch::Gear_Value), Streak);
+	const double Lucky = FMath::FRand() < TKCatch::LuckChance(GetGearLevel(TKCatch::Gear_Luck)) ? 2.0 : 1.0;
+	const double Gain = TKCatch::CatchValue(Species, ComputeProduction(true), 1.0 + TKCatch::FlatPerOwned * GetTotalOwned(), GetGearLevel(TKCatch::Gear_Value), Streak)
+		* FMath::Max(0.0, Mult) * Lucky;
 	Earn(Gain);
 	return Gain;
 }
