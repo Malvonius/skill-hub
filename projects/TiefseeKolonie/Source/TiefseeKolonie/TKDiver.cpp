@@ -492,7 +492,7 @@ void ATKDiver::TrySwingNet()
 	{
 		return;
 	}
-	SwingCooldownLeft = TKCatch::SwingCooldown(Econ->GetGearLevel(TKCatch::Gear_SwingSpeed));
+	SwingCooldownLeft = static_cast<float>(TKCatch::SwingCooldown(Econ->GetGearLevel(TKCatch::Gear_SwingSpeed)));
 	SwingT = 0.f;
 	Dir->SwingNet(Camera->GetComponentLocation(), Camera->GetForwardVector());
 }
