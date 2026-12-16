@@ -846,7 +846,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 			{
 				const UTKEconomySubsystem* E = Econ();
 				const float* B = TKCatch::World(W).Boss;
-				return FSlateColor(FLinearColor(B[0], B[1], B[2], 1.f) * (E && E->GetWorld() == W ? 1.f : 0.45f));
+				return FSlateColor(FLinearColor(B[0], B[1], B[2], 1.f) * (E && E->GetWorldIndex() == W ? 1.f : 0.45f));
 			})
 			.OnClicked_Lambda([Econ, W]() { if (UTKEconomySubsystem* E = Econ()) { E->SetWorld(W); } return FReply::Handled(); })
 			.ToolTipText(Txt(FString::Printf(TEXT("Fang x%.0f · Tiere %.0f %% schneller · Luft %.0f %% schneller leer · Boss: %s"),
@@ -863,7 +863,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 						return Txt(Name);
 					}
 					FString Status;
-					if (E->GetWorld() == W)
+					if (E->GetWorldIndex() == W)
 					{
 						Status = TEXT("hier");
 					}
@@ -1228,7 +1228,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 						{
 							return FText::GetEmpty();
 						}
-						const TKCatch::FWorldDef& W = TKCatch::World(E->GetWorld());
+						const TKCatch::FWorldDef& W = TKCatch::World(E->GetWorldIndex());
 						if (E->IsBossActive())
 						{
 							const bool bHarpoon = E->GetGearLevel(TKCatch::Gear_Harpoon) > 0;
@@ -1236,7 +1236,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 								bHarpoon ? TEXT("Harpune: Taste 2") : TEXT("Du brauchst die Harpune (bei Nerea)!")));
 						}
 						return Txt(FString::Printf(TEXT("%s  ·  Boss-Ruf %d/%d Fänge%s"), UTF8_TO_TCHAR(W.Name), E->GetBossCharge(), TKCatch::BossChargeNeeded,
-							E->IsBossBeaten(E->GetWorld()) ? TEXT("  ·  besiegt") : TEXT("")));
+							E->IsBossBeaten(E->GetWorldIndex()) ? TEXT("  ·  besiegt") : TEXT("")));
 					})
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
@@ -1248,7 +1248,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 						.Percent_Lambda([Econ]()
 						{
 							const UTKEconomySubsystem* E = Econ();
-							const double Max = E ? TKCatch::World(E->GetWorld()).BossHP : 0.0;
+							const double Max = E ? TKCatch::World(E->GetWorldIndex()).BossHP : 0.0;
 							return TOptional<float>(Max > 0.0 ? static_cast<float>(FMath::Max(0.0, E->GetBossHP()) / Max) : 0.f);
 						})
 						.FillColorAndOpacity(FLinearColor(1.f, 0.25f, 0.2f))
