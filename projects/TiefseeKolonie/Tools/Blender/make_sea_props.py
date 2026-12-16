@@ -51,10 +51,19 @@ def fin(bm, outline, thickness=0.012):
 
 def finish(name, bm, color_of, smooth=True):
     """bmesh -> object with a corner colour attribute computed per vertex position."""
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)  # zero-area faces break tangents
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
+    # Box-projected UVs: Unreal builds tangents (MikkTSpace) from UVs; without them they degenerate.
+    uv = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        axis = max(range(3), key=lambda i: abs(poly.normal[i]))
+        a, b = (i for i in range(3) if i != axis)
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            uv.data[li].uv = (co[a], co[b])
     attr = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
     for loop in mesh.loops:
         attr.data[loop.index].color = (*color_of(mesh.vertices[loop.vertex_index].co), 1.0)
