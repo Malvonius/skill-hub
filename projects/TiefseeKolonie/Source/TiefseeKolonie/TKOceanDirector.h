@@ -185,6 +185,7 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DomePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SpirePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RunePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RelicPool; // found relics glow on the temple's pedestals
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> TempleLight;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> TierPools;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPointLightComponent>> TierLights;

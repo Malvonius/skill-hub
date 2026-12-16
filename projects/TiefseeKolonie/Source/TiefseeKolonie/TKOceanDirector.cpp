@@ -178,6 +178,7 @@ ATKOceanDirector::ATKOceanDirector()
 	DomePool = MakeIsm(TEXT("AtlantisDomes"));
 	SpirePool = MakeIsm(TEXT("AtlantisSpires"));
 	RunePool = MakeIsm(TEXT("AtlantisRunes"));
+	RelicPool = MakeIsm(TEXT("RelicShrine"));
 	TempleLight = MakeLight(TEXT("TempleLight"), Root, 3500.f, TKLook::RuneCyan);
 
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
@@ -471,6 +472,13 @@ void ATKOceanDirector::BuildAtlantis()
 	Put(DomePool, T + FVector(0.f, 0.f, 760.f), FVector(560.f, 560.f, 380.f));
 	Put(SpirePool, T + FVector(0.f, 0.f, 1080.f), FVector(70.f, 70.f, 320.f));
 	TempleLight->SetWorldLocation(T + FVector(0.f, 0.f, 450.f));
+	// Relic shrine: one pedestal per find inside the colonnade; RelicPool shows the found ones (UpdateAtlantis).
+	MakePool(RelicPool, SphereMesh, TKEcon::NumRelics, false)->SetMaterial(0, MakeColor(TKLook::RelicGlow, 5.f));
+	for (int32 i = 0; i < TKEcon::NumRelics; ++i)
+	{
+		const float A = 2.f * PI * i / TKEcon::NumRelics;
+		Put(StonePool, T + FVector(150.f * FMath::Cos(A), 150.f * FMath::Sin(A), 285.f), FVector(50.f, 50.f, 90.f), FMath::RadiansToDegrees(A));
+	}
 
 	// 3. Avenue of columns (south-west): two rows leading toward the heart, half of them broken or fallen,
 	//    a gate at the far end and a statue of the old sea king.
@@ -552,6 +560,15 @@ void ATKOceanDirector::UpdateAtlantis(float Time)
 		RuneMid->SetScalarParameterValue(TEXT("Glow"), Wake * Pulse * 1.5f);
 	}
 	TempleLight->SetIntensity(250.f * Wake * Pulse);
+
+	for (int32 i = 0; i < TKEcon::NumRelics; ++i)
+	{
+		const float A = 2.f * PI * i / TKEcon::NumRelics;
+		const FVector Pos = TKLook::TempleSpot + FVector(150.f * FMath::Cos(A), 150.f * FMath::Sin(A), 360.f + 8.f * FMath::Sin(Time * 1.5f + i));
+		const float Scale = Econ && Econ->HasRelic(i) ? 0.3f : 0.f;
+		RelicPool->UpdateInstanceTransform(i, FTransform(FRotator(0.f, Time * 40.f, 0.f), Pos, FVector(Scale)), true, false, true);
+	}
+	RelicPool->MarkRenderStateDirty();
 }
 
 void ATKOceanDirector::BeginPlay()
@@ -1447,4 +1464,5 @@ void ATKOceanDirector::HandleRelicFound(int32 RelicId)
 	const TKEcon::FRelicDef& Def = TKEcon::Relic(RelicId);
 	Popup(At + FVector(0.f, 0.f, 150.f), FString::Printf(TEXT("FUND: %s"), Def.Name), TKLook::RelicGlow, 1.8f);
 	Popup(At + FVector(0.f, 0.f, 60.f), Def.Desc, TKLook::RelicGlow);
+	Popup(At + FVector(0.f, 0.f, -20.f), TEXT("Jetzt im Tempel im Nordosten ausgestellt"), TKLook::Muted, 0.8f);
 }
