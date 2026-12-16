@@ -3,9 +3,11 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -20,6 +22,8 @@
 #include "InputModifiers.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+#include "TKCatch.h"
+#include "TKEconomySubsystem.h"
 #include "TKOceanDirector.h"
 #include "TKPlayerController.h"
 #include "TiefseeKolonie.h"
@@ -35,6 +39,10 @@ namespace TKDiverTuning
 	constexpr float BobAmount = 2.2f;      // cm of head bob at full walk speed
 	constexpr float FirstRepeatDelay = 0.35f;
 	constexpr float RepeatInterval = 0.11f;
+	constexpr float SwingSeconds = 0.24f;
+	constexpr int32 RimSegments = 16;
+	constexpr float RimRadius = 22.f;      // visual ring at level 0; the catch sphere itself is TKCatch::NetRadius
+	const FVector NetRest(28.f, 26.f, -30.f);
 	// Blender arms reach toward +Y after import; turn them to the camera's +X.
 	const FRotator ArmsRotation(0.f, -90.f, 0.f);
 	const FVector ArmsOffset(-4.f, 0.f, 6.f);
@@ -89,6 +97,40 @@ ATKDiver::ATKDiver()
 		(Side == 0 ? GloveL : GloveR) = Glove;
 	}
 
+	// Hand net: pole, ring and a see-through bag, held low on the right like a butterfly net.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderF(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeF(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	auto ViewOnly = [](UPrimitiveComponent* Part)
+	{
+		Part->SetMobility(EComponentMobility::Movable);
+		Part->SetOnlyOwnerSee(true);
+		Part->SetCastShadow(false);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	};
+	NetPivot = CreateDefaultSubobject<USceneComponent>(TEXT("NetPivot"));
+	NetPivot->SetupAttachment(ArmsPivot);
+	NetPivot->SetRelativeLocation(TKDiverTuning::NetRest);
+	NetPole = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NetPole"));
+	NetPole->SetupAttachment(NetPivot);
+	NetPole->SetStaticMesh(CylinderF.Object);
+	NetPole->SetRelativeLocationAndRotation(FVector(35.f, 0.f, 0.f), FRotationMatrix::MakeFromZ(FVector::ForwardVector).Rotator());
+	NetPole->SetRelativeScale3D(FVector(0.022f, 0.022f, 0.72f));
+	ViewOnly(NetPole);
+	NetHead = CreateDefaultSubobject<USceneComponent>(TEXT("NetHead"));
+	NetHead->SetupAttachment(NetPivot);
+	NetHead->SetRelativeLocation(FVector(72.f + TKDiverTuning::RimRadius, 0.f, 0.f));
+	NetRim = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("NetRim"));
+	NetRim->SetupAttachment(NetHead);
+	NetRim->SetStaticMesh(CylinderF.Object);
+	ViewOnly(NetRim);
+	NetBag = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NetBag"));
+	NetBag->SetupAttachment(NetHead);
+	NetBag->SetStaticMesh(ConeF.Object);
+	// Engine cone: 100 cm, apex up (+Z). Point the apex away so the bag trails behind the ring.
+	NetBag->SetRelativeLocationAndRotation(FVector(26.f, 0.f, 0.f), FRotationMatrix::MakeFromZ(FVector::ForwardVector).Rotator());
+	NetBag->SetRelativeScale3D(FVector(0.44f, 0.44f, 0.52f));
+	ViewOnly(NetBag);
+
 	Lamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("Lamp"));
 	Lamp->SetMobility(EComponentMobility::Movable);
 	Lamp->SetupAttachment(Camera);
@@ -128,6 +170,32 @@ void ATKDiver::BeginPlay()
 	Arms->SetVisibility(bHasArms);
 	GloveL->SetVisibility(!bHasArms);
 	GloveR->SetVisibility(!bHasArms);
+
+	// Net ring: short cylinders around the head's X axis (ring faces forward).
+	NetRim->ClearInstances();
+	const float SegLen = 2.f * PI * TKDiverTuning::RimRadius / TKDiverTuning::RimSegments * 1.08f;
+	for (int32 i = 0; i < TKDiverTuning::RimSegments; ++i)
+	{
+		const float A = 2.f * PI * i / TKDiverTuning::RimSegments;
+		const FVector Tangent(0.f, -FMath::Sin(A), FMath::Cos(A));
+		NetRim->AddInstance(FTransform(FRotationMatrix::MakeFromZ(Tangent).ToQuat(),
+			FVector(0.f, FMath::Cos(A), FMath::Sin(A)) * TKDiverTuning::RimRadius, FVector(0.018f, 0.018f, SegLen / 100.f)));
+	}
+	UMaterialInterface* Neon = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKNeon.M_TKNeon"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Jelly = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKJelly.M_TKJelly"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	auto Paint = [this](UPrimitiveComponent* Part, UMaterialInterface* BaseMat, const FLinearColor& Color, float Glow)
+	{
+		UMaterialInstanceDynamic* Mid = BaseMat ? UMaterialInstanceDynamic::Create(BaseMat, this) : Part->CreateDynamicMaterialInstance(0);
+		if (Mid)
+		{
+			Mid->SetVectorParameterValue(TEXT("Color"), Color);
+			Mid->SetScalarParameterValue(TEXT("Glow"), Glow);
+			Part->SetMaterial(0, Mid);
+		}
+	};
+	Paint(NetPole, Neon, FLinearColor(0.12f, 0.07f, 0.035f), 0.f);  // dark wet wood
+	Paint(NetRim, Neon, FLinearColor(0.5f, 0.42f, 0.25f), 0.4f);    // brass ring
+	Paint(NetBag, Jelly, FLinearColor(0.75f, 0.85f, 0.85f), 0.5f);  // fine mesh; opaque grey without the jelly material
 }
 
 void ATKDiver::CreateInput()
@@ -307,9 +375,14 @@ void ATKDiver::UseFocus()
 {
 	ATKOceanDirector* Dir = GetDirector();
 	UPrimitiveComponent* Target = Focus.Get();
-	if (!Dir || !Target)
+	if (!Dir)
 	{
 		bUseHeld = false;
+		return;
+	}
+	if (!Target)
+	{
+		TrySwingNet(); // nothing to use: sweep the net (held = keeps sweeping)
 		return;
 	}
 	const ATKPlayerController* PC = GetTKController();
@@ -407,4 +480,52 @@ void ATKDiver::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateBodyFeel(DeltaSeconds);
+	UpdateNet(DeltaSeconds);
+}
+
+void ATKDiver::TrySwingNet()
+{
+	ATKOceanDirector* Dir = GetDirector();
+	const UGameInstance* GI = GetGameInstance();
+	const UTKEconomySubsystem* Econ = GI ? GI->GetSubsystem<UTKEconomySubsystem>() : nullptr;
+	if (!Dir || !Econ || SwingCooldownLeft > 0.f)
+	{
+		return;
+	}
+	SwingCooldownLeft = TKCatch::SwingCooldown(Econ->GetGearLevel(TKCatch::Gear_SwingSpeed));
+	SwingT = 0.f;
+	Dir->SwingNet(Camera->GetComponentLocation(), Camera->GetForwardVector());
+}
+
+void ATKDiver::UpdateNet(float Dt)
+{
+	SwingCooldownLeft = FMath::Max(0.f, SwingCooldownLeft - Dt);
+	const UGameInstance* GI = GetGameInstance();
+	if (const UTKEconomySubsystem* Econ = GI ? GI->GetSubsystem<UTKEconomySubsystem>() : nullptr)
+	{
+		const int32 NetLevel = Econ->GetGearLevel(TKCatch::Gear_NetSize);
+		if (NetLevel != AppliedNetLevel)
+		{
+			AppliedNetLevel = NetLevel;
+			NetHead->SetRelativeScale3D(FVector(FMath::Sqrt(TKCatch::NetRadius(NetLevel) / TKCatch::NetRadius(0)))); // bigger ring, still fits the view
+		}
+	}
+	// Rest: tilted up and to the right. Swing: a fast sweep right-to-left through the crosshair, then back.
+	float Yaw = 28.f;
+	float Pitch = 18.f;
+	float Reach = 0.f;
+	if (SwingT >= 0.f)
+	{
+		SwingT += Dt / TKDiverTuning::SwingSeconds;
+		const float T = FMath::Min(SwingT, 1.f);
+		const float Sweep = FMath::Sin(T * PI);              // 0 -> 1 -> 0
+		Yaw = FMath::Lerp(28.f, -32.f, Sweep);
+		Pitch = 18.f - 22.f * Sweep;
+		Reach = 26.f * Sweep;
+		if (SwingT >= 1.f)
+		{
+			SwingT = -1.f;
+		}
+	}
+	NetPivot->SetRelativeLocationAndRotation(TKDiverTuning::NetRest + FVector(Reach, 0.f, 0.f), FRotator(Pitch, Yaw, -12.f));
 }

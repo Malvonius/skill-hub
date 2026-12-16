@@ -78,6 +78,12 @@ public:
 	/** A drifting plankton cloud the diver swims through: OrbSeconds of production. Returns the gain. */
 	double CollectOrb();
 	static constexpr double OrbSeconds = 2.0;
+	/** Catch gear (TKCatch::EGear): level 0 when never bought. */
+	int32 GetGearLevel(int32 Gear) const { return State.Gear.IsValidIndex(Gear) ? State.Gear[Gear] : 0; }
+	double GetGearCost(int32 Gear) const;
+	bool BuyGear(int32 Gear);
+	/** Plankton for one creature caught with the net or a drone; Streak = quick catches in a row. */
+	double CatchCreature(int32 Species, int32 Streak);
 	bool Erupt();
 	/** Second prestige: resets lava, veins and the colony; keeps finds, plates and drifts. */
 	bool Drift();

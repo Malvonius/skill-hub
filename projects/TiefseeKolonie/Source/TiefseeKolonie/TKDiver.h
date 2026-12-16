@@ -8,6 +8,7 @@ class UAnimSequenceBase;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UInstancedStaticMeshComponent;
 class USkeletalMeshComponent;
 class USpotLightComponent;
 class UStaticMeshComponent;
@@ -55,6 +56,9 @@ private:
 	void UpdateFocus();
 	void UseFocus();
 	void UpdateBodyFeel(float Dt);
+	/** Hand net: swings when the crosshair points at nothing usable (cooldown from the Leichter-Stiel gear). */
+	void TrySwingNet();
+	void UpdateNet(float Dt);
 	void PlayArms(UAnimSequenceBase* Anim, bool bLoop);
 
 	ATKOceanDirector* GetDirector();
@@ -67,6 +71,11 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GloveL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> GloveR;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpotLightComponent> Lamp;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> NetPivot; // the swing rotates this
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> NetPole;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> NetHead;  // grows with the Weiter-Kescher gear
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> NetRim;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> NetBag;
 
 	UPROPERTY() TObjectPtr<UAnimSequenceBase> AnimIdle;
 	UPROPERTY() TObjectPtr<UAnimSequenceBase> AnimWalk;
@@ -90,6 +99,9 @@ private:
 	bool bUseHeld = false;
 	float UseRepeatIn = 0.f;  // seconds until a held use repeats (buying)
 	float PressLeft = 0.f;    // seconds left of the press animation
+	float SwingT = -1.f;      // 0..1 while the net sweeps, <0 at rest
+	float SwingCooldownLeft = 0.f;
+	int32 AppliedNetLevel = -1;
 	float StepPhase = 0.f;
 	FVector2D LookLag = FVector2D::ZeroVector; // arm sway follows the mouse with a delay
 };

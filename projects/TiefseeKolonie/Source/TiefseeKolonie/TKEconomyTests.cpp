@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "TKCatch.h"
 #include "TKEconomy.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -75,6 +76,18 @@ bool FTKEconomyMathTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("Relic has name and text"), FCString::Strlen(Relic(Id).Name) > 0 && FCString::Strlen(Relic(Id).Desc) > 0);
 	}
+	Bad.Gear = { -4, 999, 2, 0, 0, 7, 7 };
+	Bad.Sanitize();
+	TestEqual(TEXT("Sanitize gear count"), Bad.Gear.Num(), int32(TKCatch::NumGear));
+	TestEqual(TEXT("Sanitize gear low"), Bad.Gear[0], 0);
+	TestEqual(TEXT("Sanitize gear high"), Bad.Gear[1], TKCatch::Gear(1).MaxLevel);
+
+	// Catch math (the full suite runs without the engine: Tools/Tests/catch_test.cpp).
+	TestTrue(TEXT("Net grows"), TKCatch::NetRadius(1) > TKCatch::NetRadius(0));
+	TestTrue(TEXT("Swing floor"), TKCatch::SwingCooldown(50) >= 0.22);
+	TestTrue(TEXT("Creature pool fits max bait"), TKCatch::MaxCreatures(99) <= TKCatch::CreatureCap);
+	TestEqual(TEXT("Fresh colony catches plankton"), TKCatch::PickSpecies(0.01, -1, false), int32(TKCatch::Sp_Plankton));
+	TestEqual(TEXT("Combo cap"), TKCatch::ComboMult(50), 2.0);
 	return true;
 }
 

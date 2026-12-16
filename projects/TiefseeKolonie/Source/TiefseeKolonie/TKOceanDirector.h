@@ -62,6 +62,27 @@ struct FTKOrb
 	bool bActive = false;
 };
 
+/** One animal in the catch field (plankton puff, jellyfish, lantern fish, golden jelly). */
+struct FTKCatchCreature
+{
+	FVector Pos = FVector::ZeroVector;
+	FVector Heading = FVector::ForwardVector;
+	FVector CatchTarget = FVector::ZeroVector; // where a caught animal shrinks into the net
+	int32 Species = 0;
+	float Phase = 0.f;
+	float Born = -100.f;
+	float CaughtT = -1.f; // >=0: being pulled into the net
+	bool bAlive = false;
+};
+
+/** A net drone that hunts the catch field on its own. */
+struct FTKCatchDrone
+{
+	FVector Pos = FVector::ZeroVector;
+	float Cooldown = 0.f;
+	int32 Target = -1;
+};
+
 /**
  * Builds and animates the walkable deep-sea world from engine basic shapes: the heart jellyfish on its
  * plaza, a ring of eight colony stations (terminal, hologram sign, creature swarm), the volcano vent,
@@ -92,6 +113,10 @@ public:
 
 	/** Where the player spawns: on the plaza, looking at the heart. */
 	static FTransform PlayerStartTransform();
+	/** Hand net swing from the eye: catches every animal inside the net ring. Returns how many were caught. */
+	int32 SwingNet(const FVector& Eye, const FVector& Forward);
+	static FVector CatchFieldCenter();
+	static constexpr float CatchFieldRadius = 900.f;
 
 private:
 	// Economy events
@@ -129,6 +154,14 @@ private:
 	void UpdateLandmarks(float Time);
 	void UpdateAtmosphere(float Dt);
 	void UpdateAtlantis(float Time);
+	void BuildCatchField();
+	void UpdateCatchField(float Dt, float Time);
+	void UpdateCatchVisuals(float Time);
+	void UpdateDrones(float Dt, float Time);
+	void SpawnCreature(FTKCatchCreature& C, float Time);
+	/** Grants the catch and starts the pull-in; returns the plankton gained. */
+	double CatchAt(int32 Index, const FVector& Into, int32 Streak);
+	void UpdateJellyHeart(float Time, float Pulse);
 
 	// Helpers
 	void SpawnBubbles(const FVector& At, int32 Count, float Spread);
@@ -187,6 +220,22 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RunePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RelicPool; // found relics glow on the temple's pedestals
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> TempleLight;
+	// Catch field and the realistic heart jellyfish
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SpeckPool;     // plankton puffs
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BellPool;      // jellyfish bells
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> GoldBellPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> TentaclePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FishBodyPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FishTailPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> LurePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DronePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DroneNetPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FieldPostPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartTentaclePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartOrganPool; // gonads + oral arms
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartInner;               // inner bell layer
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FieldLight;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> FieldSign;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> TierPools;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPointLightComponent>> TierLights;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> StationBases;
@@ -203,6 +252,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> BaseMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> NeonMaterial; // optional, made by init_unreal.py: Color + Glow
+	UPROPERTY() TObjectPtr<UMaterialInterface> JellyMaterial; // optional translucent fresnel flesh (init_unreal.py)
 
 	TWeakObjectPtr<UPrimitiveComponent> Highlighted;
 	TArray<FTKTierVisual> TierVisuals;
@@ -210,6 +260,14 @@ private:
 	TArray<FTKBubble> Bubbles;
 	TArray<FTKKelp> Kelp;
 	TArray<FTKOrb> Orbs;
+	TArray<FTKCatchCreature> Creatures;
+	TArray<FTKCatchDrone> Drones;
+	TArray<FTransform> Scratch; // reused per pool for batched instance updates
+	float CatchSpawnTimer = 0.f;
+	int32 CatchStreak = 0;
+	double LastCatchTime = -10.0;
+	double DroneCatchSum = 0.0; // drone catches are summed into one popup a second
+	float DronePopupTimer = 0.f;
 	int32 NextBubble = 0;
 
 	float Trauma = 0.f;

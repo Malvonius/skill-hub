@@ -16,6 +16,7 @@
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 #include "TKDiver.h"
+#include "TKCatch.h"
 #include "TKEconomySubsystem.h"
 #include "TKHUD.h"
 
@@ -191,6 +192,15 @@ FString ATKPlayerController::GoalText() const
 	if (Econ->GetTotalOwned() == 0 && S.Eruptions == 0)
 	{
 		return TEXT("Geh zur leuchtenden Herz-Qualle vor dir und streichle sie (Linksklick). Dann kauf am Krill-Terminal ein Netz.");
+	}
+	bool bAnyGear = false;
+	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+	{
+		bAnyGear |= Econ->GetGearLevel(Gear) > 0;
+	}
+	if (!bAnyGear)
+	{
+		return TEXT("Schwimm zu den FANGGRÜNDEN im Nordwesten (leuchtende Säulen). Linksklick ins Leere schwingt den Kescher: Plankton und Quallen fangen. Besseren Kescher gibt es im Logbuch (Tab).");
 	}
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
@@ -406,6 +416,47 @@ TSharedRef<SWidget> ATKPlayerController::BuildUpgradeButton(int32 Id)
 		];
 }
 
+TSharedRef<SWidget> ATKPlayerController::BuildGearButton(int32 Gear)
+{
+	TWeakObjectPtr<ATKPlayerController> Self(this);
+	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
+	auto Maxed = [Econ, Gear]() { const UTKEconomySubsystem* E = Econ(); return !E || TKCatch::IsMaxed(Gear, E->GetGearLevel(Gear)); };
+	auto Affordable = [Econ, Gear, Maxed]() { const UTKEconomySubsystem* E = Econ(); return E && !Maxed() && E->GetState().Cash >= E->GetGearCost(Gear); };
+	const FString GearName = UTF8_TO_TCHAR(TKCatch::Gear(Gear).Name);
+	const FString Desc = UTF8_TO_TCHAR(TKCatch::Gear(Gear).Desc);
+
+	return SNew(SButton).IsFocusable(false)
+		.ContentPadding(FMargin(10.f, 5.f))
+		.IsEnabled_Lambda(Affordable)
+		.ButtonColorAndOpacity_Lambda([Affordable]() { return FSlateColor(Affordable() ? FLinearColor(0.35f, 1.f, 0.85f) : Disabled); })
+		.OnClicked_Lambda([Econ, Gear]()
+		{
+			if (UTKEconomySubsystem* E = Econ())
+			{
+				E->BuyGear(Gear);
+			}
+			return FReply::Handled();
+		})
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).Font(UIFont(14)).ShadowOffset(FVector2D(1.f, 1.f))
+				.Text_Lambda([Econ, Gear, Maxed, GearName]()
+				{
+					const UTKEconomySubsystem* E = Econ();
+					const int32 Level = E ? E->GetGearLevel(Gear) : 0;
+					return Txt(Maxed() ? FString::Printf(TEXT("%s  Stufe %d  —  MAX"), *GearName, Level)
+						: FString::Printf(TEXT("%s  Stufe %d  —  %s"), *GearName, Level, *FormatNumber(E ? E->GetGearCost(Gear) : 0.0)));
+				})
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).Font(UIFont(11, "Regular")).ColorAndOpacity(TextSoft).AutoWrapText(true).Text(Txt(Desc))
+			]
+		];
+}
+
 TSharedRef<SWidget> ATKPlayerController::BuildUI()
 {
 	TWeakObjectPtr<ATKPlayerController> Self(this);
@@ -426,6 +477,14 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
 		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildTierButton(TierIndex) ];
+	}
+	Shop->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
+	[
+		SNew(STextBlock).Font(UIFont(18)).ColorAndOpacity(FLinearColor(0.35f, 1.f, 0.85f)).Text(Txt(TEXT("Fangausrüstung  (bleibt bei Ausbruch und Drift)")))
+	];
+	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+	{
+		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildGearButton(Gear) ];
 	}
 	Shop->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
 	[
@@ -822,7 +881,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("WASD"), TEXT("schwimmen  ·  Shift schneller  ·  Leertaste hoch")) ]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("LMB"), TEXT("benutzen  ·  halten = mehrfach kaufen")) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("LMB"), TEXT("benutzen  ·  ins Leere = Kescher schwingen  ·  halten = wiederholen")) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("Tab"), TEXT("Logbuch: Entdeckungen, Lava-Adern, Optionen")) ]
 		]
 

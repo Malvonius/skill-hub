@@ -21,7 +21,7 @@ Without the imported assets the game still runs: the diver then shows two simple
 |---|---|
 | Mouse | Look around |
 | WASD / left stick | Swim (walk) · Shift = faster · Space = swim up |
-| Left click / E / right trigger | Use what the crosshair points at. Hold at a terminal to keep buying |
+| Left click / E / right trigger | Use what the crosshair points at. Hold at a terminal to keep buying. Pointing at nothing: swing the hand net (hold = keep swinging) |
 | Q | Buy amount: x1 → x10 → max |
 | Tab | Logbook: discoveries, lava veins, finds, sound, effects, restart (frees the mouse) |
 
@@ -33,7 +33,9 @@ If the build fails, send the first error from the Output Log or the Visual Studi
 
 | Element | What it does |
 |---|---|
-| Heart jellyfish (plaza) | Click: plankton, +10 light, bubbles, bloop |
+| Heart jellyfish (plaza) | A moon jelly: see-through bell with a glowing rim, four pink gonads, frilly oral arms and 32 waving tentacles; it swims in strokes. Click: plankton, +10 light, bubbles, bloop |
+| Catch grounds (north-west, ring of glowing posts) | Swing the hand net to catch animals. Plankton puffs from the start, jellyfish once you own a krill net (2.5 s of production each), shy lantern fish from the pressure pump (8 s, they flee: corner them), a golden jelly after "Strömungs-Netz" (= Rausch). Fast catches in a row: up to x2 |
+| Catch gear (logbook) | Weiter Kescher (bigger net), Leichter Stiel (faster swing), Fangdrohne (up to 5 drones that hunt on their own), Lockstoff (more animals, faster respawn), Feines Garn (+30 % per catch). Bought with plankton; kept through volcano and drift |
 | 8 creature tiers | Krill net → jellyfish → pressure pump → vent driller → deep cathedral → trench garden (opens at 100 lava) → hadal forge (5000 lava) → leviathan heart (1st drift). Exponential costs, x2 at 25/50/100/... owned |
 | Light | Starts with the first jellyfish. Deeper = faster loss. Below 30% production halves; at 100% it gives up to x1.25 (x2 with an upgrade). Jellyfish refill it. Clicking the heart tops it up |
 | Golden swarm | After "Strömungs-Netz": swims by every 40-80 s. Click = RAUSCH x5 for 12 s |
@@ -54,12 +56,16 @@ Pacing, checked with `Tools/balance_twin.py` (greedy idle buyer, no clicks): fir
 | `TKEconomy.*` | Pure math and game data: costs, bulk buy, milestones, light, lava, number formatting |
 | `TKEconomySubsystem.*` | `UGameInstanceSubsystem`: state, 10 Hz real-time tick, autosave every 15 s, offline progress |
 | `TKOceanDirector.*` | Builds and animates the walkable world in one aggregated tick: stations, terminals, signs, instanced creatures, kelp, rocks, plankton clouds, snow, bubbles, volcano, monolith, wrecks, lights, fog, shake, hit stop. Answers "what is this and what does clicking do" for the diver |
-| `TKDiver.*` | First-person character: Enhanced Input built in code, crosshair trace, hold-to-buy, head bob, head lamp, Blender arms with idle/walk/press animations |
+| `TKDiver.*` | First-person character: Enhanced Input built in code, crosshair trace, hold-to-buy, head bob, head lamp, Blender arms with idle/walk/press animations, hand net with a swing sweep |
+| `TKCatch.h` | Pure catch math without engine types (gear costs, net size, swing speed, drones, species, catch value). Tested by `Tools/Tests/catch_test.cpp` |
+| `TKOceanDirectorCatch.cpp` | Catch grounds: animals, drones, net hits, and the animated heart medusa |
 | `TKGameMode.*` | Spawns the director and the diver on the plaza |
 | `TKSynth.*` | `USynthComponent`: drone per depth, pentatonic purchase plucks rising in streaks, whale ping, eruption rumble, ping-pong echo |
 | `TKHUD.*` | Crosshair, floating "+N" popups and screen flashes |
 | `TKPlayerController.*` | Slate UI in the "abyss glass" style (dark rounded panels, cyan outline, key caps): always-on HUD (plankton, light, lava, prompt under the crosshair, next goal, controls, buy amount) and the Tab logbook (shop, upgrades, lava veins, volcano/drift buttons, welcome back, volume slider, effects toggle, reset) |
 | `TKEconomyTests.cpp` | Automation test: Session Frontend → Automation → `TiefseeKolonie` |
+
+Catch math test without Unreal: `g++ -std=c++20 -I Source/TiefseeKolonie Tools/Tests/catch_test.cpp -o catch_test && ./catch_test`.
 
 Tuning: economy numbers are at the top of `TKEconomy.cpp`; looks (exposure, light strength, colors, shake) are in `TKLook` at the top of `TKOceanDirector.cpp`. If the scene is too dark or too bright, change `ExposureBias` first.
 
