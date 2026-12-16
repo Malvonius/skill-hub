@@ -225,6 +225,11 @@ void ATKDiver::CreateInput()
 	SprintAction = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	MenuAction = MakeAction(TEXT("IA_Menu"), EInputActionValueType::Boolean);
 	BuyModeAction = MakeAction(TEXT("IA_BuyMode"), EInputActionValueType::Boolean);
+	ToolNetAction = MakeAction(TEXT("IA_ToolNet"), EInputActionValueType::Boolean);
+	ToolHarpoonAction = MakeAction(TEXT("IA_ToolHarpoon"), EInputActionValueType::Boolean);
+	ToolSuctionAction = MakeAction(TEXT("IA_ToolSuction"), EInputActionValueType::Boolean);
+	ToolCycleAction = MakeAction(TEXT("IA_ToolCycle"), EInputActionValueType::Axis1D);
+	SonarAction = MakeAction(TEXT("IA_Sonar"), EInputActionValueType::Boolean);
 
 	Mapping = NewObject<UInputMappingContext>(this, TEXT("IMC_Diver"));
 	auto Negate = [this](bool bX, bool bY)
@@ -255,6 +260,12 @@ void ATKDiver::CreateInput()
 	Mapping->MapKey(MenuAction, EKeys::Tab);
 	Mapping->MapKey(MenuAction, EKeys::Gamepad_Special_Right);
 	Mapping->MapKey(BuyModeAction, EKeys::Q);
+	Mapping->MapKey(ToolNetAction, EKeys::One);
+	Mapping->MapKey(ToolHarpoonAction, EKeys::Two);
+	Mapping->MapKey(ToolSuctionAction, EKeys::Three);
+	Mapping->MapKey(ToolCycleAction, EKeys::MouseWheelAxis);
+	Mapping->MapKey(SonarAction, EKeys::F);
+	Mapping->MapKey(SonarAction, EKeys::Gamepad_FaceButton_Top);
 }
 
 void ATKDiver::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -277,6 +288,11 @@ void ATKDiver::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 	Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &ATKDiver::StopSprint);
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &ATKDiver::ToggleMenu);
 	Input->BindAction(BuyModeAction, ETriggerEvent::Started, this, &ATKDiver::CycleBuyMode);
+	Input->BindAction(ToolNetAction, ETriggerEvent::Started, this, &ATKDiver::SelectNet);
+	Input->BindAction(ToolHarpoonAction, ETriggerEvent::Started, this, &ATKDiver::SelectHarpoon);
+	Input->BindAction(ToolSuctionAction, ETriggerEvent::Started, this, &ATKDiver::SelectSuction);
+	Input->BindAction(ToolCycleAction, ETriggerEvent::Triggered, this, &ATKDiver::CycleTool);
+	Input->BindAction(SonarAction, ETriggerEvent::Started, this, &ATKDiver::FireSonar);
 }
 
 void ATKDiver::PawnClientRestart()
@@ -354,12 +370,66 @@ void ATKDiver::StopUse()
 
 void ATKDiver::StartSprint()
 {
-	GetCharacterMovement()->MaxWalkSpeed = TKDiverTuning::SprintSpeed;
+	bSprinting = true; // Tick applies the speed (fins scale it)
 }
 
 void ATKDiver::StopSprint()
 {
-	GetCharacterMovement()->MaxWalkSpeed = TKDiverTuning::WalkSpeed;
+	bSprinting = false;
+}
+
+const UTKEconomySubsystem* ATKDiver::GetEconomy() const
+{
+	const UGameInstance* GI = GetGameInstance();
+	return GI ? GI->GetSubsystem<UTKEconomySubsystem>() : nullptr;
+}
+
+bool ATKDiver::HasTool(int32 Tool) const
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	return Tool == Tool_Net
+		|| (Econ && Tool == Tool_Harpoon && Econ->GetGearLevel(TKCatch::Gear_Harpoon) > 0)
+		|| (Econ && Tool == Tool_Suction && Econ->GetGearLevel(TKCatch::Gear_Suction) > 0);
+}
+
+void ATKDiver::SelectTool(int32 Tool)
+{
+	if (IsMenuOpen() || Tool < 0 || Tool >= NumTools || !HasTool(Tool))
+	{
+		return;
+	}
+	ActiveTool = Tool;
+	NetPivot->SetVisibility(Tool == Tool_Net, true); // shortcut: the other tools have no hand mesh yet
+}
+
+void ATKDiver::CycleTool(const FInputActionValue& Value)
+{
+	const float Step = Value.Get<float>();
+	if (FMath::IsNearlyZero(Step))
+	{
+		return;
+	}
+	for (int32 k = 1; k < NumTools; ++k) // next owned tool in the wheel's direction
+	{
+		const int32 Tool = (ActiveTool + (Step > 0.f ? k : NumTools - k)) % NumTools;
+		if (HasTool(Tool))
+		{
+			SelectTool(Tool);
+			return;
+		}
+	}
+}
+
+void ATKDiver::FireSonar()
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	ATKOceanDirector* Dir = GetDirector();
+	if (IsMenuOpen() || !Econ || !Dir || SonarCooldownLeft > 0.f || Econ->GetGearLevel(TKCatch::Gear_Sonar) == 0)
+	{
+		return;
+	}
+	SonarCooldownLeft = static_cast<float>(TKCatch::SonarCooldown(Econ->GetGearLevel(TKCatch::Gear_Sonar)));
+	Dir->SonarPulse(GetActorLocation());
 }
 
 void ATKDiver::ToggleMenu()
@@ -390,7 +460,17 @@ void ATKDiver::UseFocus()
 	}
 	if (!Target)
 	{
-		TrySwingNet(); // nothing to use: sweep the net (held = keeps sweeping)
+		// Nothing to use: the tool in hand works. Held = the net keeps sweeping; suction runs in Tick.
+		const UTKEconomySubsystem* Econ = GetEconomy();
+		if (ActiveTool == Tool_Harpoon && Econ && HarpoonCooldownLeft <= 0.f)
+		{
+			HarpoonCooldownLeft = static_cast<float>(TKCatch::HarpoonCooldown(Econ->GetGearLevel(TKCatch::Gear_Harpoon)));
+			Dir->FireHarpoon(Camera->GetComponentLocation(), Camera->GetForwardVector());
+		}
+		else if (ActiveTool == Tool_Net)
+		{
+			TrySwingNet();
+		}
 		return;
 	}
 	const ATKPlayerController* PC = GetTKController();
@@ -478,6 +558,16 @@ void ATKDiver::Tick(float DeltaSeconds)
 		return;
 	}
 	Camera->SetFieldOfView(FTKSettings::Get().FieldOfView);
+	HarpoonCooldownLeft = FMath::Max(0.f, HarpoonCooldownLeft - DeltaSeconds);
+	SonarCooldownLeft = FMath::Max(0.f, SonarCooldownLeft - DeltaSeconds);
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	const float Swim = Econ ? static_cast<float>(TKCatch::SwimMult(Econ->GetGearLevel(TKCatch::Gear_Fins))) : 1.f;
+	GetCharacterMovement()->MaxWalkSpeed = (bSprinting ? TKDiverTuning::SprintSpeed : TKDiverTuning::WalkSpeed) * Swim;
+	if (ActiveTool != Tool_Net && !HasTool(ActiveTool))
+	{
+		ActiveTool = Tool_Net; // tool gone (reset): back to the net, even while the menu is open
+		NetPivot->SetVisibility(true, true);
+	}
 	UpdateFocus();
 	if (bUseHeld)
 	{
@@ -486,6 +576,13 @@ void ATKDiver::Tick(float DeltaSeconds)
 		{
 			UseRepeatIn = TKDiverTuning::RepeatInterval;
 			UseFocus();
+		}
+	}
+	if (bUseHeld && ActiveTool == Tool_Suction && !Focus.IsValid() && !IsMenuOpen())
+	{
+		if (ATKOceanDirector* Dir = GetDirector())
+		{
+			Dir->Suck(Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds);
 		}
 	}
 	UpdateBodyFeel(DeltaSeconds);

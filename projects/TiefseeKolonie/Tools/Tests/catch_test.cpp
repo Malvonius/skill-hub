@@ -65,6 +65,30 @@ int main()
 	CHECK(2600.0 + FieldShift(99) + FieldRadius(99) < 5300.0 && 2600.0 + FieldShift(99) - FieldRadius(99) > 1500.0);
 	// Net sphere test incl. creature size.
 	CHECK(InNet(70, 0, 0, 70, 0) && !InNet(71, 0, 0, 70, 0) && InNet(75, 0, 0, 70, 5));
+	// Upgrade tree: parents exist, chains reach a root (no cycles), every branch has a root reachable node.
+	for (int g = 0; g < NumGear; ++g)
+	{
+		CHECK(Gear(g).Parent >= -1 && Gear(g).Parent < NumGear && Gear(g).Parent != g);
+		CHECK(Gear(g).Branch >= 0 && Gear(g).Branch < NumBranches);
+		int Node = g, Steps = 0;
+		while (Node >= 0 && Steps <= NumGear) { Node = Gear(Node).Parent; ++Steps; }
+		CHECK(Node == -1);
+	}
+	for (int b = 0; b < NumBranches; ++b)
+	{
+		bool Any = false;
+		for (int g = 0; g < NumGear; ++g) Any |= Gear(g).Branch == b;
+		CHECK(Any);
+	}
+	// Tools improve with level and stay sane.
+	for (int l = 0; l < 20; ++l)
+	{
+		CHECK(HarpoonRange(l + 1) > HarpoonRange(l) && HarpoonCooldown(l + 1) <= HarpoonCooldown(l) && HarpoonCooldown(l) >= 0.4);
+		CHECK(SuctionPull(l) > 150.0); // outpaces every calm animal (max 82 cm/s)
+		CHECK(SonarCooldown(l + 1) <= SonarCooldown(l) && SonarCooldown(l) >= 4.0 && SonarStun(l + 1) > SonarStun(l));
+		CHECK(AirDrain(l + 1) < AirDrain(l) && AirDrain(l) > 0.0 && SwimMult(l) >= 1.0);
+	}
+	CHECK(LuckChance(Gear(Gear_Luck).MaxLevel) < 1.0);
 	// Out-of-range lookups clamp instead of reading garbage.
 	CHECK(&Gear(-1) == &Gear(0) && &Species(99) == &Species(NumSpecies - 1));
 	// Gear buy greedy sim: first net upgrade within ~1 min of catching plankton at 1.5 catches/s.

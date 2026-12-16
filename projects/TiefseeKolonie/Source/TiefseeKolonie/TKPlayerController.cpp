@@ -117,7 +117,7 @@ namespace
 		int32 Ready = 0;
 		for (int32 g = 0; E && g < TKCatch::NumGear; ++g)
 		{
-			Ready += !TKCatch::IsMaxed(g, E->GetGearLevel(g)) && E->GetGearCost(g) <= E->GetState().Cash;
+			Ready += E->IsGearOpen(g) && !TKCatch::IsMaxed(g, E->GetGearLevel(g)) && E->GetGearCost(g) <= E->GetState().Cash;
 		}
 		return Ready;
 	}
@@ -271,9 +271,13 @@ FString ATKPlayerController::GoalText() const
 	{
 		GearSum += Econ->GetGearLevel(Gear);
 	}
-	if (Econ->GetGearLevel(TKCatch::Gear_Territory) == 0 && GearSum >= 3)
+	if (Econ->GetGearLevel(TKCatch::Gear_Territory) == 0 && Econ->IsGearOpen(TKCatch::Gear_Territory) && GearSum >= 3)
 	{
 		return TEXT("Erweitere im Logbuch (Tab) dein REVIER: der Fanggrund wächst, und Seesterne ziehen ein. Schau beim Schwingen nach unten!");
+	}
+	if (Econ->GetGearLevel(TKCatch::Gear_Harpoon) == 0 && Econ->IsGearOpen(TKCatch::Gear_Harpoon) && GearSum >= 5)
+	{
+		return TEXT("Neu im Ausrüstungsbaum: die HARPUNE (Taste 2). Sie trifft scheue Tiere auf Distanz. Taste 1 = Kescher.");
 	}
 	for (int32 TierIndex = 0; TierIndex < NumTiers; ++TierIndex)
 	{
@@ -492,12 +496,16 @@ TSharedRef<SWidget> ATKPlayerController::BuildGearButton(int32 Gear)
 	TWeakObjectPtr<ATKPlayerController> Self(this);
 	auto Econ = [Self]() -> UTKEconomySubsystem* { return Self.IsValid() ? Self->GetEconomy() : nullptr; };
 	auto Maxed = [Econ, Gear]() { const UTKEconomySubsystem* E = Econ(); return !E || TKCatch::IsMaxed(Gear, E->GetGearLevel(Gear)); };
-	auto Affordable = [Econ, Gear, Maxed]() { const UTKEconomySubsystem* E = Econ(); return E && !Maxed() && E->GetState().Cash >= E->GetGearCost(Gear); };
+	auto Affordable = [Econ, Gear, Maxed]() { const UTKEconomySubsystem* E = Econ(); return E && E->IsGearOpen(Gear) && !Maxed() && E->GetState().Cash >= E->GetGearCost(Gear); };
 	const FString GearName = UTF8_TO_TCHAR(TKCatch::Gear(Gear).Name);
+	const int32 Parent = TKCatch::Gear(Gear).Parent;
+	const FString ParentName = Parent >= 0 ? FString(UTF8_TO_TCHAR(TKCatch::Gear(Parent).Name)) : FString();
 	const FString Desc = UTF8_TO_TCHAR(TKCatch::Gear(Gear).Desc);
 
 	return SNew(SButton).IsFocusable(false)
 		.ContentPadding(FMargin(10.f, 5.f))
+		// Tree: a node shows once its parent is open (locked teaser), and unlocks when the parent is bought.
+		.Visibility_Lambda([Econ, Parent]() { const UTKEconomySubsystem* E = Econ(); return E && (Parent < 0 || E->IsGearOpen(Parent)) ? EVisibility::Visible : EVisibility::Collapsed; })
 		.IsEnabled_Lambda(Affordable)
 		.ButtonColorAndOpacity_Lambda([Affordable]() { return FSlateColor(Affordable() ? FLinearColor(0.35f, 1.f, 0.85f) : Disabled); })
 		.OnClicked_Lambda([Econ, Gear]()
@@ -512,11 +520,15 @@ TSharedRef<SWidget> ATKPlayerController::BuildGearButton(int32 Gear)
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SNew(STextBlock).Font(UIFont(14)).ShadowOffset(FVector2D(1.f, 1.f))
-				.Text_Lambda([Econ, Gear, Maxed, GearName]()
+				SNew(STextBlock).Font(UIFont(12)).ShadowOffset(FVector2D(1.f, 1.f)).AutoWrapText(true)
+				.Text_Lambda([Econ, Gear, Maxed, GearName, ParentName]()
 				{
 					const UTKEconomySubsystem* E = Econ();
 					const int32 Level = E ? E->GetGearLevel(Gear) : 0;
+					if (E && !E->IsGearOpen(Gear))
+					{
+						return Txt(FString::Printf(TEXT("%s  —  gesperrt (braucht %s)"), *GearName, *ParentName));
+					}
 					return Txt(Maxed() ? FString::Printf(TEXT("%s  Stufe %d  —  MAX"), *GearName, Level)
 						: FString::Printf(TEXT("%s  Stufe %d  —  %s"), *GearName, Level, *FormatNumber(E ? E->GetGearCost(Gear) : 0.0)));
 				})
@@ -549,13 +561,23 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 	{
 		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildTierButton(TierIndex) ];
 	}
-	Shop->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
-	[
-		SNew(STextBlock).Font(UIFont(18)).ColorAndOpacity(FLinearColor(0.35f, 1.f, 0.85f)).Text(Txt(TEXT("Fangausrüstung  (bleibt bei Ausbruch und Drift)")))
-	];
-	for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+	// Gear tree: one column per branch, nodes in tree order (parents come first in the table).
+	TSharedRef<SHorizontalBox> Tree = SNew(SHorizontalBox);
+	for (int32 Branch = 0; Branch < TKCatch::NumBranches; ++Branch)
 	{
-		Shop->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildGearButton(Gear) ];
+		TSharedRef<SVerticalBox> Column = SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)
+			[
+				Caption(UTF8_TO_TCHAR(TKCatch::BranchName(Branch)), FLinearColor(0.35f, 1.f, 0.85f))
+			];
+		for (int32 Gear = 0; Gear < TKCatch::NumGear; ++Gear)
+		{
+			if (TKCatch::Gear(Gear).Branch == Branch)
+			{
+				Column->AddSlot().AutoHeight().Padding(0.f, 3.f) [ BuildGearButton(Gear) ];
+			}
+		}
+		Tree->AddSlot().AutoWidth().Padding(4.f, 0.f) [ SNew(SBox).WidthOverride(176.f) [ Column ] ];
 	}
 	Shop->AddSlot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)
 	[
@@ -600,6 +622,19 @@ TSharedRef<SWidget> ATKPlayerController::BuildUI()
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 10.f, 0.f) [ KeyCap(TEXT("Tab")) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ Caption(TEXT("LOGBUCH  ·  SCHLIESSEN"), Cyan) ]
+		]
+
+		// Centre-top: gear tree (kept through eruption and drift)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(24.f, 72.f, 480.f, 24.f)
+		[
+			Panel(
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+				[
+					SNew(STextBlock).Font(UIFont(18)).ColorAndOpacity(FLinearColor(0.35f, 1.f, 0.85f)).Text(Txt(TEXT("Ausrüstungsbaum  (jeder Kauf öffnet neue Äste, bleibt bei Ausbruch und Drift)")))
+				]
+				+ SVerticalBox::Slot().AutoHeight() [ Tree ]
+			)
 		]
 
 		// Right: shop and discoveries
@@ -1054,6 +1089,7 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("WASD"), TEXT("schwimmen  ·  Shift schneller  ·  Leertaste hoch")) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("LMB"), TEXT("benutzen  ·  ins Leere = Kescher schwingen  ·  halten = wiederholen")) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("Tab"), TEXT("Logbuch: Entdeckungen, Lava-Adern, Optionen")) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f) [ Legend(TEXT("1 2 3"), TEXT("Werkzeug wechseln (auch Mausrad)  ·  F Sonar")) ]
 		]
 
 		// Right edge: big Logbuch badge, pulses gold while gear is affordable
@@ -1085,6 +1121,38 @@ TSharedRef<SWidget> ATKPlayerController::BuildHUDLayer()
 		]
 
 		// Top-right: buy amount at terminals
+		// Bottom-right: tools in hand
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(24.f)
+		[
+			Panel(
+				SNew(STextBlock).Font(UIFont(14))
+				.Text_Lambda([Diver, Econ]()
+				{
+					const ATKDiver* D = Diver();
+					const UTKEconomySubsystem* E = Econ();
+					if (!D || !E)
+					{
+						return FText::GetEmpty();
+					}
+					static const TCHAR* const Names[ATKDiver::NumTools] = { TEXT("Kescher"), TEXT("Harpune"), TEXT("Saugrohr") };
+					FString Line;
+					for (int32 Tool = 0; Tool < ATKDiver::NumTools; ++Tool)
+					{
+						if (D->HasTool(Tool))
+						{
+							const bool bActive = D->GetActiveTool() == Tool;
+							Line += FString::Printf(TEXT("%s%d %s%s   "), bActive ? TEXT("▶ ") : TEXT(""), Tool + 1, Names[Tool], bActive ? TEXT(" ◀") : TEXT(""));
+						}
+					}
+					if (E->GetGearLevel(TKCatch::Gear_Sonar) > 0)
+					{
+						Line += D->GetSonarCooldown() > 0.f ? FString::Printf(TEXT("F Sonar %.0f s"), FMath::CeilToFloat(D->GetSonarCooldown())) : FString(TEXT("F Sonar bereit"));
+					}
+					return Txt(Line);
+				})
+			)
+		]
+
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(24.f)
 		[
 			Panel(

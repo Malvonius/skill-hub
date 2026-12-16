@@ -94,6 +94,7 @@ struct FTKCatchCreature
 	float Phase = 0.f;
 	float Born = -100.f;
 	float CaughtT = -1.f; // >=0: being pulled into the net
+	float StunnedUntil = -1.f; // world time; the sonar freezes it until then
 	bool bAlive = false;
 };
 
@@ -137,6 +138,12 @@ public:
 	static FTransform PlayerStartTransform();
 	/** Hand net swing from the eye: catches every animal inside the net ring. Returns how many were caught. */
 	int32 SwingNet(const FVector& Eye, const FVector& Forward);
+	/** Harpoon: catches the first animal along the aim line within range. Returns true on a hit. */
+	bool FireHarpoon(const FVector& Eye, const FVector& Forward);
+	/** Suction tube, called every frame while held: pulls calm animals in the cone toward the mouth. Returns catches. */
+	int32 Suck(const FVector& Eye, const FVector& Forward, float Dt);
+	/** Sonar: stuns every animal within range. Returns how many. */
+	int32 SonarPulse(const FVector& At);
 	/** Catch ground at a Revier level: it grows and moves outward (TKCatch::FieldRadius / FieldShift). */
 	static FVector CatchFieldCenter(int32 Territory = 0);
 	static float CatchFieldRadius(int32 Territory = 0);
@@ -185,7 +192,11 @@ private:
 	void UpdateDrones(float Dt, float Time);
 	void SpawnCreature(FTKCatchCreature& C, float Time);
 	/** Grants the catch and starts the pull-in; returns the plankton gained. */
-	double CatchAt(int32 Index, const FVector& Into, int32 Streak);
+	double CatchAt(int32 Index, const FVector& Into, int32 Streak, double Mult = 1.0);
+	/** Counts a catch toward the combo streak and returns the new streak. */
+	int32 BumpStreak();
+	/** Sound, popup and shake for a tool's catches. */
+	void CatchFeedback(const FVector& At, double Sum, int32 Caught);
 	void UpdateJellyHeart(float Time, float Pulse);
 	static constexpr int32 NumPlantKinds = 6; // coral, fan coral, brain coral, anemone, sea grass, starfish
 	void BuildDecor();
