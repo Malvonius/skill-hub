@@ -136,6 +136,9 @@ public:
 
 	/** Where the player spawns: on the plaza, looking at the heart. */
 	static FTransform PlayerStartTransform();
+	/** Safe zone around the heart and the station ring: air refills there, nothing can be caught. */
+	static constexpr float SafeZoneRadius = 1650.f;
+	static bool IsInSafeZone(const FVector& At);
 	/** Hand net swing from the eye: catches every animal inside the net ring. Returns how many were caught. */
 	int32 SwingNet(const FVector& Eye, const FVector& Forward);
 	/** Harpoon: catches the first animal along the aim line within range. Returns true on a hit. */
@@ -276,6 +279,9 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DronePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> DroneNetPool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FieldPostPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FieldDotPool;  // glowing floor ring of the catch field
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SafeDotPool;   // green floor ring of the safe zone
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> FieldBeamPool; // light column over the field, seen from afar
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartTentaclePool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> HeartOrganPool; // gonads + oral arms
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartInner;               // inner bell layer

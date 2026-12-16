@@ -2,6 +2,10 @@
 
 #include "TKDiver.h"
 #include "TKPlayerController.h"
+#include "TKCatch.h"
+#include "TKEconomySubsystem.h"
+#include "TKOceanDirector.h"
+#include "Engine/GameInstance.h"
 
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -69,6 +73,10 @@ void ATKHUD::DrawHUD()
 	}
 
 	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
+	if (Diver && !(PC && PC->IsMenuOpen()))
+	{
+		DrawWaypoints(Font);
+	}
 	for (int32 i = Popups.Num() - 1; i >= 0; --i)
 	{
 		FTKPopup& P = Popups[i];
@@ -97,4 +105,67 @@ void ATKHUD::DrawHUD()
 		DrawText(Text, FLinearColor(0.f, 0.f, 0.f, C.A * 0.6f), X + 2.f, Y + 2.f, Font, Size); // shadow
 		DrawText(Text, C, X, Y, Font, Size);
 	}
+}
+
+void ATKHUD::DrawWaypoints(UFont* Font)
+{
+	const APawn* Pawn = GetOwningPawn();
+	const UGameInstance* GI = GetGameInstance();
+	const UTKEconomySubsystem* Econ = GI ? GI->GetSubsystem<UTKEconomySubsystem>() : nullptr;
+	if (!Pawn || !Econ || !Econ->IsDiving())
+	{
+		return;
+	}
+	const FVector Me = Pawn->GetActorLocation();
+	const int32 Territory = FMath::Clamp(Econ->GetGearLevel(TKCatch::Gear_Territory), 0, TKCatch::Gear(TKCatch::Gear_Territory).MaxLevel);
+	const FVector Field = ATKOceanDirector::CatchFieldCenter(Territory);
+	if (FVector::Dist2D(Me, Field) > ATKOceanDirector::CatchFieldRadius(Territory))
+	{
+		DrawWaypoint(Field + FVector(0.f, 0.f, 200.f), TEXT("FANGGRUND"), FLinearColor(1.f, 0.78f, 0.25f), Font);
+	}
+	const bool bLowAir = Econ->GetAirLeft() < 0.35 * Econ->GetMaxAir();
+	if (bLowAir && !Econ->IsInSafeZone())
+	{
+		const FVector Home = ATKOceanDirector::HeartLocation();
+		// Aim at the nearest point of the ring, not the heart: that is where the air comes back.
+		const FVector Edge = Home + (Me - Home).GetSafeNormal2D() * (ATKOceanDirector::SafeZoneRadius - 100.f);
+		DrawWaypoint(FVector(Edge.X, Edge.Y, 150.f), TEXT("SAFE-ZONE  ·  Luft!"), FLinearColor(0.3f, 1.f, 0.55f), Font);
+	}
+}
+
+void ATKHUD::DrawWaypoint(const FVector& Target, const FString& Label, const FLinearColor& Color, UFont* Font)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	const APawn* Pawn = GetOwningPawn();
+	if (!PC || !Pawn || !Canvas)
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float Margin = 70.f;
+	FVector2D Screen;
+	const bool bProjected = PC->ProjectWorldLocationToScreen(Target, Screen, true);
+	if (!bProjected || Screen.X < Margin || Screen.X > W - Margin || Screen.Y < Margin || Screen.Y > H - Margin)
+	{
+		// Off screen or behind: pin to the edge in the target's direction (view space: X ahead, Y right, Z up).
+		const FVector Local = PC->GetControlRotation().UnrotateVector(Target - Pawn->GetActorLocation());
+		FVector2D Dir(Local.Y, -Local.Z);
+		if (Local.X < 0.f && Dir.IsNearlyZero(1.f))
+		{
+			Dir = FVector2D(0.f, 1.f); // straight behind: show it at the bottom
+		}
+		Dir.Normalize();
+		const float Reach = FMath::Min((W * 0.5f - Margin) / FMath::Max(FMath::Abs(Dir.X), 0.001f), (H * 0.5f - Margin) / FMath::Max(FMath::Abs(Dir.Y), 0.001f));
+		Screen = FVector2D(W * 0.5f, H * 0.5f) + Dir * Reach;
+	}
+	const float Meters = FVector::Dist(Target, Pawn->GetActorLocation()) / 100.f;
+	DrawRect(Color, Screen.X - 7.f, Screen.Y - 7.f, 14.f, 14.f);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), Screen.X - 3.f, Screen.Y - 3.f, 6.f, 6.f);
+	const FString Text = FString::Printf(TEXT("%s  %.0f m"), *Label, Meters);
+	float TextW = 0.f;
+	float TextH = 0.f;
+	GetTextSize(Text, TextW, TextH, Font, 0.8f);
+	const float TextX = Screen.X + 12.f + TextW > W - 8.f ? Screen.X - 12.f - TextW : Screen.X + 12.f; // stay on screen
+	DrawText(Text, Color, TextX, Screen.Y - 10.f, Font, 0.8f);
 }

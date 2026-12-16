@@ -62,11 +62,11 @@ public:
 	bool IsTierOpen(int32 Tier) const { return TKEcon::IsTierOpen(Tier, GetBestLava(), State.Drifts); }
 	/** Run plankton at which the volcano wakes (inverse of LavaGain at the eruption minimum). */
 	double GetPlanktonForEruption() const;
-	/** Air one heart click gives right now (0 when it was used this dive). */
-	double HeartAirGain() const;
 	// --- Dive: catching runs on a tank of air; when it is empty the diver surfaces ---
 	bool IsDiving() const { return !bSurfaced; }
 	double GetAirLeft() const { return AirLeft; }
+	/** The diver is in the safe zone around the heart: air refills, no catching. */
+	bool IsInSafeZone() const { return bInSafeZone; }
 	double GetMaxAir() const;
 	/** Plankton caught this dive so far (the last dive's catch while surfaced). */
 	double GetDiveCaught() const { return DiveCaught; }
@@ -81,10 +81,11 @@ public:
 	int32 Buy(int32 Tier, int32 Count);
 	bool BuyUpgrade(int32 Id);
 	bool BuyLavaNode(int32 Id);
-	/** The heart jelly gives a bubble of air once per dive (and light). Returns the air seconds gained. */
-	double ClickHeart();
-	/** Drains air (world time; the caller skips it while the menu is open). Returns true when this call ended the dive. */
-	bool TickDive(double Dt);
+	/** Petting the heart jelly lifts the light. */
+	void ClickHeart();
+	/** Drains air, or refills it in the safe zone (world time; the caller skips it while the menu is open).
+	 *  Returns true when this call ended the dive. */
+	bool TickDive(double Dt, bool bSafe);
 	/** Refills the tank and starts the next dive. */
 	void StartDive();
 	/** Returns the plankton gained instantly; also starts the Rausch boost. */
@@ -139,7 +140,7 @@ private:
 	double DiveCaught = 0.0;
 	double LastDiveBonus = 0.0;
 	bool bSurfaced = false;
-	bool bHeartAirUsed = false;
+	bool bInSafeZone = false;
 	bool bSaveInFlight = false;
 	bool bSavePending = false;
 	double LastTickTime = 0.0;

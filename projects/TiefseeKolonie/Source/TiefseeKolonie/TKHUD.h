@@ -31,6 +31,13 @@ public:
 	/** Master volume 0..1 from the UI slider. The director applies it to the synth. */
 	float SoundVolume = 1.f;
 
+private:
+	/** Marker with name and distance; pinned to the screen edge when the target is off screen. */
+	void DrawWaypoint(const FVector& Target, const FString& Label, const FLinearColor& Color, class UFont* Font);
+	/** Points to the catch field while you are outside it, and home to the safe zone when air runs low. */
+	void DrawWaypoints(class UFont* Font);
+public:
+
 	virtual void DrawHUD() override;
 
 private:

@@ -234,23 +234,20 @@ void UTKEconomySubsystem::GrantMemoryUpgrades()
 
 double UTKEconomySubsystem::GetMaxAir() const
 {
-	return TKCatch::AirSeconds(GetGearLevel(TKCatch::Gear_Air)) + (HasLavaNode(TKEcon::Ln_MagmaPulse) ? 10.0 : 0.0);
+	return (TKCatch::AirSeconds(GetGearLevel(TKCatch::Gear_Air)) + (HasLavaNode(TKEcon::Ln_MagmaPulse) ? 10.0 : 0.0))
+		* (HasUpgrade(TKEcon::Up_EchoPing) ? 1.2 : 1.0);
 }
 
-double UTKEconomySubsystem::HeartAirGain() const
+bool UTKEconomySubsystem::TickDive(double Dt, bool bSafe)
 {
-	if (bSurfaced || bHeartAirUsed || GetMaxAir() - AirLeft < 1.0) // keep the bubble until it helps
-	{
-		return 0.0;
-	}
-	const double Bubble = GetMaxAir() * (HasUpgrade(TKEcon::Up_EchoPing) ? 1.0 : 0.5);
-	return FMath::Min(Bubble, GetMaxAir() - AirLeft);
-}
-
-bool UTKEconomySubsystem::TickDive(double Dt)
-{
+	bInSafeZone = bSafe;
 	if (bSurfaced || !(Dt > 0.0))
 	{
+		return false;
+	}
+	if (bSafe)
+	{
+		AirLeft = FMath::Min(GetMaxAir(), AirLeft + GetMaxAir() * 0.5 * Dt); // full again in 2 s
 		return false;
 	}
 	AirLeft = FMath::Max(0.0, AirLeft - Dt * TKCatch::AirDrain(GetGearLevel(TKCatch::Gear_Lungs)));
@@ -268,24 +265,16 @@ bool UTKEconomySubsystem::TickDive(double Dt)
 void UTKEconomySubsystem::StartDive()
 {
 	bSurfaced = false;
-	bHeartAirUsed = false;
 	AirLeft = GetMaxAir();
 	DiveCaught = 0.0;
 }
 
-double UTKEconomySubsystem::ClickHeart()
+void UTKEconomySubsystem::ClickHeart()
 {
-	const double Gain = HeartAirGain();
-	if (Gain > 0.0)
-	{
-		AirLeft += Gain;
-		bHeartAirUsed = true;
-	}
 	if (IsLightUnlocked())
 	{
 		State.Light = FMath::Min(100.0, State.Light + (HasRelic(TKEcon::Re_ShipBell) ? 25.0 : HeartLightBoost));
 	}
-	return Gain;
 }
 
 double UTKEconomySubsystem::CollectOrb()
