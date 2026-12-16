@@ -8,7 +8,7 @@ public class TiefseeKolonie : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore",
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"Slate", "SlateCore",   // UI built in code, no widget assets
 			"AudioMixer"            // USynthComponent: all sound is synthesized
 		});

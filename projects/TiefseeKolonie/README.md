@@ -2,7 +2,7 @@
 
 Incremental game for Unreal Engine 5.7. You build a colony **downward** into the deep sea. Every new depth gets darker, has new creatures, and adds a voice to the music. Built with the `game-dev-knowledge` skills (incremental-game-design, game-feel, ue5-game-dev) from this repo.
 
-Everything is code. There are no imported assets, no `.umap` and no widget Blueprints. The scene uses the engine's basic shapes, lights, volumetric fog and post-processing. All sound is synthesized live.
+You play in **first person** as a diver: walk around the sea floor, look at things and click them. Almost everything is code: no `.umap`, no widget Blueprints, no Blueprints at all. The world uses the engine's basic shapes, lights, volumetric fog and post-processing; all sound is synthesized live. The only art assets are the diver's arms, modelled and animated by a Blender script (`Tools/Blender/make_diver_arms.py` → `Tools/Art/*.fbx`), and one glowing material. The editor imports both by itself (`Content/Python/init_unreal.py`).
 
 ## Start
 
@@ -10,7 +10,22 @@ Everything is code. There are no imported assets, no `.umap` and no widget Bluep
 2. Right-click `TiefseeKolonie.uproject` → **Generate Visual Studio project files**.
    You need Visual Studio 2022 with "Game development with C++".
 3. Double-click `TiefseeKolonie.uproject` and answer **Yes** to the rebuild prompt.
-4. In the editor, press **Play**. The game runs on the engine's empty `Entry` map; `TKGameMode` builds everything.
+4. Wait about 10 s after the editor opens: it imports the diver arms and creates the neon material once (Output Log: `Tiefsee`). They land in `Content/Diver` and `Content/Tiefsee`.
+5. Press **Play**, then click into the viewport so it gets the mouse. The game runs on the engine's empty `Entry` map; `TKGameMode` builds everything.
+
+Without the imported assets the game still runs: the diver then shows two simple glove spheres, and the world uses the engine's basic material (no glow). To rebuild the arms, run `blender --background --python Tools/Blender/make_diver_arms.py`, delete `Content/Diver`, and restart the editor.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Mouse | Look around |
+| WASD / left stick | Swim (walk) · Shift = faster · Space = swim up |
+| Left click / E / right trigger | Use what the crosshair points at. Hold at a terminal to keep buying |
+| Q | Buy amount: x1 → x10 → max |
+| Tab | Logbook: discoveries, lava veins, finds, sound, effects, restart (frees the mouse) |
+
+The world: the heart jellyfish in the middle of the plaza, a ring of 8 colony stations around it (glowing terminal + hologram sign + the creatures you bought), the volcano vent to the south-east, the drift monolith to the north-west. Plankton clouds drift around you: swim through them for 2 s of production. Wrecks sink between the stations; follow the bubble column.
 
 If the build fails, send the first error from the Output Log or the Visual Studio error list.
 
@@ -18,7 +33,7 @@ If the build fails, send the first error from the Output Log or the Visual Studi
 
 | Element | What it does |
 |---|---|
-| Heart jellyfish (left) | Click: plankton, +10 light, bubbles, bloop |
+| Heart jellyfish (plaza) | Click: plankton, +10 light, bubbles, bloop |
 | 8 creature tiers | Krill net → jellyfish → pressure pump → vent driller → deep cathedral → trench garden (opens at 100 lava) → hadal forge (5000 lava) → leviathan heart (1st drift). Exponential costs, x2 at 25/50/100/... owned |
 | Light | Starts with the first jellyfish. Deeper = faster loss. Below 30% production halves; at 100% it gives up to x1.25 (x2 with an upgrade). Jellyfish refill it. Clicking the heart tops it up |
 | Golden swarm | After "Strömungs-Netz": swims by every 40-80 s. Click = RAUSCH x5 for 12 s |
@@ -38,10 +53,12 @@ Pacing, checked with `Tools/balance_twin.py` (greedy idle buyer, no clicks): fir
 |---|---|
 | `TKEconomy.*` | Pure math and game data: costs, bulk buy, milestones, light, lava, number formatting |
 | `TKEconomySubsystem.*` | `UGameInstanceSubsystem`: state, 10 Hz real-time tick, autosave every 15 s, offline progress |
-| `TKOceanDirector.*` | Builds and animates the scene in one aggregated tick: instanced creatures, plankton snow, bubbles, lights, fog, camera, shake, hit stop |
+| `TKOceanDirector.*` | Builds and animates the walkable world in one aggregated tick: stations, terminals, signs, instanced creatures, kelp, rocks, plankton clouds, snow, bubbles, volcano, monolith, wrecks, lights, fog, shake, hit stop. Answers "what is this and what does clicking do" for the diver |
+| `TKDiver.*` | First-person character: Enhanced Input built in code, crosshair trace, hold-to-buy, head bob, head lamp, Blender arms with idle/walk/press animations |
+| `TKGameMode.*` | Spawns the director and the diver on the plaza |
 | `TKSynth.*` | `USynthComponent`: drone per depth, pentatonic purchase plucks rising in streaks, whale ping, eruption rumble, ping-pong echo |
-| `TKHUD.*` | Floating "+N" popups and screen flashes |
-| `TKPlayerController.*` | Slate UI: shop, upgrades, lava veins, next goal, volcano and drift buttons, welcome back, volume slider, effects toggle, reset |
+| `TKHUD.*` | Crosshair, floating "+N" popups and screen flashes |
+| `TKPlayerController.*` | Slate UI in the "abyss glass" style (dark rounded panels, cyan outline, key caps): always-on HUD (plankton, light, lava, prompt under the crosshair, next goal, controls, buy amount) and the Tab logbook (shop, upgrades, lava veins, volcano/drift buttons, welcome back, volume slider, effects toggle, reset) |
 | `TKEconomyTests.cpp` | Automation test: Session Frontend → Automation → `TiefseeKolonie` |
 
 Tuning: economy numbers are at the top of `TKEconomy.cpp`; looks (exposure, light strength, colors, shake) are in `TKLook` at the top of `TKOceanDirector.cpp`. If the scene is too dark or too bright, change `ExposureBias` first.

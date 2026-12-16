@@ -1,15 +1,17 @@
 #include "TKOceanDirector.h"
 
-#include "Camera/CameraComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
@@ -22,30 +24,44 @@
 
 namespace TKLook
 {
-	// All visual tuning in one place. Change, hot-reload (Live Coding: Ctrl+Alt+F11), compare.
-	constexpr float TierSpacing = 900.f;     // cm between depth bands
-	constexpr float CameraX = -1800.f;       // camera looks along +X at the Y/Z plane
-	constexpr float CameraFollow = 1.2f;     // FInterpTo speed when the colony grows deeper
-	constexpr int32 PoolPerTier = 40;        // creatures shown per tier (owned beyond that only add light)
-	constexpr int32 SnowCount = 220;
-	constexpr int32 BubbleCount = 96;
+	// All visual tuning in one place. Art direction "bioluminescent abyss": a dark teal world, light
+	// only from living things; each colony tier owns one neon color, gold = treasure, orange = lava,
+	// ice blue = tectonics.
+	constexpr float StationRadius = 1500.f;  // ring of colony stations around the heart
+	constexpr float SwarmRadius = 520.f;     // creatures swim this far around their station
+	constexpr int32 PoolPerTier = 40;        // creatures shown per tier (more owned only add light)
+	constexpr int32 SnowCount = 260;
+	constexpr int32 BubbleCount = 128;
+	constexpr int32 RockCount = 60;
+	constexpr int32 WallRockCount = 40;
+	constexpr int32 KelpCount = 110;
+	constexpr int32 OrbCount = 8;
+	constexpr float OrbPickupRadius = 120.f;
 	constexpr float ExposureBias = 0.f;      // raise if the scene is too dark on your monitor
 	constexpr float SunLuxTop = 6.f;
-	constexpr float SunLuxDeep = 0.4f;
-	constexpr float TierLightCandela = 250.f;
-	constexpr float HeartCandela = 120.f;
-	constexpr float FishCandela = 200.f;
-	constexpr float ShakeAmplitude = 35.f;
-	constexpr float FishSwimSeconds = 8.f;
-	constexpr float WreckSinkSeconds = 16.f;
-	constexpr float WreckCandela = 160.f;
+	constexpr float SunLuxDeep = 0.6f;
+	constexpr float TierLightCandela = 600.f;
+	constexpr float HeartCandela = 400.f;
+	constexpr float FishCandela = 500.f;
+	constexpr float FishSwimSeconds = 11.f;
+	constexpr float WreckSinkSeconds = 9.f;
+	constexpr float WreckRestSeconds = 60.f;
+	constexpr float WreckCandela = 900.f;
+	constexpr float SignRefresh = 0.25f;
 	const FLinearColor WaterTop(0.02f, 0.10f, 0.13f);
-	const FLinearColor WaterDeep(0.004f, 0.008f, 0.03f);
-	const FLinearColor LavaGlow(0.9f, 0.2f, 0.02f);
+	const FLinearColor WaterDeep(0.004f, 0.010f, 0.035f);
+	const FLinearColor Sand(0.05f, 0.07f, 0.08f);
+	const FLinearColor Basalt(0.035f, 0.03f, 0.04f);
+	const FLinearColor KelpColor(0.03f, 0.18f, 0.12f);
+	const FLinearColor LavaGlow(1.f, 0.28f, 0.05f);
+	const FLinearColor PlateBlue(0.45f, 0.75f, 1.f);
 	const FLinearColor HeartColor(1.f, 0.3f, 0.7f);
 	const FLinearColor FishColor(1.f, 0.78f, 0.15f);
 	const FLinearColor WreckColor(0.35f, 0.22f, 0.10f);
 	const FLinearColor RelicGlow(0.55f, 1.f, 0.75f);
+	const FLinearColor OrbColor(0.35f, 1.f, 0.95f);
+	const FLinearColor Muted(0.45f, 0.52f, 0.58f);
+	const FLinearColor Dark(0.05f, 0.06f, 0.07f);
 }
 
 ATKOceanDirector::ATKOceanDirector()
@@ -66,10 +82,10 @@ ATKOceanDirector::ATKOceanDirector()
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
 
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-	Camera->SetupAttachment(Root);
-	Camera->SetFieldOfView(70.f);
-	FPostProcessSettings& PP = Camera->PostProcessSettings;
+	PostFX = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostFX"));
+	PostFX->SetupAttachment(Root);
+	PostFX->bUnbound = true; // the whole world, wherever the diver walks
+	FPostProcessSettings& PP = PostFX->Settings;
 	PP.bOverride_AutoExposureMethod = true;
 	PP.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
 	PP.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
@@ -77,87 +93,103 @@ ATKOceanDirector::ATKOceanDirector()
 	PP.bOverride_AutoExposureBias = true;
 	PP.AutoExposureBias = TKLook::ExposureBias;
 	PP.bOverride_BloomIntensity = true;
-	PP.BloomIntensity = 1.4f;
+	PP.BloomIntensity = 1.6f;
 	PP.bOverride_VignetteIntensity = true;
-	PP.VignetteIntensity = 0.7f;
+	PP.VignetteIntensity = 0.75f;
 	PP.bOverride_SceneFringeIntensity = true;
 	PP.SceneFringeIntensity = 0.f;
 
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(Root);
-	Sun->SetRelativeRotation(FRotator(-40.f, 10.f, 0.f));
+	Sun->SetRelativeRotation(FRotator(-65.f, 10.f, 0.f));
 	Sun->SetIntensity(TKLook::SunLuxTop);
 
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
 	Fog->SetupAttachment(Root);
 
 	Synth = CreateDefaultSubobject<UTKSynth>(TEXT("Synth"));
-	Synth->SetupAttachment(Camera);
+	Synth->SetupAttachment(Root);
 	Synth->SetAutoActivate(false);
 
-	Heart = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Heart"));
-	Heart->SetupAttachment(Root);
-	Heart->SetCollisionProfileName(UCollisionProfile::BlockAllDynamic_ProfileName);
-	Heart->SetCastShadow(false);
+	Floor = MakePart(TEXT("Floor"), CubeMesh, true);
+	HeartBase = MakePart(TEXT("HeartBase"), CylinderMesh, true);
+	Heart = MakePart(TEXT("Heart"), SphereMesh, true);
+	Fish = MakePart(TEXT("Fish"), SphereMesh, true);
+	Wreck = MakePart(TEXT("Wreck"), CubeMesh, true);
+	Volcano = MakePart(TEXT("Volcano"), ConeMesh, true);
+	Vent = MakePart(TEXT("Vent"), CylinderMesh, true);
+	Monolith = MakePart(TEXT("Monolith"), CubeMesh, true);
 
-	HeartLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("HeartLight"));
-	HeartLight->SetupAttachment(Heart);
-	HeartLight->SetIntensityUnits(ELightUnits::Candelas);
-	HeartLight->SetAttenuationRadius(900.f);
-	HeartLight->SetCastShadows(false);
-	HeartLight->SetLightColor(TKLook::HeartColor);
+	auto MakeLight = [this](const TCHAR* Name, USceneComponent* Parent, float Radius, const FLinearColor& Color)
+	{
+		UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(Name);
+		Light->SetupAttachment(Parent);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetAttenuationRadius(Radius);
+		Light->SetCastShadows(false);
+		Light->SetLightColor(Color);
+		Light->SetIntensity(0.f);
+		return Light;
+	};
+	HeartLight = MakeLight(TEXT("HeartLight"), Heart, 1600.f, TKLook::HeartColor);
+	FishLight = MakeLight(TEXT("FishLight"), Fish, 900.f, TKLook::FishColor);
+	WreckLight = MakeLight(TEXT("WreckLight"), Wreck, 2200.f, TKLook::RelicGlow);
+	VentLight = MakeLight(TEXT("VentLight"), Root, 2200.f, TKLook::LavaGlow);
+	CraterLight = MakeLight(TEXT("CraterLight"), Root, 4000.f, TKLook::LavaGlow);
+	MonolithLight = MakeLight(TEXT("MonolithLight"), Root, 2400.f, TKLook::PlateBlue);
 
-	Fish = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Fish"));
-	Fish->SetupAttachment(Root);
-	Fish->SetCollisionProfileName(UCollisionProfile::BlockAllDynamic_ProfileName);
-	Fish->SetCastShadow(false);
+	auto MakeSign = [this](const TCHAR* Name)
+	{
+		UTextRenderComponent* Sign = CreateDefaultSubobject<UTextRenderComponent>(Name);
+		Sign->SetupAttachment(Root);
+		Sign->SetHorizontalAlignment(EHTA_Center);
+		Sign->SetVerticalAlignment(EVRTA_TextBottom);
+		Sign->SetWorldSize(34.f);
+		Sign->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Sign->SetCastShadow(false);
+		return Sign;
+	};
+	VentSign = MakeSign(TEXT("VentSign"));
+	MonolithSign = MakeSign(TEXT("MonolithSign"));
 
-	FishLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FishLight"));
-	FishLight->SetupAttachment(Fish);
-	FishLight->SetIntensityUnits(ELightUnits::Candelas);
-	FishLight->SetAttenuationRadius(700.f);
-	FishLight->SetCastShadows(false);
-	FishLight->SetLightColor(TKLook::FishColor);
-
-	Wreck = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Wreck"));
-	Wreck->SetupAttachment(Root);
-	Wreck->SetCollisionProfileName(UCollisionProfile::BlockAllDynamic_ProfileName);
-	Wreck->SetCastShadow(false);
-
-	WreckLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WreckLight"));
-	WreckLight->SetupAttachment(Wreck);
-	WreckLight->SetIntensityUnits(ELightUnits::Candelas);
-	WreckLight->SetAttenuationRadius(600.f);
-	WreckLight->SetCastShadows(false);
-	WreckLight->SetLightColor(TKLook::RelicGlow);
-
-	SnowPool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Snow"));
-	SnowPool->SetupAttachment(Root);
-	BubblePool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Bubbles"));
-	BubblePool->SetupAttachment(Root);
+	auto MakeIsm = [this](const TCHAR* Name)
+	{
+		UInstancedStaticMeshComponent* Pool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Pool->SetupAttachment(Root);
+		return Pool;
+	};
+	SnowPool = MakeIsm(TEXT("Snow"));
+	BubblePool = MakeIsm(TEXT("Bubbles"));
+	RockPool = MakeIsm(TEXT("Rocks"));
+	KelpPool = MakeIsm(TEXT("Kelp"));
+	OrbPool = MakeIsm(TEXT("Orbs"));
 
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
-		UInstancedStaticMeshComponent* Pool = CreateDefaultSubobject<UInstancedStaticMeshComponent>(*FString::Printf(TEXT("TierPool%d"), Tier));
-		Pool->SetupAttachment(Root);
-		TierPools.Add(Pool);
-
-		UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("TierLight%d"), Tier));
-		Light->SetupAttachment(Root);
-		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetAttenuationRadius(2000.f);
-		Light->SetCastShadows(false);
-		Light->SetIntensity(0.f);
-		TierLights.Add(Light);
+		TierPools.Add(MakeIsm(*FString::Printf(TEXT("TierPool%d"), Tier)));
+		TierLights.Add(MakeLight(*FString::Printf(TEXT("TierLight%d"), Tier), Root, 2200.f, TKEcon::Tier(Tier).Color));
+		StationBases.Add(MakePart(*FString::Printf(TEXT("StationBase%d"), Tier), CylinderMesh, true));
+		Terminals.Add(MakePart(*FString::Printf(TEXT("Terminal%d"), Tier), CubeMesh, true));
+		Signs.Add(MakeSign(*FString::Printf(TEXT("Sign%d"), Tier)));
 	}
 }
 
-UMaterialInstanceDynamic* ATKOceanDirector::MakeColor(const FLinearColor& Color)
+UStaticMeshComponent* ATKOceanDirector::MakePart(const TCHAR* Name, UStaticMesh* Mesh, bool bCollide)
 {
-	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+	UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+	Part->SetupAttachment(Root);
+	Part->SetStaticMesh(Mesh);
+	Part->SetCollisionProfileName(bCollide ? UCollisionProfile::BlockAllDynamic_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+	return Part;
+}
+
+UMaterialInstanceDynamic* ATKOceanDirector::MakeColor(const FLinearColor& Color, float Glow)
+{
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(NeonMaterial ? NeonMaterial.Get() : BaseMaterial.Get(), this);
 	if (Mid)
 	{
 		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mid->SetScalarParameterValue(TEXT("Glow"), Glow); // ignored by the engine's basic material
 	}
 	return Mid;
 }
@@ -175,6 +207,175 @@ UInstancedStaticMeshComponent* ATKOceanDirector::MakePool(UInstancedStaticMeshCo
 	return Pool;
 }
 
+FTransform ATKOceanDirector::PlayerStartTransform()
+{
+	return FTransform(FRotator::ZeroRotator, FVector(-750.f, 0.f, 110.f));
+}
+
+FVector ATKOceanDirector::StationAnchor(int32 Tier)
+{
+	// Clockwise ring seen from the spawn: krill front-left, the deepest station right behind you.
+	const float Angle = FMath::DegreesToRadians(135.f - 45.f * Tier);
+	return FVector(TKLook::StationRadius * FMath::Cos(Angle), TKLook::StationRadius * FMath::Sin(Angle), 0.f);
+}
+
+FVector ATKOceanDirector::HeartLocation() { return FVector(0.f, 0.f, 240.f); }
+FVector ATKOceanDirector::VolcanoLocation() { return FVector(3300.f, -2500.f, 500.f); }
+FVector ATKOceanDirector::VentLocation() { return FVector(2550.f, -1930.f, 90.f); }
+FVector ATKOceanDirector::MonolithLocation() { return FVector(-3200.f, 2500.f, 400.f); }
+
+void ATKOceanDirector::BuildGround()
+{
+	Floor->SetWorldLocation(FVector(0.f, 0.f, -50.f));
+	Floor->SetWorldScale3D(FVector(140.f, 140.f, 1.f));
+	Floor->SetMaterial(0, MakeColor(TKLook::Sand));
+
+	HeartBase->SetWorldLocation(FVector(0.f, 0.f, 30.f));
+	HeartBase->SetWorldScale3D(FVector(2.6f, 2.6f, 0.6f));
+	HeartBase->SetMaterial(0, MakeColor(TKLook::Basalt));
+
+	// Rocks: scattered boulders, then a ring of cliffs that closes the arena in the fog.
+	MakePool(RockPool, SphereMesh, TKLook::RockCount + TKLook::WallRockCount, true);
+	RockPool->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	RockPool->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	RockPool->SetMaterial(0, MakeColor(TKLook::Basalt));
+	FRandomStream Rng(42);
+	auto FarFromLandmarks = [](const FVector& P)
+	{
+		for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
+		{
+			if (FVector::Dist2D(P, StationAnchor(Tier)) < 800.f)
+			{
+				return false;
+			}
+		}
+		return FVector::Dist2D(P, VolcanoLocation()) > 1500.f && FVector::Dist2D(P, MonolithLocation()) > 700.f
+			&& FVector::Dist2D(P, PlayerStartTransform().GetLocation()) > 500.f && P.Size2D() > 700.f;
+	};
+	for (int32 i = 0; i < TKLook::RockCount + TKLook::WallRockCount; ++i)
+	{
+		const bool bWall = i >= TKLook::RockCount;
+		FVector P;
+		int32 Tries = 0;
+		do
+		{
+			const float A = Rng.FRandRange(0.f, 2.f * PI);
+			const float R = bWall ? Rng.FRandRange(5400.f, 6000.f) : Rng.FRandRange(1000.f, 4800.f);
+			P = FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.f);
+		} while (!bWall && !FarFromLandmarks(P) && ++Tries < 20);
+		const FVector Scale = bWall
+			? FVector(Rng.FRandRange(8.f, 14.f), Rng.FRandRange(8.f, 14.f), Rng.FRandRange(6.f, 12.f))
+			: FVector(Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(1.2f, 4.f), Rng.FRandRange(0.6f, 2.5f));
+		RockPool->UpdateInstanceTransform(i, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), P, Scale), true, false, true);
+	}
+	RockPool->MarkRenderStateDirty();
+
+	MakePool(KelpPool, CylinderMesh, TKLook::KelpCount, false)->SetMaterial(0, MakeColor(TKLook::KelpColor, 0.4f));
+	Kelp.SetNum(TKLook::KelpCount);
+	for (FTKKelp& K : Kelp)
+	{
+		int32 Tries = 0;
+		do
+		{
+			const float A = Rng.FRandRange(0.f, 2.f * PI);
+			const float R = Rng.FRandRange(600.f, 5200.f);
+			K.Base = FVector(R * FMath::Cos(A), R * FMath::Sin(A), 0.f);
+		} while (!FarFromLandmarks(K.Base) && ++Tries < 20);
+		K.Height = Rng.FRandRange(2.f, 7.f);
+		K.Phase = Rng.FRandRange(0.f, 2.f * PI);
+	}
+}
+
+void ATKOceanDirector::BuildStations()
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	// Creature shapes per tier, chosen to read differently at a glance.
+	UStaticMesh* TierMesh[TKEcon::NumTiers] = { ConeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), ConeMesh.Get(), CubeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), SphereMesh.Get() };
+	TierVisuals.SetNum(TKEcon::NumTiers);
+	TerminalMids.SetNum(TKEcon::NumTiers);
+	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
+	{
+		const FVector Anchor = StationAnchor(Tier);
+		const FLinearColor Color = TKEcon::Tier(Tier).Color;
+		const float FaceHeart = (FVector::ZeroVector - Anchor).Rotation().Yaw;
+
+		StationBases[Tier]->SetWorldLocation(Anchor + FVector(0.f, 0.f, 20.f));
+		StationBases[Tier]->SetWorldScale3D(FVector(3.2f, 3.2f, 0.4f));
+		StationBases[Tier]->SetMaterial(0, MakeColor(TKLook::Basalt));
+
+		// The terminal: a slanted console facing the heart, glowing in the tier's color.
+		Terminals[Tier]->SetWorldLocationAndRotation(Anchor + FVector(0.f, 0.f, 90.f), FRotator(-15.f, FaceHeart, 0.f));
+		TerminalMids[Tier] = MakeColor(Color, 0.f);
+		Terminals[Tier]->SetMaterial(0, TerminalMids[Tier]);
+
+		Signs[Tier]->SetWorldLocation(Anchor + FVector(0.f, 0.f, 260.f));
+
+		UInstancedStaticMeshComponent* Pool = TierPools[Tier];
+		Pool->SetStaticMesh(TierMesh[Tier]);
+		Pool->SetMaterial(0, MakeColor(Color * 0.6f, 1.5f));
+		Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Pool->ClearInstances();
+		FTKTierVisual& Vis = TierVisuals[Tier];
+		FRandomStream Rng(1000 + Tier);
+		const bool bOnFloor = Tier == 2 || Tier == 4;
+		for (int32 i = 0; i < TKLook::PoolPerTier; ++i)
+		{
+			// Around the station, kept off the console so the player can always reach it.
+			const float A = Rng.FRandRange(0.f, 2.f * PI);
+			const float R = Rng.FRandRange(200.f, TKLook::SwarmRadius);
+			const float Z = bOnFloor ? 30.f : Rng.FRandRange(160.f, 520.f);
+			Vis.Base.Add(Anchor + FVector(R * FMath::Cos(A), R * FMath::Sin(A), Z));
+			Vis.Phase.Add(Rng.FRandRange(0.f, 2.f * PI));
+			Vis.BornTime.Add(-100.f);
+			Pool->AddInstance(FTransform(FQuat::Identity, Vis.Base.Last(), FVector::ZeroVector));
+		}
+		Vis.Shown = Econ ? FMath::Min(Econ->GetState().Owned[Tier], TKLook::PoolPerTier) : 0; // loaded save: no pop-in storm
+		TierLights[Tier]->SetWorldLocation(Anchor + FVector(0.f, 0.f, 380.f));
+	}
+}
+
+void ATKOceanDirector::BuildLandmarks()
+{
+	Heart->SetMaterial(0, MakeColor(TKLook::HeartColor, 3.f));
+
+	Fish->SetMaterial(0, MakeColor(TKLook::FishColor, 4.f));
+	SetFishActive(false);
+
+	Wreck->SetMaterial(0, MakeColor(TKLook::WreckColor, 0.3f));
+	SetWreckActive(false);
+
+	Volcano->SetWorldLocation(VolcanoLocation());
+	Volcano->SetWorldScale3D(FVector(18.f, 18.f, 10.f));
+	Volcano->SetMaterial(0, MakeColor(TKLook::Basalt));
+	Vent->SetWorldLocation(VentLocation());
+	VentMid = MakeColor(TKLook::LavaGlow * 0.4f, 0.f);
+	Vent->SetMaterial(0, VentMid);
+	VentLight->SetWorldLocation(VentLocation() + FVector(0.f, 0.f, 220.f));
+	CraterLight->SetWorldLocation(VolcanoLocation() + FVector(0.f, 0.f, 560.f));
+	VentSign->SetWorldLocation(VentLocation() + FVector(0.f, 0.f, 220.f));
+
+	Monolith->SetWorldLocation(MonolithLocation());
+	MonolithMid = MakeColor(TKLook::PlateBlue * 0.3f, 0.f);
+	Monolith->SetMaterial(0, MonolithMid);
+	MonolithLight->SetWorldLocation(MonolithLocation() + FVector(-300.f, 300.f, 200.f));
+	MonolithSign->SetWorldLocation(MonolithLocation() + FVector(-260.f, 260.f, 480.f));
+
+	MakePool(SnowPool, SphereMesh, TKLook::SnowCount, false)->SetMaterial(0, MakeColor(FLinearColor(0.55f, 0.85f, 1.f), 2.f));
+	MakePool(BubblePool, SphereMesh, TKLook::BubbleCount, false)->SetMaterial(0, MakeColor(FLinearColor(0.7f, 0.95f, 1.f), 0.5f));
+	MakePool(OrbPool, SphereMesh, TKLook::OrbCount, false)->SetMaterial(0, MakeColor(TKLook::OrbColor, 6.f));
+	FRandomStream SnowRng(7);
+	Snow.SetNum(TKLook::SnowCount);
+	for (FTKMote& M : Snow)
+	{
+		M.Offset = FVector(SnowRng.FRandRange(-1600.f, 1600.f), SnowRng.FRandRange(-1600.f, 1600.f), SnowRng.FRandRange(0.f, 1400.f));
+		M.Speed = SnowRng.FRandRange(15.f, 45.f);
+		M.Phase = SnowRng.FRandRange(0.f, 2.f * PI);
+		M.Scale = SnowRng.FRandRange(0.02f, 0.05f);
+	}
+	Bubbles.SetNum(TKLook::BubbleCount);
+	Orbs.SetNum(TKLook::OrbCount);
+}
+
 void ATKOceanDirector::BeginPlay()
 {
 	Super::BeginPlay();
@@ -184,7 +385,6 @@ void ATKOceanDirector::BeginPlay()
 		UE_LOG(LogTiefsee, Error, TEXT("Engine basic shapes not found: is Engine Content available?"));
 		return;
 	}
-
 	UTKEconomySubsystem* Econ = GetEconomy();
 	if (!Econ)
 	{
@@ -198,72 +398,15 @@ void ATKOceanDirector::BeginPlay()
 	Econ->OnReset.AddUObject(this, &ATKOceanDirector::HandleReset);
 	Econ->OnDrift.AddUObject(this, &ATKOceanDirector::HandleDrift);
 
-	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-	{
-		PC->SetViewTarget(this);
-	}
+	// Optional glowing material from Content/Python/init_unreal.py; the basic material works too.
+	NeonMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tiefsee/M_TKNeon.M_TKNeon"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 
-	// Creature pools: one ISM per tier, shapes chosen to read differently at a glance.
-	UStaticMesh* TierMesh[TKEcon::NumTiers] = { ConeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), ConeMesh.Get(), CubeMesh.Get(), SphereMesh.Get(), CylinderMesh.Get(), SphereMesh.Get() };
-	TierVisuals.SetNum(TKEcon::NumTiers);
-	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
-	{
-		UInstancedStaticMeshComponent* Pool = TierPools[Tier];
-		Pool->SetStaticMesh(TierMesh[Tier]);
-		Pool->SetMaterial(0, MakeColor(TKEcon::Tier(Tier).Color * 0.6f));
-		Pool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Pool->ClearInstances();
-
-		FTKTierVisual& Vis = TierVisuals[Tier];
-		FRandomStream Rng(1000 + Tier);
-		const FVector Anchor = TierAnchor(Tier);
-		const bool bOnFloor = Tier == 2 || Tier == 4;
-		for (int32 i = 0; i < TKLook::PoolPerTier; ++i)
-		{
-			const float Z = bOnFloor ? Rng.FRandRange(-300.f, -220.f) : Rng.FRandRange(-260.f, 260.f);
-			Vis.Base.Add(Anchor + FVector(Rng.FRandRange(-150.f, 250.f), Rng.FRandRange(-750.f, 750.f), Z));
-			Vis.Phase.Add(Rng.FRandRange(0.f, 2.f * PI));
-			Vis.BornTime.Add(-100.f);
-			Pool->AddInstance(FTransform(FQuat::Identity, Vis.Base.Last(), FVector::ZeroVector));
-		}
-		Vis.Shown = FMath::Min(Econ->GetState().Owned[Tier], TKLook::PoolPerTier); // loaded save: no pop-in storm
-
-		TierLights[Tier]->SetLightColor(TKEcon::Tier(Tier).Color);
-		TierLights[Tier]->SetRelativeLocation(Anchor + FVector(-300.f, 0.f, 200.f));
-	}
-
-	MakePool(SnowPool, SphereMesh, TKLook::SnowCount, false)->SetMaterial(0, MakeColor(FLinearColor(0.55f, 0.85f, 1.f)));
-	MakePool(BubblePool, SphereMesh, TKLook::BubbleCount, false)->SetMaterial(0, MakeColor(FLinearColor(0.7f, 0.95f, 1.f)));
-	FRandomStream SnowRng(7);
-	Snow.SetNum(TKLook::SnowCount);
-	for (FTKMote& M : Snow)
-	{
-		M.Offset = FVector(SnowRng.FRandRange(-500.f, 600.f), SnowRng.FRandRange(-1500.f, 1500.f), SnowRng.FRandRange(-900.f, 900.f));
-		M.Speed = SnowRng.FRandRange(15.f, 45.f);
-		M.Phase = SnowRng.FRandRange(0.f, 2.f * PI);
-		M.Scale = SnowRng.FRandRange(0.025f, 0.06f);
-	}
-	Bubbles.SetNum(TKLook::BubbleCount);
-
-	Heart->SetStaticMesh(SphereMesh);
-	Heart->SetMaterial(0, MakeColor(TKLook::HeartColor));
-	Heart->OnClicked.AddDynamic(this, &ATKOceanDirector::HandleHeartClicked);
-
-	Fish->SetStaticMesh(SphereMesh);
-	Fish->SetMaterial(0, MakeColor(TKLook::FishColor));
-	Fish->OnClicked.AddDynamic(this, &ATKOceanDirector::HandleFishClicked);
-	SetFishActive(false);
-
-	Wreck->SetStaticMesh(CubeMesh);
-	Wreck->SetMaterial(0, MakeColor(TKLook::WreckColor));
-	Wreck->OnClicked.AddDynamic(this, &ATKOceanDirector::HandleWreckClicked);
-	SetWreckActive(false);
+	BuildGround();
+	BuildStations();
+	BuildLandmarks();
 
 	Fog->SetVolumetricFog(true);
-	Fog->SetFogHeightFalloff(0.0002f);
-
-	const int32 Deepest = FMath::Max(0, Econ->GetDeepestTier());
-	CameraZ = -Deepest * TKLook::TierSpacing + 150.f;
+	Fog->SetFogHeightFalloff(0.0004f);
 	RefreshDrone();
 	Synth->Start();
 }
@@ -302,14 +445,156 @@ bool ATKOceanDirector::IntenseEffects() const
 	return !HUD || HUD->bIntenseEffects;
 }
 
-FVector ATKOceanDirector::TierAnchor(int32 Tier) const
+float ATKOceanDirector::GetShake() const
 {
-	return FVector(0.f, -400.f, -Tier * TKLook::TierSpacing);
+	return IntenseEffects() ? Trauma * Trauma : 0.f;
 }
 
-FVector ATKOceanDirector::HeartLocation() const
+FVector ATKOceanDirector::PlayerLocation() const
 {
-	return FVector(-200.f, -950.f, CameraZ + 120.f);
+	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	return Pawn ? Pawn->GetActorLocation() : PlayerStartTransform().GetLocation();
+}
+
+int32 ATKOceanDirector::TerminalIndex(const UPrimitiveComponent* Comp) const
+{
+	for (int32 Tier = 0; Tier < Terminals.Num(); ++Tier)
+	{
+		if (Terminals[Tier].Get() == Comp)
+		{
+			return Tier;
+		}
+	}
+	return INDEX_NONE;
+}
+
+bool ATKOceanDirector::IsTerminalVisible(int32 Tier) const
+{
+	// Unlock gradually: a station wakes once the tier before it has a creature.
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	return Econ && Econ->IsTierOpen(Tier)
+		&& (Tier == 0 || Econ->GetState().Owned[Tier - 1] > 0 || Econ->GetState().Owned[Tier] > 0);
+}
+
+float ATKOceanDirector::HighlightScale(const UPrimitiveComponent* Comp) const
+{
+	return Highlighted.Get() == Comp ? 1.08f + 0.03f * FMath::Sin(GetWorld()->GetTimeSeconds() * 8.f) : 1.f;
+}
+
+bool ATKOceanDirector::DescribeTarget(const UPrimitiveComponent* Comp, int32 BuyMode, FString& OutPrompt, FLinearColor& OutColor) const
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Comp || !Econ)
+	{
+		return false;
+	}
+	const FTKEconomyState& S = Econ->GetState();
+	if (Comp == Heart.Get())
+	{
+		OutPrompt = FString::Printf(TEXT("Herz-Qualle streicheln  ·  +%s Plankton"), *TKEcon::FormatNumber(Econ->HeartGain()));
+		OutColor = TKLook::HeartColor;
+		return true;
+	}
+	if (Comp == Fish.Get() && FishT >= 0.f)
+	{
+		OutPrompt = FString::Printf(TEXT("Goldschwarm fangen!  ·  RAUSCH x%.0f"), UTKEconomySubsystem::RauschMult);
+		OutColor = TKLook::FishColor;
+		return true;
+	}
+	if (Comp == Wreck.Get() && WreckT >= 0.f)
+	{
+		OutPrompt = TEXT("Wrack öffnen  ·  Fundstück bergen");
+		OutColor = TKLook::RelicGlow;
+		return true;
+	}
+	if (Comp == Vent.Get())
+	{
+		if (Econ->CanErupt())
+		{
+			OutPrompt = FString::Printf(TEXT("VULKAN AUSBRECHEN  ·  +%d Lava  ·  Kolonie weg, Lava bleibt"), Econ->GetLavaGainNow());
+			OutColor = TKLook::LavaGlow;
+		}
+		else
+		{
+			OutPrompt = FString::Printf(TEXT("Der Vulkan schläft  ·  erwacht bei %s Plankton (jetzt %s)"),
+				*TKEcon::FormatNumber(Econ->GetPlanktonForEruption()), *TKEcon::FormatNumber(S.LifetimeRun));
+			OutColor = TKLook::Muted;
+		}
+		return true;
+	}
+	if (Comp == Monolith.Get() && S.Eruptions > 0)
+	{
+		if (Econ->CanDrift())
+		{
+			OutPrompt = FString::Printf(TEXT("KONTINENTE VERSCHIEBEN  ·  +%d Platten  ·  Lava und Adern starten neu"), Econ->GetPlateGainNow());
+			OutColor = TKLook::PlateBlue;
+		}
+		else
+		{
+			OutPrompt = FString::Printf(TEXT("Der Monolith ruht  ·  braucht %s Lava (jetzt %s)"),
+				*TKEcon::FormatNumber(TKEcon::LavaPerPlate), *TKEcon::FormatNumber(S.Lava));
+			OutColor = TKLook::Muted;
+		}
+		return true;
+	}
+	const int32 Index = TerminalIndex(Comp);
+	if (Index == INDEX_NONE)
+	{
+		return false;
+	}
+	if (!IsTerminalVisible(Index))
+	{
+		OutPrompt = Econ->IsTierOpen(Index) ? FString(TEXT("Unbekannte Station  ·  besiedle erst die Tiefe davor")) : TKEcon::TierGateText(Index);
+		OutColor = TKLook::Muted;
+		return true;
+	}
+	const TKEcon::FTierDef& Def = TKEcon::Tier(Index);
+	const int32 Owned = S.Owned[Index];
+	const int32 Units = BuyMode > 0 ? BuyMode : FMath::Max(1, TKEcon::MaxAffordable(Index, Owned, S.Cash));
+	const double Cost = TKEcon::BulkCost(Index, Owned, Units);
+	OutPrompt = FString::Printf(TEXT("%s kaufen  x%d  ·  %s Plankton"), Def.Name, Units, *TKEcon::FormatNumber(Cost));
+	const double Prod = Econ->GetProductionPerSecond();
+	if (Cost > S.Cash && Prod > 0.0)
+	{
+		OutPrompt += FString::Printf(TEXT("  ·  in %s"), *TKEcon::FormatTime((Cost - S.Cash) / Prod));
+	}
+	OutColor = Cost <= S.Cash ? Def.Color : TKLook::Muted;
+	return true;
+}
+
+bool ATKOceanDirector::UseTarget(UPrimitiveComponent* Comp, int32 BuyMode)
+{
+	if (!Comp)
+	{
+		return false;
+	}
+	if (Comp == Heart.Get())
+	{
+		UseHeart();
+		return false;
+	}
+	if (Comp == Fish.Get())
+	{
+		UseFish();
+		return false;
+	}
+	if (Comp == Wreck.Get())
+	{
+		UseWreck();
+		return false;
+	}
+	if (Comp == Vent.Get())
+	{
+		UseVent();
+		return false;
+	}
+	if (Comp == Monolith.Get())
+	{
+		UseMonolith();
+		return false;
+	}
+	const int32 Index = TerminalIndex(Comp);
+	return Index != INDEX_NONE && UseTerminal(Index, BuyMode);
 }
 
 void ATKOceanDirector::Tick(float DeltaSeconds)
@@ -325,32 +610,27 @@ void ATKOceanDirector::Tick(float DeltaSeconds)
 		HitStopEndRealTime = 0.0;
 	}
 	const float Time = GetWorld()->GetTimeSeconds();
-	UpdateCamera(DeltaSeconds, Time);
+	Trauma = FMath::Max(0.f, Trauma - DeltaSeconds * 1.5f);
 	UpdateCreatures(Time);
+	UpdateStations(DeltaSeconds, Time);
+	UpdateKelp(Time);
 	UpdateSnow(DeltaSeconds, Time);
 	UpdateBubbles(DeltaSeconds);
+	UpdateOrbs(DeltaSeconds, Time);
 	UpdateHeart(DeltaSeconds, Time);
 	UpdateFish(DeltaSeconds, Time);
 	UpdateWreck(DeltaSeconds, Time);
+	UpdateLandmarks(Time);
 	UpdateAtmosphere(DeltaSeconds);
-	if (const ATKHUD* HUD = GetTKHUD(); HUD && HUD->SoundVolume != AppliedSoundVolume)
+	if (const ATKHUD* HUD = GetTKHUD())
 	{
-		AppliedSoundVolume = FMath::Clamp(HUD->SoundVolume, 0.f, 1.f);
-		Synth->SetVolumeMultiplier(AppliedSoundVolume * AppliedSoundVolume); // squared: feels linear to the ear
+		const float Volume = FMath::Clamp(HUD->SoundVolume, 0.f, 1.f);
+		if (Volume != AppliedSoundVolume)
+		{
+			AppliedSoundVolume = Volume;
+			Synth->SetVolumeMultiplier(Volume * Volume); // squared: feels linear to the ear
+		}
 	}
-}
-
-void ATKOceanDirector::UpdateCamera(float Dt, float Time)
-{
-	const UTKEconomySubsystem* Econ = GetEconomy();
-	const int32 Deepest = Econ ? FMath::Max(0, Econ->GetDeepestTier()) : 0;
-	const float TargetZ = -Deepest * TKLook::TierSpacing + 150.f;
-	CameraZ = FMath::FInterpTo(CameraZ, TargetZ, Dt, TKLook::CameraFollow);
-
-	Trauma = FMath::Max(0.f, Trauma - Dt * 1.5f);
-	const float Shake = IntenseEffects() ? Trauma * Trauma * TKLook::ShakeAmplitude : 0.f;
-	const FVector Offset(0.f, Shake * FMath::PerlinNoise1D(Time * 25.f), Shake * FMath::PerlinNoise1D(Time * 25.f + 100.f));
-	Camera->SetWorldLocationAndRotation(FVector(TKLook::CameraX, 0.f, CameraZ) + Offset, FRotator::ZeroRotator);
 }
 
 void ATKOceanDirector::UpdateCreatures(float Time)
@@ -383,8 +663,8 @@ void ATKOceanDirector::UpdateCreatures(float Time)
 				switch (Tier)
 				{
 				case 0: // krill: darting cones
-					Pos += FVector(0.f, 60.f * FMath::Sin(Time * 1.3f + Ph), 18.f * FMath::Sin(Time * 2.1f + Ph));
-					Rot = FRotator(0.f, 0.f, FMath::Cos(Time * 1.3f + Ph) > 0.f ? -90.f : 90.f);
+					Pos += FVector(40.f * FMath::Cos(Time * 1.3f + Ph), 60.f * FMath::Sin(Time * 1.3f + Ph), 18.f * FMath::Sin(Time * 2.1f + Ph));
+					Rot = FRotator(-90.f, Time * 74.f + Ph * 57.f, 0.f);
 					Scale = FVector(0.18f, 0.18f, 0.35f);
 					break;
 				case 1: // jellyfish: pulsing bells drifting up and down
@@ -401,18 +681,18 @@ void ATKOceanDirector::UpdateCreatures(float Time)
 					Rot = FRotator(180.f, Time * 120.f + Ph * 57.f, 0.f);
 					Scale = FVector(0.35f, 0.35f, 0.7f);
 					break;
-				default: // cathedrals: tall swaying spires
+				default: // cathedrals and deeper: tall spires and slow swaying giants
 				{
 					const float Height = 1.5f + FMath::Fmod(Ph * 7.f, 2.f);
-					Pos.Z += Height * 50.f;
-					Rot = FRotator(0.f, 0.f, 2.f * FMath::Sin(Time * 0.7f + Ph));
-					Scale = FVector(0.5f, 0.5f, Height);
+					Pos.Z += Tier == 4 ? Height * 50.f : 30.f * FMath::Sin(Time * 0.4f + Ph);
+					Rot = FRotator(0.f, Time * 6.f + Ph * 57.f, 2.f * FMath::Sin(Time * 0.7f + Ph));
+					Scale = Tier == 4 ? FVector(0.5f, 0.5f, Height) : FVector(0.6f + 0.1f * Tier);
 					break;
 				}
 				}
 				T = FTransform(Rot, Pos, Scale * FMath::Max(0.f, Pop));
 			}
-			Pool->UpdateInstanceTransform(i, T, false, false, true);
+			Pool->UpdateInstanceTransform(i, T, true, false, true);
 		}
 		Pool->MarkRenderStateDirty();
 
@@ -421,31 +701,103 @@ void ATKOceanDirector::UpdateCreatures(float Time)
 	}
 }
 
+void ATKOceanDirector::UpdateStations(float Dt, float Time)
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ)
+	{
+		return;
+	}
+	const FVector Player = PlayerLocation();
+	SignTimer -= Dt;
+	const bool bRefreshText = SignTimer <= 0.f;
+	if (bRefreshText)
+	{
+		SignTimer = TKLook::SignRefresh;
+	}
+	const FTKEconomyState& S = Econ->GetState();
+	for (int32 Index = 0; Index < TKEcon::NumTiers; ++Index)
+	{
+		const TKEcon::FTierDef& Def = TKEcon::Tier(Index);
+		const bool bVisible = IsTerminalVisible(Index);
+		const double Cost = TKEcon::NextCost(Index, S.Owned[Index]);
+		const bool bAffordable = bVisible && Cost <= S.Cash;
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(Time * 3.f + Index);
+		Terminals[Index]->SetWorldScale3D(FVector(0.45f, 1.1f, 0.9f) * HighlightScale(Terminals[Index]));
+		if (UMaterialInstanceDynamic* Mid = TerminalMids[Index])
+		{
+			Mid->SetVectorParameterValue(TEXT("Color"), bVisible ? Def.Color : TKLook::Dark);
+			Mid->SetScalarParameterValue(TEXT("Glow"), !bVisible ? 0.f : bAffordable ? 4.f + 4.f * Pulse : 1.f);
+		}
+
+		UTextRenderComponent* Sign = Signs[Index];
+		Sign->SetWorldRotation(FRotator(0.f, (Player - Sign->GetComponentLocation()).Rotation().Yaw, 0.f)); // billboard
+		if (bRefreshText)
+		{
+			FString Text;
+			FLinearColor Color = TKLook::Muted;
+			if (!Econ->IsTierOpen(Index))
+			{
+				Text = TEXT("GESPERRT");
+			}
+			else if (!bVisible)
+			{
+				Text = TEXT("? ? ?");
+			}
+			else
+			{
+				Text = FString::Printf(TEXT("%s\n%d  ·  %s"), *FString(Def.Name).ToUpper(), S.Owned[Index], *TKEcon::FormatNumber(Cost));
+				Color = bAffordable ? Def.Color : Def.Color * 0.55f;
+			}
+			Sign->SetText(FText::FromString(Text));
+			Sign->SetTextRenderColor(Color.ToFColor(true));
+		}
+	}
+}
+
+void ATKOceanDirector::UpdateKelp(float Time)
+{
+	for (int32 i = 0; i < Kelp.Num(); ++i)
+	{
+		const FTKKelp& K = Kelp[i];
+		// Cylinder pivot is its center: lift by half the height so the stalk stands on the floor.
+		const FRotator Rot(6.f * FMath::Sin(Time * 0.8f + K.Phase), 0.f, 4.f * FMath::Sin(Time * 0.6f + K.Phase * 1.7f));
+		const FVector Pos = K.Base + Rot.RotateVector(FVector(0.f, 0.f, K.Height * 50.f));
+		KelpPool->UpdateInstanceTransform(i, FTransform(Rot, Pos, FVector(0.12f, 0.12f, K.Height)), true, false, true);
+	}
+	KelpPool->MarkRenderStateDirty();
+}
+
 void ATKOceanDirector::UpdateSnow(float Dt, float Time)
 {
+	const FVector Center = PlayerLocation();
 	for (int32 i = 0; i < Snow.Num(); ++i)
 	{
 		FTKMote& M = Snow[i];
 		M.Offset.Z -= M.Speed * Dt;
 		M.Offset.Y += 8.f * FMath::Sin(Time * 0.5f + M.Phase) * Dt;
-		if (M.Offset.Z < -900.f)
+		if (M.Offset.Z < 0.f)
 		{
-			M.Offset.Z += 1800.f; // wrap: endless plankton snow around the camera
+			M.Offset.Z += 1400.f; // wrap: endless plankton snow around the diver
 		}
-		const FVector Pos(M.Offset.X, M.Offset.Y, CameraZ + M.Offset.Z);
-		SnowPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Pos, FVector(M.Scale)), false, false, true);
+		const FVector Pos(Center.X + M.Offset.X, Center.Y + M.Offset.Y, M.Offset.Z);
+		SnowPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Pos, FVector(M.Scale)), true, false, true);
 	}
 	SnowPool->MarkRenderStateDirty();
 }
 
 void ATKOceanDirector::SpawnBubbles(const FVector& At, int32 Count, float Spread)
 {
+	if (Bubbles.Num() == 0)
+	{
+		return;
+	}
 	for (int32 n = 0; n < Count; ++n)
 	{
 		FTKBubble& B = Bubbles[NextBubble];
-		NextBubble = (NextBubble + 1) % Bubbles.Num(); // ring buffer: oldest bubble is recycled
+		NextBubble = (NextBubble + 1) % Bubbles.Num(); // ring buffer: the oldest bubble is recycled
 		B.Pos = At + FMath::VRand() * FMath::FRandRange(0.f, Spread);
-		B.Vel = FVector(FMath::FRandRange(-20.f, 20.f), FMath::FRandRange(-60.f, 60.f), FMath::FRandRange(80.f, 180.f));
+		B.Vel = FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(80.f, 180.f));
 		B.Age = 0.f;
 		B.Life = FMath::FRandRange(1.2f, 2.4f);
 		B.Scale = FMath::FRandRange(0.05f, 0.13f);
@@ -475,19 +827,70 @@ void ATKOceanDirector::UpdateBubbles(float Dt)
 				Scale = B.Scale * In * Out;
 			}
 		}
-		BubblePool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, B.Pos, FVector(Scale)), false, false, true);
+		BubblePool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, B.Pos, FVector(Scale)), true, false, true);
 	}
 	BubblePool->MarkRenderStateDirty();
+}
+
+void ATKOceanDirector::UpdateOrbs(float Dt, float Time)
+{
+	// Plankton clouds: a reason to walk around. Swim through one for a few seconds of production.
+	UTKEconomySubsystem* Econ = GetEconomy();
+	const FVector Player = PlayerLocation();
+	OrbTimer -= Dt;
+	for (int32 i = 0; i < Orbs.Num(); ++i)
+	{
+		FTKOrb& O = Orbs[i];
+		if (!O.bActive && OrbTimer <= 0.f)
+		{
+			OrbTimer = FMath::FRandRange(1.5f, 3.5f);
+			const float A = FMath::FRandRange(0.f, 2.f * PI);
+			const float R = FMath::FRandRange(500.f, 1400.f);
+			const FVector Flat = FVector(Player.X + R * FMath::Cos(A), Player.Y + R * FMath::Sin(A), 0.f).GetClampedToMaxSize2D(5000.f); // inside the cliffs
+			O.Pos = FVector(Flat.X, Flat.Y, FMath::FRandRange(70.f, 170.f));
+			O.Phase = FMath::FRandRange(0.f, 2.f * PI);
+			O.Born = Time;
+			O.bActive = true;
+		}
+		const FVector Pos = O.Pos + FVector(0.f, 0.f, 18.f * FMath::Sin(Time * 1.6f + O.Phase));
+		float Scale = 0.f;
+		if (O.bActive)
+		{
+			if (FVector::Dist2D(Pos, Player) > 2600.f)
+			{
+				O.bActive = false; // left behind: respawns near the diver
+			}
+			else if (Econ && FVector::Dist(Pos, Player) < TKLook::OrbPickupRadius)
+			{
+				O.bActive = false;
+				const double Now = FPlatformTime::Seconds();
+				OrbStreak = (Now - LastOrbTime < 4.0) ? OrbStreak + 1 : 0;
+				LastOrbTime = Now;
+				const double Gain = Econ->CollectOrb();
+				Synth->PlayBuy(1, OrbStreak); // rising pitch for a chain of clouds
+				SpawnBubbles(Pos, 10, 50.f);
+				Popup(Pos + FVector(0.f, 0.f, 60.f), TEXT("+") + TKEcon::FormatNumber(Gain), TKLook::OrbColor);
+			}
+			else
+			{
+				const float Grow = FMath::Clamp((Time - O.Born) / 0.6f, 0.f, 1.f);
+				Scale = (0.22f + 0.04f * FMath::Sin(Time * 5.f + O.Phase)) * Grow;
+			}
+		}
+		OrbPool->UpdateInstanceTransform(i, FTransform(FQuat::Identity, Pos, FVector(Scale)), true, false, true);
+	}
+	OrbPool->MarkRenderStateDirty();
 }
 
 void ATKOceanDirector::UpdateHeart(float Dt, float Time)
 {
 	HeartPunch = FMath::Max(0.f, HeartPunch - Dt * 5.f);
 	HeartGlow = FMath::Max(0.f, HeartGlow - Dt * 3.f);
-	const float Beat = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.2f)), 8.f); // short "lub" each cycle
+	const float Beat = FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.2f)), 8.f); // a short "lub" each cycle
 	const float Squash = HeartPunch * HeartPunch;
-	Heart->SetWorldLocation(HeartLocation());
-	Heart->SetWorldScale3D(FVector(1.2f + 0.25f * Squash + 0.08f * Beat, 1.2f + 0.25f * Squash + 0.08f * Beat, 1.2f - 0.3f * Squash + 0.05f * Beat));
+	const float S = 1.6f * HighlightScale(Heart);
+	Heart->SetWorldLocation(HeartLocation() + FVector(0.f, 0.f, 15.f * FMath::Sin(Time * 0.9f)));
+	Heart->SetWorldScale3D(FVector(S + 0.3f * Squash + 0.1f * Beat, S + 0.3f * Squash + 0.1f * Beat, S - 0.35f * Squash + 0.06f * Beat));
 	HeartLight->SetIntensity(TKLook::HeartCandela * (0.7f + 0.3f * Beat + 2.f * HeartGlow));
 }
 
@@ -521,16 +924,18 @@ void ATKOceanDirector::UpdateFish(float Dt, float Time)
 		SetFishActive(false); // escaped
 		return;
 	}
-	const FVector Pos(-100.f, FMath::Lerp(-1700.f, 700.f, FishT), CameraZ - 150.f + 120.f * FMath::Sin(FishT * 2.f * PI * 1.5f));
-	Fish->SetWorldLocationAndRotation(Pos, FRotator(0.f, 90.f + 15.f * FMath::Sin(Time * 12.f), 0.f));
-	Fish->SetWorldScale3D(FVector(0.55f, 0.22f, 0.22f));
+	// A wide lap around the plaza at head height, so it passes the diver.
+	const float A = FishT * 1.5f * 2.f * PI;
+	const FVector Pos(900.f * FMath::Cos(A), 900.f * FMath::Sin(A), 170.f + 60.f * FMath::Sin(FishT * 4.f * PI));
+	Fish->SetWorldLocationAndRotation(Pos, FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f + 15.f * FMath::Sin(Time * 12.f), 0.f));
+	Fish->SetWorldScale3D(FVector(0.7f, 0.28f, 0.28f) * HighlightScale(Fish));
 	if (!Fish->IsVisible())
 	{
 		Fish->SetVisibility(true, true);
-		Fish->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Fish->SetCollisionEnabled(ECollisionEnabled::QueryOnly); // the crosshair hits it, the diver passes through
 	}
 	FishLight->SetIntensity(TKLook::FishCandela * (0.8f + 0.2f * FMath::Sin(Time * 9.f)));
-	if (FMath::FRand() < Dt * 6.f)
+	if (FMath::FRand() < Dt * 8.f)
 	{
 		SpawnBubbles(Pos, 1, 10.f); // trail
 	}
@@ -541,7 +946,10 @@ void ATKOceanDirector::SetWreckActive(bool bActive)
 	Wreck->SetVisibility(false, true); // shown by UpdateWreck after its first move
 	Wreck->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	WreckT = bActive ? 0.f : -1.f;
-	WreckY = FMath::FRandRange(-500.f, 500.f);
+	// Lands between two stations, somewhere you have to walk to.
+	const float Angle = FMath::DegreesToRadians(135.f - 45.f * FMath::RandRange(0, TKEcon::NumTiers - 1) + 22.5f);
+	const float R = FMath::FRandRange(900.f, 2800.f);
+	WreckSpot = FVector(R * FMath::Cos(Angle), R * FMath::Sin(Angle), 45.f);
 }
 
 void ATKOceanDirector::UpdateWreck(float Dt, float Time)
@@ -554,45 +962,94 @@ void ATKOceanDirector::UpdateWreck(float Dt, float Time)
 			WreckCountdown -= Dt;
 			if (WreckCountdown <= 0.f)
 			{
-				WreckCountdown = FMath::FRandRange(90.f, 150.f); // only if this one sinks unopened
+				WreckCountdown = FMath::FRandRange(90.f, 150.f);
 				SetWreckActive(true);
+				Popup(PlayerLocation() + FVector(0.f, 0.f, 200.f), TEXT("Ein Wrack sinkt herab!"), TKLook::RelicGlow, 1.4f);
 			}
 		}
 		return;
 	}
-	WreckT += Dt / TKLook::WreckSinkSeconds;
-	if (WreckT >= 1.f)
+	const bool bSinking = WreckT < 1.f;
+	WreckT += Dt / (bSinking ? TKLook::WreckSinkSeconds : TKLook::WreckRestSeconds);
+	if (WreckT >= 2.f)
 	{
-		SetWreckActive(false); // sank into the dark
+		SetWreckActive(false); // buried by the silt
 		return;
 	}
-	// A treasure crate tumbles slowly down through the view, swaying in the current.
-	const FVector Pos(-50.f, WreckY + 80.f * FMath::Sin(Time * 0.9f), CameraZ + FMath::Lerp(650.f, -650.f, WreckT));
-	Wreck->SetWorldLocationAndRotation(Pos, FRotator(12.f * FMath::Sin(Time * 1.3f), Time * 20.f, 18.f * FMath::Sin(Time * 0.7f)));
-	Wreck->SetWorldScale3D(FVector(0.9f, 0.6f, 0.55f));
+	// A treasure crate tumbles down from the dark, then rests glowing on the floor.
+	const float Sink = FMath::Min(WreckT, 1.f);
+	const float Ease = 1.f - FMath::Square(1.f - Sink);
+	const FVector Pos = WreckSpot + FVector(0.f, 60.f * (1.f - Sink) * FMath::Sin(Time * 0.9f), FMath::Lerp(1800.f, 0.f, Ease));
+	const FRotator Rot = bSinking ? FRotator(12.f * FMath::Sin(Time * 1.3f), Time * 20.f, 18.f * FMath::Sin(Time * 0.7f)) : FRotator(4.f, 30.f, -6.f);
+	Wreck->SetWorldLocationAndRotation(Pos, Rot);
+	Wreck->SetWorldScale3D(FVector(1.2f, 0.8f, 0.7f) * HighlightScale(Wreck));
 	if (!Wreck->IsVisible())
 	{
 		Wreck->SetVisibility(true, true);
 		Wreck->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
 	WreckLight->SetIntensity(TKLook::WreckCandela * (0.6f + 0.4f * FMath::Sin(Time * 3.f)));
-	if (FMath::FRand() < Dt * 3.f)
+	if (FMath::FRand() < Dt * (bSinking ? 4.f : 2.f))
 	{
-		SpawnBubbles(Pos, 1, 30.f);
+		SpawnBubbles(Pos, 1, 40.f); // beacon: a column of bubbles shows where it lies
 	}
+}
+
+void ATKOceanDirector::UpdateLandmarks(float Time)
+{
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ)
+	{
+		return;
+	}
+	const FTKEconomyState& S = Econ->GetState();
+	const FVector Player = PlayerLocation();
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(Time * 2.5f);
+
+	// Volcano: the vent glows brighter as the run nears the eruption, then throbs when ready.
+	const bool bCanErupt = Econ->CanErupt();
+	const float Ready = bCanErupt ? 1.f : FMath::Clamp(static_cast<float>(S.LifetimeRun / FMath::Max(1.0, Econ->GetPlanktonForEruption())), 0.f, 1.f);
+	Vent->SetWorldScale3D(FVector(1.6f, 1.6f, 1.8f) * HighlightScale(Vent));
+	if (VentMid)
+	{
+		VentMid->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(TKLook::Basalt, TKLook::LavaGlow, 0.25f + 0.75f * Ready));
+		VentMid->SetScalarParameterValue(TEXT("Glow"), bCanErupt ? 6.f + 6.f * Pulse : 4.f * Ready);
+	}
+	VentLight->SetIntensity((bCanErupt ? 900.f + 600.f * Pulse : 700.f * Ready) + 40.f);
+	CraterLight->SetIntensity(300.f + 1500.f * Ready * (bCanErupt ? 0.7f + 0.3f * Pulse : 1.f));
+	VentSign->SetWorldRotation(FRotator(0.f, (Player - VentSign->GetComponentLocation()).Rotation().Yaw, 0.f));
+	VentSign->SetText(FText::FromString(bCanErupt ? FString::Printf(TEXT("VULKAN\n+%d LAVA"), Econ->GetLavaGainNow()) : FString::Printf(TEXT("VULKAN\n%d%%"), FMath::FloorToInt(Ready * 100.f))));
+	VentSign->SetTextRenderColor((bCanErupt ? TKLook::LavaGlow : TKLook::Muted).ToFColor(true));
+
+	// Monolith: wakes after the first eruption, shines ice blue when a drift is possible.
+	const bool bMonolithAwake = S.Eruptions > 0;
+	const bool bCanDrift = Econ->CanDrift();
+	Monolith->SetWorldScale3D(FVector(2.2f, 2.2f, 8.f) * (bMonolithAwake ? HighlightScale(Monolith) : 1.f));
+	if (MonolithMid)
+	{
+		MonolithMid->SetVectorParameterValue(TEXT("Color"), bMonolithAwake ? TKLook::PlateBlue * 0.5f : TKLook::Basalt);
+		MonolithMid->SetScalarParameterValue(TEXT("Glow"), bCanDrift ? 5.f + 5.f * Pulse : bMonolithAwake ? 0.6f : 0.f);
+	}
+	MonolithLight->SetIntensity(bCanDrift ? 900.f + 500.f * Pulse : bMonolithAwake ? 120.f : 0.f);
+	MonolithSign->SetVisibility(bMonolithAwake);
+	MonolithSign->SetWorldRotation(FRotator(0.f, (Player - MonolithSign->GetComponentLocation()).Rotation().Yaw, 0.f));
+	MonolithSign->SetText(FText::FromString(bCanDrift ? FString::Printf(TEXT("MONOLITH\n+%d PLATTEN"), Econ->GetPlateGainNow()) : FString(TEXT("MONOLITH"))));
+	MonolithSign->SetTextRenderColor((bCanDrift ? TKLook::PlateBlue : TKLook::Muted).ToFColor(true));
 }
 
 void ATKOceanDirector::UpdateAtmosphere(float Dt)
 {
 	FogFlash = FMath::Max(0.f, FogFlash - Dt * 0.6f);
-	const float Depth01 = FMath::Clamp(-CameraZ / (TKLook::TierSpacing * (TKEcon::NumTiers - 1)), 0.f, 1.f);
+	const UTKEconomySubsystem* Econ = GetEconomy();
+	const int32 Deepest = Econ ? FMath::Max(0, Econ->GetDeepestTier()) : 0;
+	const float Depth01 = Deepest / static_cast<float>(TKEcon::NumTiers - 1); // the colony grows deeper, the water darker
 	FLinearColor Water = FMath::Lerp(TKLook::WaterTop, TKLook::WaterDeep, Depth01);
 	Water = FMath::Lerp(Water, TKLook::LavaGlow, FogFlash * 0.6f);
 	Fog->SetFogInscatteringColor(Water);
-	Fog->SetFogDensity(FMath::Lerp(0.02f, 0.05f, Depth01));
+	Fog->SetFogDensity(FMath::Lerp(0.03f, 0.05f, Depth01));
 	Sun->SetIntensity(FMath::Lerp(TKLook::SunLuxTop, TKLook::SunLuxDeep, Depth01));
 	Sun->SetLightColor(FMath::Lerp(FLinearColor(0.5f, 0.9f, 1.f), FLinearColor(0.2f, 0.3f, 0.8f), Depth01));
-	Camera->PostProcessSettings.SceneFringeIntensity = IntenseEffects() ? 4.f * FogFlash : 0.f;
+	PostFX->Settings.SceneFringeIntensity = IntenseEffects() ? 4.f * FogFlash : 0.f;
 }
 
 void ATKOceanDirector::Popup(const FVector& At, const FString& Text, const FLinearColor& Color, float Scale)
@@ -614,6 +1071,84 @@ void ATKOceanDirector::RefreshDrone()
 	Synth->SetDroneLayers(Econ ? Econ->GetDeepestTier() + 2 : 1); // a base hum even before the first buy
 }
 
+void ATKOceanDirector::UseHeart()
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ)
+	{
+		return;
+	}
+	const double Gain = Econ->ClickHeart();
+	Synth->PlayHeart();
+	HeartPunch = 1.f;
+	HeartGlow = 1.f;
+	SpawnBubbles(Heart->GetComponentLocation(), 5, 80.f);
+	Popup(Heart->GetComponentLocation() + FVector(0.f, 0.f, 120.f), TEXT("+") + TKEcon::FormatNumber(Gain), TKLook::HeartColor);
+}
+
+bool ATKOceanDirector::UseTerminal(int32 Tier, int32 BuyMode)
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || !IsTerminalVisible(Tier))
+	{
+		return false;
+	}
+	if (Econ->Buy(Tier, BuyMode) <= 0)
+	{
+		Popup(Terminals[Tier]->GetComponentLocation() + FVector(0.f, 0.f, 90.f), TEXT("Zu wenig Plankton"), TKLook::Muted, 0.8f);
+		return false; // holding the button would only repeat the complaint
+	}
+	return true; // effects run in HandlePurchased
+}
+
+void ATKOceanDirector::UseFish()
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || FishT < 0.f)
+	{
+		return;
+	}
+	const FVector At = Fish->GetComponentLocation();
+	const double Gain = Econ->CatchSwarm();
+	SetFishActive(false);
+	if (Gain <= 0.0)
+	{
+		return;
+	}
+	Synth->PlaySwarm();
+	AddTrauma(0.2f);
+	SpawnBubbles(At, 20, 120.f);
+	Popup(At, FString::Printf(TEXT("RAUSCH x%.0f!"), UTKEconomySubsystem::RauschMult), TKLook::FishColor, 1.8f);
+	Popup(At + FVector(0.f, 0.f, -80.f), TEXT("+") + TKEcon::FormatNumber(Gain), TKLook::FishColor);
+}
+
+void ATKOceanDirector::UseWreck()
+{
+	UTKEconomySubsystem* Econ = GetEconomy();
+	if (!Econ || WreckT < 0.f)
+	{
+		return;
+	}
+	Econ->OpenWreck(); // effects run in HandleRelicFound, which reads the wreck's position: hide it after
+	SetWreckActive(false);
+}
+
+void ATKOceanDirector::UseVent()
+{
+	if (UTKEconomySubsystem* Econ = GetEconomy(); Econ && Econ->CanErupt())
+	{
+		Econ->Erupt(); // effects run in HandleEruption
+	}
+}
+
+void ATKOceanDirector::UseMonolith()
+{
+	if (UTKEconomySubsystem* Econ = GetEconomy(); Econ && Econ->GetState().Eruptions > 0 && Econ->CanDrift())
+	{
+		Econ->Drift(); // effects run in HandleDrift
+	}
+}
+
 void ATKOceanDirector::HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTier)
 {
 	const double Now = FPlatformTime::Seconds();
@@ -621,18 +1156,19 @@ void ATKOceanDirector::HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTie
 	LastBuyTime = Now;
 	Synth->PlayBuy(Tier, BuyStreak);
 
-	// Instance index Count-1 is not born yet this frame; use the newest visible slot instead.
+	// The newest creatures are not born yet this frame; aim at the slot they will fill.
 	const FTKTierVisual& Vis = TierVisuals[Tier];
 	const int32 Slot = FMath::Clamp(FMath::Min(Vis.Shown + Count, TKLook::PoolPerTier) - 1, 0, TKLook::PoolPerTier - 1);
-	const FVector At = Vis.Base[Slot];
-	SpawnBubbles(At, FMath::Clamp(3 + Count, 4, 14), 40.f);
-	Popup(At, FString::Printf(TEXT("+%d"), Count), TKEcon::Tier(Tier).Color);
+	SpawnBubbles(Vis.Base[Slot], FMath::Clamp(3 + Count, 4, 14), 40.f);
+	const FVector Console = Terminals[Tier]->GetComponentLocation();
+	SpawnBubbles(Console, 4, 30.f);
+	Popup(Console + FVector(0.f, 0.f, 110.f), FString::Printf(TEXT("+%d %s"), Count, TKEcon::Tier(Tier).Name), TKEcon::Tier(Tier).Color);
 
 	if (bFirstOfTier)
 	{
 		Synth->PlayWhalePing();
 		AddTrauma(0.3f);
-		Popup(TierAnchor(Tier) + FVector(0.f, 0.f, 250.f), FString::Printf(TEXT("Neue Tiefe: %s"), TKEcon::Tier(Tier).Name), TKEcon::Tier(Tier).Color, 1.6f);
+		Popup(StationAnchor(Tier) + FVector(0.f, 0.f, 420.f), FString::Printf(TEXT("Neue Tiefe: %s"), TKEcon::Tier(Tier).Name), TKEcon::Tier(Tier).Color, 1.6f);
 		RefreshDrone();
 	}
 }
@@ -640,8 +1176,8 @@ void ATKOceanDirector::HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTie
 void ATKOceanDirector::HandleUpgrade(int32 UpgradeId)
 {
 	Synth->PlayUpgrade();
-	Popup(HeartLocation() + FVector(0.f, 250.f, 150.f), FString::Printf(TEXT("%s!"), UpgradeId < 0 ? TEXT("Lava-Ader") : TKEcon::Upgrade(UpgradeId).Name), FLinearColor(0.5f, 1.f, 1.f), 1.3f);
-	SpawnBubbles(HeartLocation(), 12, 80.f);
+	Popup(PlayerLocation() + FVector(0.f, 0.f, 120.f), FString::Printf(TEXT("%s!"), UpgradeId < 0 ? TEXT("Lava-Ader") : TKEcon::Upgrade(UpgradeId).Name), FLinearColor(0.5f, 1.f, 1.f), 1.3f);
+	SpawnBubbles(Heart->GetComponentLocation(), 12, 80.f);
 	if (ATKHUD* HUD = GetTKHUD())
 	{
 		HUD->Flash(FLinearColor(0.3f, 0.9f, 1.f), 0.15f);
@@ -652,6 +1188,7 @@ void ATKOceanDirector::HandleEruption(int32 LavaGained)
 {
 	Synth->PlayEruption();
 	WreckCountdown = FMath::FRandRange(120.f, 240.f); // the new run's wreck comes a few minutes in
+	SetWreckActive(false);
 	if (const UTKEconomySubsystem* Econ = GetEconomy(); Econ && !Econ->HasUpgrade(TKEcon::Up_CurrentNet))
 	{
 		SetFishActive(false); // swarm upgrade lost (kept with Strömungs-Gedächtnis)
@@ -667,16 +1204,17 @@ void ATKOceanDirector::HandleEruption(int32 LavaGained)
 	{
 		HUD->Flash(TKLook::LavaGlow, 0.8f);
 	}
+	SpawnBubbles(VentLocation() + FVector(0.f, 0.f, 200.f), 40, 300.f);
 	for (int32 Tier = 0; Tier < TKEcon::NumTiers; ++Tier)
 	{
 		if (TierVisuals[Tier].Shown > 0)
 		{
-			SpawnBubbles(TierAnchor(Tier), 18, 500.f);
+			SpawnBubbles(StationAnchor(Tier) + FVector(0.f, 0.f, 200.f), 10, 400.f);
 		}
 	}
 	if (LavaGained > 0) // 0 = called by HandleDrift, which shows its own text
 	{
-		Popup(HeartLocation() + FVector(0.f, 400.f, 100.f), FString::Printf(TEXT("VULKAN! +%d Lava"), LavaGained), TKLook::LavaGlow, 2.2f);
+		Popup(PlayerLocation() + FVector(0.f, 0.f, 160.f), FString::Printf(TEXT("VULKAN! +%d Lava"), LavaGained), TKLook::LavaGlow, 2.2f);
 	}
 	RefreshDrone();
 }
@@ -689,7 +1227,7 @@ void ATKOceanDirector::HandleDrift(int32 PlatesGained)
 	{
 		HUD->Flash(FLinearColor(0.4f, 0.8f, 1.f), 0.9f);
 	}
-	Popup(HeartLocation() + FVector(0.f, 400.f, -60.f), FString::Printf(TEXT("KONTINENTALDRIFT! +%d Platten"), PlatesGained), FLinearColor(0.5f, 0.85f, 1.f), 2.4f);
+	Popup(PlayerLocation() + FVector(0.f, 0.f, 100.f), FString::Printf(TEXT("KONTINENTALDRIFT! +%d Platten"), PlatesGained), TKLook::PlateBlue, 2.4f);
 }
 
 void ATKOceanDirector::HandleReset()
@@ -711,54 +1249,6 @@ void ATKOceanDirector::HandleRelicFound(int32 RelicId)
 		HUD->Flash(TKLook::RelicGlow, 0.35f);
 	}
 	const TKEcon::FRelicDef& Def = TKEcon::Relic(RelicId);
-	Popup(At, FString::Printf(TEXT("FUND: %s"), Def.Name), TKLook::RelicGlow, 1.8f);
-	Popup(At + FVector(0.f, 0.f, -90.f), Def.Desc, TKLook::RelicGlow);
-}
-
-void ATKOceanDirector::HandleWreckClicked(UPrimitiveComponent* /*TouchedComponent*/, FKey /*ButtonPressed*/)
-{
-	UTKEconomySubsystem* Econ = GetEconomy();
-	if (!Econ || WreckT < 0.f)
-	{
-		return;
-	}
-	Econ->OpenWreck(); // effects run in HandleRelicFound
-	SetWreckActive(false);
-}
-
-void ATKOceanDirector::HandleHeartClicked(UPrimitiveComponent* /*TouchedComponent*/, FKey /*ButtonPressed*/)
-{
-	UTKEconomySubsystem* Econ = GetEconomy();
-	if (!Econ)
-	{
-		return;
-	}
-	const double Gain = Econ->ClickHeart();
-	Synth->PlayHeart();
-	HeartPunch = 1.f;
-	HeartGlow = 1.f;
-	SpawnBubbles(HeartLocation(), 5, 60.f);
-	Popup(HeartLocation() + FVector(0.f, 0.f, 90.f), TEXT("+") + TKEcon::FormatNumber(Gain), TKLook::HeartColor);
-}
-
-void ATKOceanDirector::HandleFishClicked(UPrimitiveComponent* /*TouchedComponent*/, FKey /*ButtonPressed*/)
-{
-	UTKEconomySubsystem* Econ = GetEconomy();
-	if (!Econ || FishT < 0.f)
-	{
-		return;
-	}
-	const FVector At = Fish->GetComponentLocation();
-	const double Gain = Econ->CatchSwarm();
-	if (Gain <= 0.0)
-	{
-		SetFishActive(false);
-		return;
-	}
-	SetFishActive(false);
-	Synth->PlaySwarm();
-	AddTrauma(0.2f);
-	SpawnBubbles(At, 20, 120.f);
-	Popup(At, FString::Printf(TEXT("RAUSCH x%.0f!"), UTKEconomySubsystem::RauschMult), TKLook::FishColor, 1.8f);
-	Popup(At + FVector(0.f, 0.f, -80.f), TEXT("+") + TKEcon::FormatNumber(Gain), TKLook::FishColor);
+	Popup(At + FVector(0.f, 0.f, 150.f), FString::Printf(TEXT("FUND: %s"), Def.Name), TKLook::RelicGlow, 1.8f);
+	Popup(At + FVector(0.f, 0.f, 60.f), Def.Desc, TKLook::RelicGlow);
 }

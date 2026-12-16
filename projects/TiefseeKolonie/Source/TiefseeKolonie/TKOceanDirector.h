@@ -2,19 +2,19 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "InputCoreTypes.h"
 #include "TKOceanDirector.generated.h"
 
-class UCameraComponent;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
+class UPostProcessComponent;
 class UPrimitiveComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UTextRenderComponent;
 class ATKHUD;
 class UTKEconomySubsystem;
 class UTKSynth;
@@ -30,7 +30,7 @@ struct FTKTierVisual
 
 struct FTKMote
 {
-	FVector Offset = FVector::ZeroVector; // relative to the camera depth
+	FVector Offset = FVector::ZeroVector; // XY relative to the player, Z absolute
 	float Speed = 30.f;
 	float Phase = 0.f;
 	float Scale = 0.04f;
@@ -46,10 +46,27 @@ struct FTKBubble
 	bool bActive = false;
 };
 
+struct FTKKelp
+{
+	FVector Base = FVector::ZeroVector;
+	float Height = 4.f;
+	float Phase = 0.f;
+};
+
+struct FTKOrb
+{
+	FVector Pos = FVector::ZeroVector;
+	float Phase = 0.f;
+	float Born = -100.f;
+	bool bActive = false;
+};
+
 /**
- * Builds and animates the whole deep-sea scene from engine basic shapes, so the project needs
- * no imported assets: one actor ticks every creature, mote and bubble (one aggregated tick
- * instead of hundreds), reacts to economy events with juice, and owns camera and sound.
+ * Builds and animates the walkable deep-sea world from engine basic shapes: the heart jellyfish on its
+ * plaza, a ring of eight colony stations (terminal, hologram sign, creature swarm), the volcano vent,
+ * the drift monolith, kelp, rocks, sinking wrecks and plankton clouds. One aggregated tick drives every
+ * creature, mote and bubble. The first-person diver asks it what the crosshair points at
+ * (DescribeTarget) and uses it (UseTarget).
  */
 UCLASS()
 class ATKOceanDirector : public AActor
@@ -63,6 +80,18 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Prompt and accent color for a component under the crosshair. False if it is not usable. */
+	bool DescribeTarget(const UPrimitiveComponent* Comp, int32 BuyMode, FString& OutPrompt, FLinearColor& OutColor) const;
+	/** Uses it. BuyMode: 1, 10 or -1 (max). Returns true when holding the button should repeat. */
+	bool UseTarget(UPrimitiveComponent* Comp, int32 BuyMode);
+	/** The usable component under the crosshair glows and grows a little. */
+	void SetHighlight(UPrimitiveComponent* Comp) { Highlighted = Comp; }
+	/** 0..1 screen-shake strength (0 when effects are off). The diver shakes its camera with it. */
+	float GetShake() const;
+
+	/** Where the player spawns: on the plaza, looking at the heart. */
+	static FTransform PlayerStartTransform();
+
 private:
 	// Economy events
 	void HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTier);
@@ -72,23 +101,30 @@ private:
 	void HandleReset();
 	void HandleDrift(int32 PlatesGained);
 
-	UFUNCTION()
-	void HandleHeartClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
+	// Uses
+	void UseHeart();
+	bool UseTerminal(int32 Tier, int32 BuyMode);
+	void UseFish();
+	void UseWreck();
+	void UseVent();
+	void UseMonolith();
 
-	UFUNCTION()
-	void HandleFishClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
-
-	UFUNCTION()
-	void HandleWreckClicked(UPrimitiveComponent* TouchedComponent, FKey ButtonPressed);
+	// World building
+	void BuildGround();
+	void BuildStations();
+	void BuildLandmarks();
 
 	// Per-frame
-	void UpdateCamera(float Dt, float Time);
 	void UpdateCreatures(float Time);
+	void UpdateStations(float Dt, float Time);
+	void UpdateKelp(float Time);
 	void UpdateSnow(float Dt, float Time);
 	void UpdateBubbles(float Dt);
+	void UpdateOrbs(float Dt, float Time);
 	void UpdateHeart(float Dt, float Time);
 	void UpdateFish(float Dt, float Time);
 	void UpdateWreck(float Dt, float Time);
+	void UpdateLandmarks(float Time);
 	void UpdateAtmosphere(float Dt);
 
 	// Helpers
@@ -98,51 +134,85 @@ private:
 	void RefreshDrone();
 	void SetFishActive(bool bActive);
 	void SetWreckActive(bool bActive);
-	FVector TierAnchor(int32 Tier) const;
-	FVector HeartLocation() const;
+	int32 TerminalIndex(const UPrimitiveComponent* Comp) const;
+	bool IsTerminalVisible(int32 Tier) const;
+	float HighlightScale(const UPrimitiveComponent* Comp) const;
+	FVector PlayerLocation() const;
+	static FVector StationAnchor(int32 Tier);
+	static FVector HeartLocation();
+	static FVector VolcanoLocation();
+	static FVector VentLocation();
+	static FVector MonolithLocation();
+	UStaticMeshComponent* MakePart(const TCHAR* Name, UStaticMesh* Mesh, bool bCollide);
 	UInstancedStaticMeshComponent* MakePool(UInstancedStaticMeshComponent* Pool, UStaticMesh* Mesh, int32 Count, bool bShadows);
-	UMaterialInstanceDynamic* MakeColor(const FLinearColor& Color);
+	UMaterialInstanceDynamic* MakeColor(const FLinearColor& Color, float Glow = 0.f);
 	ATKHUD* GetTKHUD() const;
 	UTKEconomySubsystem* GetEconomy() const;
 	bool IntenseEffects() const;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPostProcessComponent> PostFX;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTKSynth> Synth;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Floor;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> HeartBase;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Heart;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> HeartLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Fish;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FishLight;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Wreck;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> WreckLight;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Volcano;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Vent;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> VentLight;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> CraterLight;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Monolith;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> MonolithLight;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> VentSign;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> MonolithSign;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> SnowPool;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> BubblePool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> RockPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> KelpPool;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> OrbPool;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UInstancedStaticMeshComponent>> TierPools;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UPointLightComponent>> TierLights;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> StationBases;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Terminals;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UTextRenderComponent>> Signs;
 
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> TerminalMids;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> VentMid;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> MonolithMid;
 	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> ConeMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> BaseMaterial;
+	UPROPERTY() TObjectPtr<UMaterialInterface> NeonMaterial; // optional, made by init_unreal.py: Color + Glow
 
+	TWeakObjectPtr<UPrimitiveComponent> Highlighted;
 	TArray<FTKTierVisual> TierVisuals;
 	TArray<FTKMote> Snow;
 	TArray<FTKBubble> Bubbles;
+	TArray<FTKKelp> Kelp;
+	TArray<FTKOrb> Orbs;
 	int32 NextBubble = 0;
 
-	float CameraZ = 0.f;
 	float Trauma = 0.f;
 	float HeartPunch = 0.f;
 	float HeartGlow = 0.f;
 	float FogFlash = 0.f;
-	float FishT = -1.f;          // <0: no fish swimming
+	float SignTimer = 0.f;
+	float OrbTimer = 0.f;
+	int32 OrbStreak = 0;
+	double LastOrbTime = -10.0;
+	float FishT = -1.f;          // <0: no swarm
 	float FishCountdown = 20.f;  // seconds until the next swarm
-	float WreckT = -1.f;         // <0: no wreck sinking
+	float WreckT = -1.f;         // <0: no wreck; 0..1 sinking; 1..2 resting on the floor
 	float WreckCountdown = 30.f; // seconds until the next wreck
-	float WreckY = 0.f;
+	FVector WreckSpot = FVector::ZeroVector;
 	int32 BuyStreak = 0;
 	float AppliedSoundVolume = 1.f;
 	double LastBuyTime = -10.0;

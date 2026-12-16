@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "TKGameMode.generated.h"
 
-/** Server-side rules: no pawn, spawns the ocean director that builds the scene. */
+/** Server-side rules: spawns the ocean director that builds the scene and the first-person diver on the plaza. */
 UCLASS()
 class ATKGameMode : public AGameModeBase
 {
@@ -14,5 +14,5 @@ public:
 	ATKGameMode();
 
 	virtual void StartPlay() override;
-	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
+	virtual void RestartPlayer(AController* NewPlayer) override;
 };

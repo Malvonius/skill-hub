@@ -1,5 +1,8 @@
 #include "TKHUD.h"
 
+#include "TKDiver.h"
+#include "TKPlayerController.h"
+
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -43,6 +46,26 @@ void ATKHUD::DrawHUD()
 		C.A = FlashAlpha;
 		DrawRect(C, 0.f, 0.f, static_cast<float>(Canvas->SizeX), static_cast<float>(Canvas->SizeY));
 		FlashAlpha = FMath::Max(0.f, FlashAlpha - Dt * 2.5f);
+	}
+
+	// Crosshair: a small ring of four ticks; opens up and takes the target's color when something is usable.
+	const ATKDiver* Diver = Cast<ATKDiver>(GetOwningPawn());
+	const ATKPlayerController* PC = Cast<ATKPlayerController>(GetOwningPlayerController());
+	if (Diver && !(PC && PC->IsMenuOpen()))
+	{
+		const bool bFocus = Diver->HasFocus();
+		CrossOpen = FMath::FInterpTo(CrossOpen, bFocus ? 1.f : 0.f, Dt, 14.f);
+		const float Cx = Canvas->SizeX * 0.5f;
+		const float Cy = Canvas->SizeY * 0.5f;
+		const float Gap = 4.f + 6.f * CrossOpen;
+		const float Len = 6.f + 3.f * CrossOpen;
+		FLinearColor C = FLinearColor::LerpUsingHSV(FLinearColor(0.85f, 0.95f, 1.f), Diver->GetFocusColor(), CrossOpen);
+		C.A = 0.9f;
+		DrawLine(Cx - Gap - Len, Cy, Cx - Gap, Cy, C, 2.f);
+		DrawLine(Cx + Gap, Cy, Cx + Gap + Len, Cy, C, 2.f);
+		DrawLine(Cx, Cy - Gap - Len, Cx, Cy - Gap, C, 2.f);
+		DrawLine(Cx, Cy + Gap, Cx, Cy + Gap + Len, C, 2.f);
+		DrawRect(C, Cx - 1.f, Cy - 1.f, 2.f, 2.f);
 	}
 
 	UFont* Font = GEngine ? GEngine->GetLargeFont() : nullptr;
