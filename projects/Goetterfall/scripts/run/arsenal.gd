@@ -7,6 +7,7 @@ const MAX_PASSIVES := 6
 const MIN_COOLDOWN := 0.15
 const ORBIT_HIT_COOLDOWN := 0.5
 const ORB_CAP := 12
+const MAX_BLESSINGS := 4
 const PROJ_CAP := 400
 const GRAVITY := 380.0
 
@@ -36,6 +37,7 @@ var rng: RandomNumberGenerator
 var weapons := {}   # id -> level
 var passives := {}  # id -> level
 var evolved := {}   # weapon id -> true once it took its divine form
+var blessings := {}  # id -> 1
 var _timers := {}
 var _projs: Array[Proj] = []
 var _pools: Array[SpritePool] = []
@@ -91,6 +93,10 @@ func roll_offers(k: int) -> Array[String]:
 		var lv := int(passives.get(id, 0))
 		if lv < GameData.max_level(id) and (lv > 0 or passives.size() < MAX_PASSIVES):
 			pool.append(id)
+	if blessings.size() < MAX_BLESSINGS:
+		for id: String in GameData.BLESSINGS:
+			if not blessings.has(id):
+				pool.append(id)
 	for i in range(pool.size() - 1, 0, -1):  # Fisher-Yates with the run's rng (reproducible)
 		var j := rng.randi_range(0, i)
 		var t := pool[i]
@@ -110,6 +116,11 @@ func apply(id: String) -> void:
 	elif GameData.is_passive(id):
 		passives[id] = mini(level_of(id) + 1, GameData.max_level(id))
 		_recompute_stats()
+	elif GameData.is_blessing(id):
+		blessings[id] = 1
+		_recompute_stats()
+		if id == "aegis":
+			player.aegis_t = 0.0
 	elif id == GameData.HEAL_ID:
 		player.heal(GameData.HEAL_AMOUNT)
 	else:
@@ -121,6 +132,10 @@ func _recompute_stats() -> void:
 	for id: String in passives:
 		var def: Dictionary = GameData.PASSIVES[id]
 		player.stats[def["stat"]] += float(def["per"]) * int(passives[id])
+	for id: String in blessings:
+		var bonus: Dictionary = GameData.BLESSINGS[id].get("bonus", {})
+		for k: String in bonus:
+			player.stats[k] += float(bonus[k])
 	player.refresh_max_hp()
 
 
@@ -141,8 +156,12 @@ func step(dt: float) -> void:
 
 ## Damage of one hit; luck is the chance of a double-damage critical hit.
 func _damage(s: Dictionary) -> float:
-	var crit := 2.0 if rng.randf() < float(player.stats["luck"]) else 1.0
-	return float(s["dmg"]) * float(player.stats["might"]) * crit
+	var crit := 1.0
+	if rng.randf() < float(player.stats["luck"]):
+		crit = 3.0 if blessings.has("prometheus") else 2.0
+	if blessings.has("berserker") and player.hp < player.max_hp * 0.5:
+		crit *= 1.4
+	return float(s["dmg"]) * maxf(0.1, float(player.stats["might"])) * crit
 
 
 func _fire(id: String, s: Dictionary) -> void:
@@ -175,6 +194,32 @@ func _fire(id: String, s: Dictionary) -> void:
 			for k in count:
 				var a := rng.randf() * TAU
 				_spawn(Kind.RAVEN, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 3.0, 0.0, 0.0, 6.0 * area)
+		"dolch":
+			for k in count:
+				var side := 1.0 if k % 2 == 0 else -1.0
+				var a := player.aim.angle() + (k / 2) * 0.12 * side
+				_spawn(Kind.SPEAR, Vector2.from_angle(a) * float(s["speed"]) * side, _damage(s), int(s["pierce"]), 0.6, 0.0, 0.0, 5.0 * area)
+		"feuer":
+			var r := float(s["radius"]) * area
+			for k in count:
+				var t := horde.nearest(player.position + Vector2.from_angle(rng.randf() * TAU) * 60.0, 220.0)
+				if t < 0:
+					break
+				var at := horde.pos[t]
+				for e in horde.query(at, r, _scratch):
+					horde.hit(e, _damage(s), (horde.pos[e] - at).normalized() * 50.0)
+				fx.ring(at, r, Color(1.0, 0.45, 0.15))
+		"sense":
+			var r := float(s["radius"]) * area
+			var arc := float(s["arc"])
+			for e in horde.query(player.position, r, _scratch):
+				if arc >= 1.0 or (horde.pos[e] - player.position).normalized().dot(player.aim) >= arc:  # arc >= 1: full circle
+					horde.hit(e, _damage(s), (horde.pos[e] - player.position).normalized() * 80.0)
+			fx.ring(player.position + player.aim * r * 0.5, r * 0.5, Color(0.75, 0.9, 0.7))
+		"dreizack":
+			for k in count:
+				var a := player.aim.angle() + (k - (count - 1) * 0.5) * 0.3
+				_spawn(Kind.SPEAR, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 1.2, 0.0, 0.0, 7.0 * area)
 		"hammer":
 			for k in count:
 				var a := player.aim.angle() + k * PI

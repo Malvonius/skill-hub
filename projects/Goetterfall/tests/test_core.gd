@@ -300,6 +300,30 @@ func _test_evolutions(arena: Arena) -> void:
 	for i in 120:
 		arena.step(1.0 / 30.0)
 	_check(a.ready_evolution() == "", "nothing left to evolve")
+	_test_blessings(arena)
+
+
+## Blessings: stats apply, Aegis blocks, Walhall revives once, bursts run; 50+ abilities in total.
+func _test_blessings(arena: Arena) -> void:
+	var total := GameData.WEAPONS.size() + GameData.PASSIVES.size() + GameData.EVOLUTIONS.size() + GameData.BLESSINGS.size()
+	_check(total >= 50, "50+ abilities (%d)" % total)
+	var a := arena.arsenal
+	var p := arena.player
+	var armor := float(p.stats["armor"])
+	for id: String in GameData.BLESSINGS:
+		a.apply(id)
+	_check(a.blessings.size() == GameData.BLESSINGS.size(), "all blessings taken")
+	_check(is_equal_approx(float(p.stats["armor"]), armor + 3.0), "blessing stats apply")
+	p.invuln = 0.0
+	var hp := p.hp
+	_check(not p.hurt(10.0) and p.hp == hp and p.aegis_t > 0.0, "aegis blocks a hit")
+	p.invuln = 0.0
+	p.hp = 0.0
+	arena.step(1.0 / 30.0)
+	_check(not arena.over and p.hp > 0.0 and a.blessings["valhall"] == 0, "walhall revives once")
+	for i in 90:
+		arena.step(1.0 / 30.0)
+	_check(a.roll_offers(3).all(func(id: String) -> bool: return not GameData.is_blessing(id)), "no blessings past the cap")
 
 
 func _test_save() -> void:

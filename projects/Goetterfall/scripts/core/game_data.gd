@@ -127,6 +127,28 @@ const WEAPONS := {
 	"frost": {"name": "Niflheims Atem", "desc": "Eiswelle um dich, stößt Feinde weg.", "max": 5},
 	"raben": {"name": "Huginn & Muninn", "desc": "Raben suchen sich ihr Ziel.", "max": 5},
 	"hammer": {"name": "Donnerhammer", "desc": "Hammer fliegt hinaus und kehrt zurück.", "max": 5},
+	"dolch": {"name": "Lokis Dolche", "desc": "Schnelle Dolche nach vorn und hinten.", "max": 5},
+	"feuer": {"name": "Muspelfeuer", "desc": "Feuer bricht unter einem Feind aus.", "max": 5},
+	"sense": {"name": "Hels Sense", "desc": "Weiter Hieb in Laufrichtung.", "max": 5},
+	"dreizack": {"name": "Poseidons Dreizack", "desc": "Drei Zacken, die alles durchbohren.", "max": 5},
+}
+
+## One-time divine blessings in the level-up pool. bonus: stats; the rest are hooks in the run.
+const BLESSINGS := {
+	"valhall": {"name": "Ruf Walhalls", "desc": "Einmal: Tod abwenden, halbes Leben."},
+	"blutdurst": {"name": "Blutdurst", "desc": "+4 Leben je 20 Seelen."},
+	"seelenbrand": {"name": "Seelenbrand", "desc": "Feinde platzen oft beim Tod."},
+	"goldrausch": {"name": "Goldrausch", "desc": "Doppeltes Gold."},
+	"berserker": {"name": "Berserkergang", "desc": "+40 % Schaden unter halbem Leben."},
+	"aegis": {"name": "Athenes Aegis", "desc": "Blockt alle 15 s einen Treffer."},
+	"prometheus": {"name": "Prometheus' Funke", "desc": "Kritische Treffer x3 statt x2."},
+	"midas": {"name": "Midas' Hand", "desc": "Truhen geben +1 Gabe."},
+	"fluchbrecher": {"name": "Fluchbrecher", "desc": "Flüche halten nur halb so lang."},
+	"hermes": {"name": "Hermes' Sandalen", "desc": "+25 % Tempo, +25 % Sammelradius", "bonus": {"speed": 0.25, "magnet": 0.25}},
+	"kerberos": {"name": "Kerberos", "desc": "+1 Geschoss, -10 % Schaden", "bonus": {"amount": 1.0, "might": -0.1}},
+	"athene": {"name": "Athenes Eule", "desc": "+25 % Seelen, +5 % Glück", "bonus": {"growth": 0.25, "luck": 0.05}},
+	"fenrirfell": {"name": "Fenrirs Fell", "desc": "+3 Rüstung, -10 % Tempo", "bonus": {"armor": 3.0, "speed": -0.1}},
+	"idun": {"name": "Iduns Garten", "desc": "+30 max. Leben, +0,5 Leben/s", "bonus": {"max_hp": 30.0, "regen": 0.5}},
 }
 
 ## stat: key in Player.stats; per: added per level (multipliers are fractions).
@@ -187,6 +209,10 @@ const EVOLUTIONS := {
 	"frost": {"passive": "panzer", "name": "Fimbulwinter", "desc": "Der ewige Winter. Riesige, starke Eiswelle.", "add": {}, "mult": {"radius": 1.5, "dmg": 1.7, "cd": 0.8}},
 	"raben": {"passive": "glueck", "name": "Odins Augen", "desc": "Ein Schwarm Raben jagt alles.", "add": {"count": 3}, "mult": {"dmg": 1.4, "speed": 1.3}},
 	"hammer": {"passive": "weite", "name": "Mjölnir", "desc": "Zwei Hämmer, schneller, Donnerschlag.", "add": {"count": 1}, "mult": {"dmg": 1.6, "speed": 1.3}},
+	"dolch": {"passive": "tempo", "name": "Lokis Verrat", "desc": "Ein Sturm aus Dolchen, der durchbohrt.", "add": {"count": 3, "pierce": 3}, "mult": {"dmg": 1.4}},
+	"feuer": {"passive": "dornen", "name": "Surtrs Flamme", "desc": "Mehr und größere Feuer.", "add": {"count": 2}, "mult": {"radius": 1.4, "dmg": 1.5}},
+	"sense": {"passive": "apfel", "name": "Ernte der Toten", "desc": "Die Sense mäht rundum.", "add": {"arc": 1.0}, "mult": {"radius": 1.3, "dmg": 1.5}},
+	"dreizack": {"passive": "menge", "name": "Zorn des Meeres", "desc": "Fünf Zacken, schneller, härter.", "add": {"count": 2}, "mult": {"dmg": 1.5, "cd": 0.75}},
 }
 
 
@@ -221,6 +247,14 @@ static func _base_stats(id: String, level: int) -> Dictionary:
 			return {"dmg": 8.0 + 4.0 * lv, "cd": 1.6 - 0.1 * lv, "count": 1 + lv / 2, "pierce": 0, "speed": 150.0}
 		"hammer":
 			return {"dmg": 20.0 + 7.0 * lv, "cd": 2.0 - 0.12 * lv, "count": 1 + int(lv >= 4), "pierce": 99, "speed": 220.0}
+		"dolch":
+			return {"dmg": 6.0 + 3.0 * lv, "cd": 0.7 - 0.05 * lv, "count": 1 + lv / 2, "pierce": 0, "speed": 380.0}
+		"feuer":
+			return {"dmg": 14.0 + 6.0 * lv, "cd": 1.8 - 0.12 * lv, "count": 1 + int(lv >= 3) + int(lv >= 5), "radius": 26.0 + 3.0 * lv}
+		"sense":
+			return {"dmg": 12.0 + 5.0 * lv, "cd": 1.3 - 0.08 * lv, "count": 1, "radius": 46.0 + 4.0 * lv, "arc": 0.2}
+		"dreizack":
+			return {"dmg": 11.0 + 5.0 * lv, "cd": 1.6 - 0.1 * lv, "count": 3, "pierce": 99, "speed": 240.0}
 	push_error("GameData.weapon_stats: unknown weapon %s" % id)
 	return {}
 
@@ -231,6 +265,10 @@ static func is_weapon(id: String) -> bool:
 
 static func is_passive(id: String) -> bool:
 	return PASSIVES.has(id)
+
+
+static func is_blessing(id: String) -> bool:
+	return BLESSINGS.has(id)
 
 
 static func max_level(id: String) -> int:
@@ -246,6 +284,8 @@ static func display_name(id: String) -> String:
 		return WEAPONS[id]["name"]
 	if is_passive(id):
 		return PASSIVES[id]["name"]
+	if is_blessing(id):
+		return BLESSINGS[id]["name"]
 	return "Met des Lebens"
 
 
@@ -254,6 +294,8 @@ static func describe(id: String, next_level: int) -> String:
 		return "+%d Leben" % int(HEAL_AMOUNT)
 	if is_passive(id):
 		return PASSIVES[id]["desc"]
+	if is_blessing(id):
+		return "Segen: " + BLESSINGS[id]["desc"]
 	if next_level <= 1:
 		return "%s Max + %s → %s" % [WEAPONS[id]["desc"], PASSIVES[EVOLUTIONS[id]["passive"]]["name"], EVOLUTIONS[id]["name"]]
 	var a := weapon_stats(id, next_level - 1)
