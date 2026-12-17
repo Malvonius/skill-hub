@@ -13,8 +13,9 @@
 5. [Zusammenfassung](#5-zusammenfassung)
 6. [Erörterung](#6-erörterung)
 7. [Leserbrief](#7-leserbrief)
-8. [Überblick: Vergleichstabelle](#8-überblick-vergleichstabelle)
-9. [Checkliste für die Matura](#9-checkliste-für-die-matura)
+8. [Meinungsrede](#8-meinungsrede)
+9. [Überblick: Vergleichstabelle](#9-überblick-vergleichstabelle)
+10. [Checkliste für die Matura](#10-checkliste-für-die-matura)
 
 ---
 
@@ -299,7 +300,83 @@ Ein **Brief an eine Zeitung/Zeitschrift**, in dem du auf einen **bestimmten Arti
 
 ---
 
-## 8. Überblick: Vergleichstabelle
+## 8. Meinungsrede
+
+### Was ist das?
+
+Ein **Text zum Vortragen**, in dem du vor einem Publikum (Schulveranstaltung, Gemeinderat, Jugendparlament …) **deine Meinung zu einem Thema vertrittst** und die Zuhörenden **überzeugen und zum Handeln bewegen** willst. Die Rede wird **gehört, nicht gelesen** – das bestimmt Aufbau und Sprache.
+
+### Merkmale
+
+- **Situationsbezug:** Anlass, Ort und Publikum werden genannt (z. B. „anlässlich unserer Zusammenkunft am Tag gegen Gewalt")
+- **Anrede** zu Beginn statt Überschrift, **Dankformel** am Ende
+- **Ich-Form** für die eigene Position, **inklusives „Wir"** für Gemeinschaft
+- **Direkte Publikumsansprache** auch mitten im Text („verehrtes Publikum", „liebe Mitschülerinnen und Mitschüler")
+- **Hörerfreundlich:** klare Gliederung, Wiederholungen, kurze Sätze für Pausen und Betonung
+- **Appellfunktion** steht im Vordergrund
+- Sprachebene ans Publikum angepasst (gehoben, aber nahbar)
+
+### Aufbau
+
+| Teil | Inhalt |
+|---|---|
+| **Anrede** | Alle Gruppen nennen: „Sehr geehrte Damen und Herren! Liebe Mitschülerinnen und Mitschüler!" |
+| **Einleitung** | Aufmerksamkeit wecken (Frage, Zitat, Schlagzeile, Anekdote), **Anlass** und **Thema** nennen, Bezug zur Textbeilage |
+| **Hauptteil** | Problem darstellen, **eigene Position** mit Argumenten (These – Begründung – Beispiel), ggf. **Einwand vorwegnehmen** und entkräften |
+| **Schluss** | Kernaussage bündeln, **Appell / Forderung** an das Publikum, einprägsamer Schlusssatz (Rückgriff auf den Anfang) |
+| **Dankformel** | „Danke für Ihre Aufmerksamkeit!" |
+
+### Rhetorische Mittel, die in Reden besonders wirken
+
+| Mittel | Beispiel | Wirkung |
+|---|---|---|
+| **Rhetorische Frage** | „Wo bleibt der Respekt?" | Weckt Interesse, regt zum Nachdenken an |
+| **Anapher** | „Respekt ist mehr … Respekt ist mehr … Respekt bedeutet …" | Schlüsselwort prägt sich ein |
+| **Parallelismus + Klimax** | „Wir müssen niemanden verlachen … nicht mobben … nicht zuschlagen" | Rhythmus, Steigerung, Eindringlichkeit |
+| **Geminatio** | „Womit haben wir das verdient? Womit?" | Nachdruck |
+| **Inklusives Wir** | „Wir alle, die wir hier versammelt sind, …" | Gemeinschaft, kein erhobener Zeigefinger |
+| **Adhortativ** | „Bemühen wir uns …", „Lassen wir uns … ein" | Gemeinsamer Aufruf |
+| **Sprichwort / Zitat** | „Was du nicht willst, das man dir tut, …" | Bekannt, autoritativ |
+| **Beispiele aus dem Alltag** | Supermarktkassa, Bus | Anschaulich, greifbar |
+| **Rahmen** | Frage am Anfang → Antwort am Ende | Rede wirkt geschlossen und durchdacht |
+
+### Schreibtipps
+
+- **Für das Ohr schreiben:** Kernaussage mehrfach wiederholen, Gliederung ankündigen („Lassen Sie mich drei Gründe nennen …").
+- Publikum **mehrmals direkt ansprechen**, nicht nur in der Anrede.
+- Den Einwand des Publikums **vorwegnehmen** – das wirkt glaubwürdig.
+- Konkreter **Appell** am Schluss: Was sollen die Zuhörenden *tun*?
+- Formulierungen: *„Ich frage Sie: …", „Stellen Sie sich vor, …", „Ich appelliere an Sie …", „Lassen Sie uns gemeinsam …"*
+- **Nicht vergessen:** Anrede und Dankformel – sie zählen zu den Textsortenmerkmalen.
+
+### Kurzbeispiel
+
+> Sehr geehrte Frau Direktorin! Liebe Mitschülerinnen und Mitschüler!
+>
+> Wie viele von Ihnen haben heute Morgen schon auf ihr Handy geschaut? Ich vermute: fast alle. Anlässlich unseres Projekttags „Digital gesund" möchte ich heute über unseren Umgang mit dem Smartphone sprechen.
+>
+> Das Handy ist praktisch. Das Handy verbindet. Doch das Handy raubt uns auch Schlaf, Konzentration und Zeit füreinander. […] Nun werden manche sagen: „Ohne Handy verpasse ich doch alles!" Aber verpassen wir nicht viel mehr, wenn wir ständig auf den Bildschirm starren? […]
+>
+> Deshalb mein Vorschlag: Machen wir die Mittagspause zur handyfreien Zone. Probieren wir es einen Monat lang – gemeinsam. Vielleicht entdecken wir dabei etwas, das kein Display ersetzen kann: einander.
+>
+> Danke für Ihre Aufmerksamkeit!
+
+### Eine Meinungsrede analysieren (Textanalyse einer Rede)
+
+Wenn eine Rede **Textbeilage** einer Textanalyse ist, untersuche zusätzlich:
+
+- **Redesituation:** Wer spricht zu wem, wann, wo, aus welchem Anlass?
+- **Doppelte Adressierung:** Welche Gruppen werden angesprochen (z. B. Erwachsene *und* Jugendliche)? Wie unterschiedlich?
+- **Rolle des Redners / der Rednerin:** Spricht er/sie als Betroffene/r, als Expert/in? Wirkt das glaubwürdig?
+- **Gedankengang:** Problem → Beispiel → Lösung → Appell? Gibt es einen Rahmen?
+- **Pronomen:** „ich" (Position), „wir" (Gemeinschaft), „Sie" (Appell an bestimmte Gruppen)
+- **Mündlichkeit:** Publikumsansprache, Wiederholungen, kurze Sätze, Pausen
+- **Mischung aus Rationalem und Emotionalem:** Fakten/Belege vs. schockierende Beispiele oder positive Gefühle
+- **Wirkung und Überzeugungskraft:** Ist die Rede zielgruppengerecht? Erreicht sie ihr Ziel?
+
+---
+
+## 9. Überblick: Vergleichstabelle
 
 | Textsorte | Ziel | Meinung? | Ich-Form | Überschrift | Tempus | Besonderes |
 |---|---|---|---|---|---|---|
@@ -309,10 +386,11 @@ Ein **Brief an eine Zeitung/Zeitschrift**, in dem du auf einen **bestimmten Arti
 | **Zusammenfassung** | Inhalt knapp wiedergeben | ❌ nie | ❌ | ❌ (optional) | Präsens | Konjunktiv I, eigene Worte, keine Zitate |
 | **Erörterung** | Frage abwägen, urteilen | ✅ im Schluss | ✅ (sparsam) | ✅ | Präsens | These – Begründung – Beispiel |
 | **Leserbrief** | Auf Artikel reagieren | ✅ | ✅ | ✅ | Präsens | Bezug zum Artikel, Name + Ort am Ende |
+| **Meinungsrede** | Publikum überzeugen, zum Handeln bewegen | ✅ stark | ✅ (+ inklusives Wir) | ❌ (Anrede statt Titel) | Präsens | Anrede + Dankformel, Publikum ansprechen, Wiederholungen, mündlich |
 
 ---
 
-## 9. Checkliste für die Matura
+## 10. Checkliste für die Matura
 
 **Vor dem Schreiben**
 - [ ] Situation verstanden? (Wer schreibt, für wen, wo veröffentlicht?)
