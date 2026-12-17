@@ -55,7 +55,8 @@ func _ready() -> void:
 	player.position = Vector2(320, 200)
 	add_child(player)
 	var hero := Save.next_character if GameData.CHARACTERS.has(Save.next_character) else "sigrun"
-	player.setup(GameData.CHARACTERS[hero])
+	player.def_id = hero
+	player.setup(GameData.CHARACTERS[hero], {"skin": Save.hero_meta(hero)["skin"]})
 	player.add_child(_light(Color(1.0, 0.86, 0.66), 1.6))
 	var cam := Camera2D.new()
 	cam.position = Vector2(320, 180)
@@ -387,14 +388,49 @@ func open_heroes() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var lock := GameData.hero_lock(id, Save.memories)
 		b.disabled = lock != ""
-		b.text = "%s – %s\n%s" % [c["name"], GameData.display_name(c["weapon"]), c["perk"] if lock == "" else lock]
-		b.pressed.connect(func() -> void: descend(id))
+		b.text = "%s – %s\n%s" % [c["name"], GameData.display_name(GameData.start_weapon(id, int(Save.hero_meta(id)["weapon_pick"]))), c["perk"] if lock == "" else lock]
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.pressed.connect(func() -> void: open_loadout(id))
 		_panel_box.add_child(b)
 	if NetSession.get_net() != null:
 		_button("Koop online: Spiel hosten", host_coop)
 		_button("Koop online: Spiel beitreten", open_join)
 	_close_button()
 	(_panel_box.get_child(1) as Button).grab_focus()
+
+
+## Hero hall: start weapon (1 of 2) and earned skins, then descend.
+func open_loadout(id: String) -> void:
+	var c: Dictionary = GameData.CHARACTERS[id]
+	var meta := Save.hero_meta(id)
+	var pick := int(meta["weapon_pick"])
+	var skin := int(meta["skin"])
+	_clear_panel(c["name"])
+	var perk := Label.new()
+	perk.text = c["perk"]
+	perk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	perk.custom_minimum_size = Vector2(300, 0)
+	_panel_box.add_child(perk)
+	for k in 2:
+		var w := GameData.start_weapon(id, k)
+		var b := _button("%s Waffe: %s" % ["▶" if k == pick else "  ", GameData.display_name(w)], func() -> void:
+			Save.set_loadout(id, k, skin)
+			Save.save_game()
+			open_loadout(id))
+		b.tooltip_text = GameData.WEAPONS[w]["desc"]
+	for k in GameData.SKINS.size():
+		var lock := GameData.skin_lock(id, k, Save.hero_stats)
+		var b := _button("%s Skin: %s%s" % ["▶" if k == skin else "  ", GameData.SKINS[k]["name"], "" if lock == "" else " – " + lock], func() -> void:
+			Save.set_loadout(id, pick, k)
+			Save.save_game()
+			open_loadout(id))
+		b.icon = load(GameData.skin_tex(id, k))
+		b.add_theme_constant_override("icon_max_width", 16)
+		b.disabled = lock != ""
+	var go := _button("Hinabsteigen", func() -> void: descend(id))
+	_button("Zurück", open_heroes)
+	_close_button()
+	go.grab_focus()
 
 
 func resume_run() -> void:

@@ -23,7 +23,7 @@ static func get_net() -> NetSession:
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, Save.next_character, Save.rune_bonus()))
+	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, Save.next_character, Save.hero_meta(_hero_or_default(Save.next_character))))
 	multiplayer.connection_failed.connect(func() -> void: _close("Verbindung fehlgeschlagen"))
 	multiplayer.server_disconnected.connect(func() -> void: _close("Verbindung zum Host verloren"))
 
@@ -42,7 +42,7 @@ func host(port: int = PORT) -> Error:
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer
-	roster = {1: {"hero": _hero_or_default(Save.next_character), "meta": Save.rune_bonus()}}
+	roster = {1: {"hero": _hero_or_default(Save.next_character), "meta": Save.hero_meta(_hero_or_default(Save.next_character))}}
 	in_run = false
 	roster_changed.emit()
 	return OK
@@ -78,9 +78,9 @@ func ids() -> Array:
 func set_hero(id: String) -> void:
 	Save.next_character = id
 	if is_host():
-		_hello(id, Save.rune_bonus())
+		_hello(id, Save.hero_meta(id))
 	elif active():
-		_hello.rpc_id(1, id, Save.rune_bonus())
+		_hello.rpc_id(1, id, Save.hero_meta(id))
 
 
 ## Host: everyone into the arena with the current roster.

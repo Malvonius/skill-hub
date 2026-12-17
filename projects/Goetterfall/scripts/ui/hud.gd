@@ -123,7 +123,8 @@ func _ready() -> void:
 		b.add_theme_constant_override("icon_max_width", 16)
 		var lock := GameData.hero_lock(id, Save.memories)
 		b.disabled = lock != ""
-		b.text = "%d) %s – %s\n%s" % [k + 1, c["name"], GameData.display_name(c["weapon"]), c["perk"] if lock == "" else lock]
+		b.text = "%d) %s – %s\n%s" % [k + 1, c["name"], GameData.display_name(GameData.start_weapon(id, int(Save.hero_meta(id)["weapon_pick"]))), c["perk"] if lock == "" else lock]
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func(): _pick_character(id))
 		sel.add_child(b)

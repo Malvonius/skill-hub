@@ -10,6 +10,7 @@ const AEGIS_COOLDOWN := 15.0
 var def: Dictionary = {}
 var _meta: Dictionary = {}
 var def_id := ""
+var level := 1  # drives the hero's growing passive (def["grow"])
 var stats := {}
 var hp := 100.0
 var max_hp := 100.0
@@ -30,7 +31,7 @@ func setup(character: Dictionary, meta: Dictionary = {}) -> void:
 	max_hp = float(def["hp"]) + float(stats["max_hp"])
 	hp = max_hp
 	sprite = Sprite2D.new()
-	sprite.texture = load(def["tex"])
+	sprite.texture = load(GameData.skin_tex(def_id, int(meta.get("skin", 0))) if def_id != "" else def["tex"])
 	sprite.scale = Vector2.ONE * GameData.ART_SCALE
 	add_child(sprite)
 
@@ -44,6 +45,10 @@ func reset_stats() -> void:
 		for k: String in bonus:
 			if stats.has(k):  # meta may carry non-stat keys like gold
 				stats[k] += float(bonus[k])
+	var grow: Array = def.get("grow", [])
+	if not grow.is_empty():
+		var g := float(grow[1]) * (level - 1)
+		stats[grow[0]] += minf(g, float(grow[2])) if g >= 0.0 else maxf(g, float(grow[2]))
 
 
 func move_speed() -> float:

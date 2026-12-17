@@ -6,6 +6,7 @@ top left (rim light, core shadow), material dither. The game draws them at half 
 (ART_SCALE), so world sizes stay as they were and the extra pixels become detail.
 """
 from pathlib import Path
+import colorsys
 import random
 
 from PIL import Image
@@ -327,6 +328,24 @@ for _name, (_base, _swap) in RECOLOR.items():
     SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
 
 
+HEROES = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron"]
+SKIN_KEEP = {".", "k", "f", "e", "y", "m", "p", "P"}  # outline, skin, glowing eyes stay
+
+
+def blood(col: tuple) -> tuple:
+    """Blutmond skin: hue pushed to crimson, darker."""
+    h, l, sat = colorsys.rgb_to_hls(*(c / 255 for c in col))
+    r, g, b = colorsys.hls_to_rgb(0.98, l * 0.85, min(1.0, sat + 0.35))
+    return int(r * 255), int(g * 255), int(b * 255)
+
+
+def gold(col: tuple) -> tuple:
+    """Götterglanz skin: everything gilded, lights near white gold."""
+    h, l, sat = colorsys.rgb_to_hls(*(c / 255 for c in col))
+    r, g, b = colorsys.hls_to_rgb(0.12, min(0.85, l * 1.15 + 0.05), 0.75)
+    return int(r * 255), int(g * 255), int(b * 255)
+
+
 GLOW = {"e", "y", "m", "p", "P", "g"}  # emissive chars: never shaded
 
 
@@ -356,7 +375,7 @@ def tone(col: tuple, f: float) -> tuple:
     return tuple(int(c + (t - c) * f) for c, t in zip(col, tgt))
 
 
-def sprite(name: str, rows: list[str]) -> None:
+def sprite(name: str, rows: list[str], recolor=None) -> None:
     w = len(rows[0])
     assert all(len(r) == w for r in rows), name
     grid = [list(r) for r in rows]
@@ -373,6 +392,8 @@ def sprite(name: str, rows: list[str]) -> None:
             col = PAL[ch]
             if not col:
                 continue
+            if recolor and ch not in SKIN_KEEP:
+                col = recolor(col)
             if ch not in GLOW and ch != "k":
                 ul, dr = at(x - 1, y - 1), at(x + 1, y + 1)
                 if ul != ch and ul in (".", "k") or at(x, y - 2) in (".", "k"):
@@ -435,5 +456,8 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for key, rows in SPRITES.items():
         sprite(key, rows)
+    for hero in HEROES:
+        sprite(f"{hero}_blut", SPRITES[hero], blood)
+        sprite(f"{hero}_gold", SPRITES[hero], gold)
     ground()
     print("art written:", sorted(p.name for p in OUT.glob("*.png")))

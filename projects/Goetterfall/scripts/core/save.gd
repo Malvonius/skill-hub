@@ -12,6 +12,8 @@ static var fallen := {}  # {character, weapons, passives, time, level, ash} or e
 const DEFAULT_OPTIONS := {"music": 0.7, "sfx": 0.8, "fullscreen": false, "shake": true}
 static var options := DEFAULT_OPTIONS.duplicate()
 static var run := {}  # autosave of the run at its last realm entry, or empty
+static var loadout := {}  # hero -> {"weapon": 0|1, "skin": int}
+static var hero_stats := {}  # hero -> {"kills": int, "wins": int}, for skins
 static var next_character := ""  # hub -> run hand-over, not saved
 static var resume := false  # hub -> run: continue `run` instead of a new one
 
@@ -22,6 +24,8 @@ static func reset() -> void:
 	memories = []
 	fallen = {}
 	run = {}
+	loadout = {}
+	hero_stats = {}
 	options = DEFAULT_OPTIONS.duplicate()
 
 
@@ -49,6 +53,13 @@ static func load_game() -> void:
 		for k: String in DEFAULT_OPTIONS:
 			if o.has(k) and typeof(o[k]) == typeof(DEFAULT_OPTIONS[k]):
 				options[k] = clampf(o[k], 0.0, 1.0) if o[k] is float else o[k]
+	var lo: Variant = data.get("loadout", {})
+	var hs: Variant = data.get("hero_stats", {})
+	for id: String in GameData.CHARACTERS:
+		if typeof(hs) == TYPE_DICTIONARY and typeof(hs.get(id)) == TYPE_DICTIONARY:
+			hero_stats[id] = {"kills": maxi(0, int(hs[id].get("kills", 0))), "wins": maxi(0, int(hs[id].get("wins", 0)))}
+		if typeof(lo) == TYPE_DICTIONARY and typeof(lo.get(id)) == TYPE_DICTIONARY:
+			set_loadout(id, int(lo[id].get("weapon", 0)), int(lo[id].get("skin", 0)))
 	var r: Variant = data.get("run", {})
 	if typeof(r) == TYPE_DICTIONARY and GameData.CHARACTERS.has(str(r.get("character", ""))):
 		run = r
@@ -59,7 +70,8 @@ static func save_game() -> void:
 	if file == null:
 		push_error("Save: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return
-	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run, "options": options}))
+	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run, "options": options,
+		"loadout": loadout, "hero_stats": hero_stats}))
 
 
 ## Pushes options to the engine: "Music"/"SFX" bus volumes and the window mode.
@@ -108,3 +120,30 @@ static func rune_bonus() -> Dictionary:
 ## Ash for a finished run: kills, levels, and a big share per god beaten.
 static func ash_for_run(kills: int, level: int, gods_beaten: int) -> int:
 	return kills / 25 + level * 2 + 60 * gods_beaten
+
+
+## Sets weapon pick and skin; a skin not yet earned falls back to the standard one.
+static func set_loadout(id: String, weapon: int, skin: int) -> void:
+	skin = clampi(skin, 0, GameData.SKINS.size() - 1)
+	if GameData.skin_lock(id, skin, hero_stats) != "":
+		skin = 0
+	loadout[id] = {"weapon": clampi(weapon, 0, 1), "skin": skin}
+
+
+## Rune bonus plus the hero's loadout (weapon_pick, skin): what a run and the co-op roster carry.
+static func hero_meta(id: String) -> Dictionary:
+	var out := rune_bonus()
+	var lo: Dictionary = loadout.get(id, {})
+	out["weapon_pick"] = float(lo.get("weapon", 0))
+	out["skin"] = float(lo.get("skin", 0))
+	return out
+
+
+## Counts a finished run toward the hero's skins.
+static func record_run(id: String, kills: int, won: bool) -> void:
+	if not GameData.CHARACTERS.has(id):
+		return
+	var hs: Dictionary = hero_stats.get(id, {"kills": 0, "wins": 0})
+	hs["kills"] = int(hs.get("kills", 0)) + kills
+	hs["wins"] = int(hs.get("wins", 0)) + int(won)
+	hero_stats[id] = hs
