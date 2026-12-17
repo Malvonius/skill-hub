@@ -106,7 +106,8 @@ func _ready() -> void:
 	_ground.texture = load("res://art/ground.png")
 	_ground.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_ground.region_enabled = true
-	_ground.region_rect = Rect2(0, 0, 1024, 1024)
+	_ground.region_rect = Rect2(0, 0, 2048, 2048)
+	_ground.scale = Vector2.ONE * GameData.ART_SCALE
 	_ground.z_index = -10
 	add_child(_ground)
 	_apply_realm()
@@ -484,8 +485,9 @@ func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -
 	var s := Sprite2D.new()
 	s.texture = tex
 	s.position = at
+	s.scale = Vector2.ONE * GameData.ART_SCALE
 	s.z_index = -5
-	s.add_child(_make_light(light, light_scale, 0.8))
+	s.add_child(_make_light(light, light_scale / GameData.ART_SCALE, 0.8))
 	add_child(s)
 	return s
 

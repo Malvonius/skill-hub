@@ -33,7 +33,7 @@ func setup(tex: Texture2D, cap: int, glow: bool) -> void:
 	assert(tex != null and cap > 0)
 	capacity = cap
 	texture = tex
-	var half := tex.get_size() * 0.5
+	var half := tex.get_size() * 0.5 * GameData.ART_SCALE
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)])
