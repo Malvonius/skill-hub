@@ -2,6 +2,7 @@ class_name Boss
 extends Node2D
 ## A fallen god living in the horde (so every weapon hits it) plus its attack patterns and bullets.
 ## Hel: rings of soul bolts, summons Draugr; below half HP she attacks faster and denser.
+## Fallen hero (fallen = true): aimed fans of bolts, one more bolt per weapon of its old build.
 
 signal defeated(at: Vector2)
 
@@ -15,6 +16,8 @@ var kind := GameData.HEL
 var max_hp := 1.0
 var hp_frac := 1.0
 var active := false
+var fallen := false
+var fan := 3  # bolts per aimed volley (fallen hero)
 
 var _horde: Horde
 var _player: Player
@@ -62,6 +65,12 @@ func step(dt: float) -> void:
 		return
 	hp_frac = _horde.hp[_index] / max_hp
 	_horde.push[_index] = Vector2.ZERO  # gods do not get knocked back
+	if fallen:
+		_ring_t -= dt
+		if _ring_t <= 0.0:
+			_ring_t = 1.4
+			_aimed(_horde.pos[_index], fan)
+		return
 	var enraged := hp_frac < 0.5
 	_ring_t -= dt
 	if _ring_t <= 0.0:
@@ -91,6 +100,16 @@ func _ring(at: Vector2, count: int) -> void:
 			return
 		_bolt_pos.append(at)
 		_bolt_vel.append(Vector2.from_angle(_spin + TAU * k / count) * BOLT_SPEED)
+		_bolt_life.append(BOLT_LIFE)
+
+
+func _aimed(at: Vector2, count: int) -> void:
+	var dir := (_player.position - at).angle()
+	for k in count:
+		if _bolt_pos.size() >= BOLT_CAP:
+			return
+		_bolt_pos.append(at)
+		_bolt_vel.append(Vector2.from_angle(dir + (k - (count - 1) * 0.5) * 0.25) * BOLT_SPEED * 1.4)
 		_bolt_life.append(BOLT_LIFE)
 
 

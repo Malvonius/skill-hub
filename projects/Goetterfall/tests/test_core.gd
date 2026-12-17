@@ -12,6 +12,8 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	Save.path = "user://test_save.json"
+	Save.reset()
 	_test_data()
 	_test_query()
 	await _test_run()
@@ -20,6 +22,10 @@ func _initialize() -> void:
 	await _test_boss()
 	_test_fortune()
 	await _test_gamble()
+	_test_save()
+	await _test_fallen()
+	await _test_hub()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
 	print("OK" if _fails == 0 else "FAILED", " (", _fails, " failures)")
 	quit(_fails)
 
@@ -85,6 +91,7 @@ func _test_run() -> void:
 
 
 func _new_arena(character: String) -> Node2D:
+	Save.reset()
 	var arena: Node2D = load("res://scripts/run/arena.gd").new()
 	arena.autopilot = true
 	arena.start_character = character
@@ -193,4 +200,84 @@ func _test_gamble() -> void:
 	_check(not g.busy, "gamble not stuck busy")
 	print("gamble: gold=%d level=%d curse=%.0f" % [g.gold, arena.level, g.curse_t])
 	arena.queue_free()
+	await process_frame
+
+
+func _test_save() -> void:
+	Save.reset()
+	Save.ash = 100
+	_check(not Save.buy("k2"), "rune needs its parent")
+	_check(Save.buy("k1") and Save.buy("k2"), "buy rune chain")
+	_check(Save.ash == 100 - 20 - 45, "rune costs paid")
+	_check(not Save.buy("k1"), "no double buy")
+	Save.memories.append("hel")
+	Save.fallen = {"character": "ulf", "weapons": {"axt": 3}, "passives": {}, "time": 100.0, "level": 7, "ash": 40}
+	Save.save_game()
+	Save.reset()
+	Save.load_game()
+	_check(Save.ash == 35 and Save.runes.size() == 2 and Save.runes.has("k2"), "save roundtrip ash/runes")
+	_check(Save.memories.has("hel") and Save.fallen.get("character") == "ulf", "save roundtrip memory/fallen")
+	_check(is_equal_approx(float(Save.rune_bonus()["might"]), 0.08), "rune bonus sums")
+	var f := FileAccess.open(Save.path, FileAccess.WRITE)
+	f.store_string("{broken")
+	f.close()
+	Save.load_game()
+	_check(Save.ash == 0 and Save.runes.is_empty(), "corrupt save starts fresh")
+	for id in GameData.RUNES:
+		var req: String = GameData.RUNES[id].get("requires", "")
+		_check(req == "" or GameData.RUNES.has(req), "rune parent exists: " + id)
+		var probe := Player.new()
+		probe.def = {"hp": 1.0}
+		probe.reset_stats()
+		for k: String in GameData.RUNES[id]["bonus"]:
+			_check(k == "gold" or probe.stats.has(k), "rune stat exists: %s.%s" % [id, k])
+		probe.free()
+	_check(GameData.ENEMIES.size() == GameData.FALLEN_BASE + GameData.CHARACTER_ORDER.size(), "one fallen kind per hero")
+
+
+func _test_fallen() -> void:
+	Save.reset()
+	Save.runes = ["u1"]
+	Save.fallen = {"character": "kassia", "weapons": {"blitz": 4, "frost": 2}, "passives": {}, "time": 50.0, "level": 9, "ash": 80}
+	var arena: Arena = load("res://scripts/run/arena.gd").new()
+	arena.autopilot = true
+	arena.start_character = "sigrun"
+	root.add_child(arena)
+	await process_frame
+	_check(is_equal_approx(arena.player.max_hp, 120.0), "rune max hp applied at start")
+	arena.time = 50.0
+	arena.step(1.0 / 60.0)
+	_check(arena.fallen.active, "fallen hero rises at its death minute")
+	_check(arena.fallen.fan == 4, "fallen fires one bolt per old weapon + 2")
+	arena.horde.hit(arena.fallen._find(), 1e9, Vector2.ZERO)
+	arena.step(1.0 / 60.0)
+	_check(arena.arsenal.weapons.has("blitz"), "fallen returns its first weapon")
+	_check(Save.fallen.is_empty(), "fallen cleared after defeat")
+	arena.player.hp = 0.0
+	arena.step(1.0 / 60.0)
+	_check(arena.over and not arena.won, "death ends run")
+	_check(arena.ash_earned >= 40 and Save.ash == arena.ash_earned, "ash includes half the fallen's ash")
+	_check(Save.fallen.get("character") == "sigrun", "death leaves a new fallen hero")
+	arena.queue_free()
+	await process_frame
+
+
+func _test_hub() -> void:
+	Save.reset()
+	Save.ash = 500
+	Save.fallen = {"character": "nikos", "weapons": {}, "passives": {}, "time": 30.0, "level": 2, "ash": 10}
+	Save.save_game()  # the hub loads from disk
+	var hub: Hub = load("res://scripts/hub/hub.gd").new()
+	root.add_child(hub)
+	await process_frame
+	for id in ["runes", "memories", "grave", "gate"]:
+		hub.use(id)
+		await process_frame
+		_check(hub._panel.visible, "hub station opens: " + id)
+		hub.close_panel()
+	hub.open_runes()
+	var buttons := hub._panel.find_children("*", "Button", true, false)
+	(buttons[0] as Button).pressed.emit()
+	_check(Save.runes.size() == 1 and Save.ash < 500, "buy rune in hub")
+	hub.queue_free()
 	await process_frame

@@ -8,7 +8,7 @@ Design: [docs/GDD.md](docs/GDD.md).
 ## Run
 
 1. Install Godot 4.8 (standard, not .NET).
-2. Open `project.godot`, press F5.
+2. Open `project.godot`, press F5. You start in the hub; walk to the gate and press E.
 
 Controls: pick a hero (click or 1–4). WASD / arrows / gamepad stick to move. Weapons fire on their own. Level-up: click or press 1–3. Enter restarts after the run.
 
@@ -30,3 +30,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - M1: movement, horde, souls/XP, level-up 1 of 3, death screen.
 - M2: 4 heroes (Sigrun, Ulf, Kassia, Nikos), 20 abilities (8 weapons, 12 passives), Hel boss after 8 min (bolt rings, summons, enrage at 50 %), rune stones with light, screen shake.
 - M3: gambling. Sacrifice shrines in the world (slots: pay HP or gold), cursed chests from trolls (roulette, double or nothing), Norn bets every 100 s (win: 3 gifts + gold, lose: curse = more and tougher enemies for 60 s). Gold drops.
+- M4: walkable hub (Halle der Gefallenen) with rune tree (12 nodes, 3 branches, god ash), memory stele, grave and gate. Save file `user://save.json`. Fallen hero: your last dead hero returns at its death minute with its build; beat it for its first weapon and half its ash.

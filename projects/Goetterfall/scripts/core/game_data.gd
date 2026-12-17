@@ -29,11 +29,21 @@ const ENEMIES := [
 	{"name": "Grabwolf", "tex": "res://art/grabwolf.png", "hp": 9.0, "speed": 56.0, "dmg": 6.0, "xp": 1, "radius": 6.0},
 	{"name": "Moortroll", "tex": "res://art/troll.png", "hp": 70.0, "speed": 22.0, "dmg": 16.0, "xp": 6, "radius": 11.0},
 	{"name": "Hel, die Verlassene", "tex": "res://art/hel.png", "hp": 12000.0, "speed": 18.0, "dmg": 25.0, "xp": 50, "radius": 18.0},
+	# Fallen heroes, one per character in CHARACTER_ORDER (index FALLEN_BASE + order index).
+	{"name": "Gefallene Sigrun", "tex": "res://art/sigrun.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	{"name": "Gefallener Ulf", "tex": "res://art/ulf.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	{"name": "Gefallene Kassia", "tex": "res://art/kassia.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	{"name": "Gefallener Nikos", "tex": "res://art/nikos.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
 const TROLL := 2
 const HEL := 3
+const FALLEN_BASE := 4
+
+
+static func fallen_kind(character_id: String) -> int:
+	return FALLEN_BASE + CHARACTER_ORDER.find(character_id)
 
 const WEAPONS := {
 	"speer": {"name": "Seelenspeer", "desc": "Wirft Speere auf den nächsten Feind. Durchbohrt.", "max": 5},
@@ -60,6 +70,28 @@ const PASSIVES := {
 	"apfel": {"name": "Iduns Apfel", "desc": "+0,4 Leben pro Sekunde", "max": 5, "stat": "regen", "per": 0.4},
 	"dornen": {"name": "Dornenhaut", "desc": "Angreifer erleiden 15 Schaden", "max": 5, "stat": "thorns", "per": 15.0},
 	"rausch": {"name": "Seelenrausch", "desc": "+10 % Seelen", "max": 5, "stat": "growth", "per": 0.10},
+}
+
+## Rune tree in the hub, bought with god ash. Three branches; each node needs the one above it.
+const RUNES := {
+	"k1": {"branch": 0, "name": "Tyrs Rune", "desc": "+8 % Schaden", "cost": 20, "bonus": {"might": 0.08}},
+	"k2": {"branch": 0, "name": "Kriegsrune", "desc": "-6 % Abklingzeit", "cost": 45, "requires": "k1", "bonus": {"cooldown": -0.06}},
+	"k3": {"branch": 0, "name": "Ares' Zorn", "desc": "+10 % Fläche", "cost": 90, "requires": "k2", "bonus": {"area": 0.10}},
+	"k4": {"branch": 0, "name": "Hydras Blut", "desc": "+1 Geschoss", "cost": 200, "requires": "k3", "bonus": {"amount": 1.0}},
+	"g1": {"branch": 1, "name": "Nornenfaden", "desc": "+5 % Glück", "cost": 20, "bonus": {"luck": 0.05}},
+	"g2": {"branch": 1, "name": "Gier des Fafnir", "desc": "+25 % Sammelradius", "cost": 45, "requires": "g1", "bonus": {"magnet": 0.25}},
+	"g3": {"branch": 1, "name": "Mimirs Brunnen", "desc": "+10 % Seelen", "cost": 90, "requires": "g2", "bonus": {"growth": 0.10}},
+	"g4": {"branch": 1, "name": "Goldener Obolos", "desc": "Start mit 40 Gold", "cost": 160, "requires": "g3", "bonus": {"gold": 40.0}},
+	"u1": {"branch": 2, "name": "Eschenrinde", "desc": "+20 max. Leben", "cost": 20, "bonus": {"max_hp": 20.0}},
+	"u2": {"branch": 2, "name": "Iduns Kern", "desc": "+0,3 Leben pro Sekunde", "cost": 45, "requires": "u1", "bonus": {"regen": 0.3}},
+	"u3": {"branch": 2, "name": "Schildmaid", "desc": "+1 Rüstung", "cost": 90, "requires": "u2", "bonus": {"armor": 1.0}},
+	"u4": {"branch": 2, "name": "Sleipnirs Erbe", "desc": "+10 % Tempo", "cost": 160, "requires": "u3", "bonus": {"speed": 0.10}},
+}
+const RUNE_BRANCHES: Array[String] = ["Kraft", "Glück", "Überleben"]
+
+## A memory per defeated god, shown on the steles in the hub (story in small pieces).
+const MEMORIES := {
+	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",
 }
 
 const HEAL_ID := "heal"

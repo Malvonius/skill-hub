@@ -1,0 +1,259 @@
+class_name Hub
+extends Node2D
+## Halle der Gefallenen: a small walkable room. Stations: rune altar (meta tree), memory stele,
+## grave of the fallen hero, and the gate that starts a run after picking a hero.
+
+const ROOM := Rect2(32, 40, 576, 288)  # walkable floor inside the walls
+const TOUCH := 22.0
+const DARKNESS := Color(0.22, 0.18, 0.3)
+
+var player: Player
+var _stations: Array[Dictionary] = []  # {id, pos, label}
+var _near := ""
+var _ui: CanvasLayer
+var _ash: Label
+var _hint: Label
+var _panel: PanelContainer
+var _panel_box: VBoxContainer
+var _light_tex: GradientTexture2D
+
+
+func _ready() -> void:
+	Save.load_game()
+	var dark := CanvasModulate.new()
+	dark.color = DARKNESS
+	add_child(dark)
+	_light_tex = _gradient()
+	var floor_tiles := Sprite2D.new()
+	floor_tiles.texture = load("res://art/ground.png")
+	floor_tiles.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	floor_tiles.region_enabled = true
+	floor_tiles.region_rect = Rect2(Vector2.ZERO, ROOM.size)
+	floor_tiles.centered = false
+	floor_tiles.position = ROOM.position
+	floor_tiles.z_index = -10
+	add_child(floor_tiles)
+
+	_station("runes", Vector2(110, 190), "res://art/runestone.png", "Runenaltar", Color(0.45, 0.65, 1.0))
+	_station("memories", Vector2(320, 80), "res://art/runestone.png", "Stele der Erinnerung", Color(0.9, 0.8, 0.5))
+	if not Save.fallen.is_empty():
+		_station("grave", Vector2(530, 190), "res://art/skull.png", "Grab des Gefallenen", Color(1.0, 0.4, 0.3))
+	_station("gate", Vector2(320, 290), "res://art/gate.png", "Tor ins Nebelmoor", Color(0.7, 0.4, 1.0))
+
+	player = Player.new()
+	player.position = Vector2(320, 200)
+	add_child(player)
+	var hero := Save.next_character if GameData.CHARACTERS.has(Save.next_character) else "sigrun"
+	player.setup(GameData.CHARACTERS[hero])
+	player.add_child(_light(Color(1.0, 0.86, 0.66), 1.6))
+	var cam := Camera2D.new()
+	cam.position = Vector2(320, 180)
+	add_child(cam)
+	_build_ui()
+
+
+func _gradient() -> GradientTexture2D:
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 1))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
+	return tex
+
+
+func _light(color: Color, scale_f: float) -> PointLight2D:
+	var l := PointLight2D.new()
+	l.texture = _light_tex
+	l.texture_scale = scale_f
+	l.color = color
+	return l
+
+
+func _station(id: String, at: Vector2, tex: String, title: String, color: Color) -> void:
+	var s := Sprite2D.new()
+	s.texture = load(tex)
+	s.position = at
+	if s.texture.get_width() < 24:
+		s.scale = Vector2(2, 2)  # small props read as altars at hub size
+	s.add_child(_light(color, 0.9))
+	add_child(s)
+	var label := Label.new()
+	label.scale = Vector2.ONE / s.scale
+	label.text = title
+	label.add_theme_font_size_override("font_size", 9)
+	label.position = Vector2(-60, -34) / s.scale
+	label.size = Vector2(120, 12)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var mat := CanvasItemMaterial.new()
+	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # readable in the dark
+	label.material = mat
+	s.add_child(label)
+	_stations.append({"id": id, "pos": at})
+
+
+func _build_ui() -> void:
+	_ui = CanvasLayer.new()
+	add_child(_ui)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = Theme.new()
+	root.theme.default_font_size = 10
+	_ui.add_child(root)
+	_ash = Label.new()
+	_ash.position = Vector2(8, 6)
+	_ash.add_theme_color_override("font_color", Color(1.0, 0.8, 0.45))
+	root.add_child(_ash)
+	_hint = Label.new()
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.position = Vector2(-160, -18)
+	_hint.size = Vector2(320, 14)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_hint)
+	_panel = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.04, 0.08, 0.95)
+	sb.border_color = Color(0.55, 0.42, 0.2)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(8)
+	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_panel.visible = false
+	root.add_child(_panel)
+	_panel_box = VBoxContainer.new()
+	_panel.add_child(_panel_box)
+	_refresh()
+
+
+func _refresh() -> void:
+	_ash.text = "Götterasche: %d" % Save.ash
+
+
+func _process(delta: float) -> void:
+	if _panel.visible:
+		return
+	player.step(delta, PlayerInput.move_vector())
+	player.position = player.position.clamp(ROOM.position, ROOM.end)
+	_near = ""
+	for s in _stations:
+		if player.position.distance_to(s["pos"]) < TOUCH:
+			_near = s["id"]
+	_hint.text = "" if _near == "" else "E / Enter: benutzen"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if _panel.visible:
+		if key.keycode == KEY_ESCAPE:
+			close_panel()
+	elif _near != "" and key.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		use(_near)
+
+
+func use(id: String) -> void:
+	match id:
+		"runes":
+			open_runes()
+		"memories":
+			var lines := PackedStringArray()
+			for m in Save.memories:
+				lines.append(GameData.MEMORIES[m])
+			_open_text("Stele der Erinnerung", "\n\n".join(lines) if not lines.is_empty() else "Die Stele ist leer. Besiege einen gefallenen Gott.")
+		"grave":
+			var f := Save.fallen
+			if f.is_empty():
+				return
+			_open_text("Grab des Gefallenen", "%s fiel bei %02d:%02d auf Stufe %d.\nIm nächsten Lauf erhebt sich der Schatten zur selben Zeit.\nBesiege ihn: seine erste Waffe und %d Asche gehören dir." % [
+				GameData.CHARACTERS[f["character"]]["name"], int(f["time"]) / 60, int(f["time"]) % 60, int(f["level"]), int(f.get("ash", 0)) / 2])
+		"gate":
+			open_heroes()
+
+
+func _clear_panel(title: String) -> void:
+	for c in _panel_box.get_children():
+		_panel_box.remove_child(c)  # detach now so child indices below are the new ones
+		c.queue_free()
+	var head := Label.new()
+	head.text = title
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+	_panel_box.add_child(head)
+	_panel.visible = true
+
+
+func _close_button() -> void:
+	var b := Button.new()
+	b.text = "Schließen (Esc)"
+	b.pressed.connect(close_panel)
+	_panel_box.add_child(b)
+
+
+func close_panel() -> void:
+	_panel.visible = false
+
+
+func _open_text(title: String, body: String) -> void:
+	_clear_panel(title)
+	var l := Label.new()
+	l.text = body
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.custom_minimum_size = Vector2(360, 0)
+	_panel_box.add_child(l)
+	_close_button()
+
+
+func open_runes() -> void:
+	_clear_panel("Runenbaum – Götterasche: %d" % Save.ash)
+	var cols := HBoxContainer.new()
+	_panel_box.add_child(cols)
+	for branch in GameData.RUNE_BRANCHES.size():
+		var col := VBoxContainer.new()
+		var name_label := Label.new()
+		name_label.text = GameData.RUNE_BRANCHES[branch]
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(name_label)
+		for id: String in GameData.RUNES:
+			var r: Dictionary = GameData.RUNES[id]
+			if int(r["branch"]) != branch:
+				continue
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(150, 40)
+			var state := "GEKAUFT" if Save.runes.has(id) else ("%d Asche" % int(r["cost"]) if Save.can_buy(id) else "gesperrt (%d)" % int(r["cost"]))
+			b.text = "%s\n%s · %s" % [r["name"], r["desc"], state]
+			b.disabled = not Save.can_buy(id)
+			b.pressed.connect(func() -> void:
+				Save.buy(id)
+				_refresh()
+				open_runes())
+			col.add_child(b)
+		cols.add_child(col)
+	_close_button()
+
+
+func open_heroes() -> void:
+	_clear_panel("Wer steigt hinab ins Nebelmoor?")
+	for id in GameData.CHARACTER_ORDER:
+		var c: Dictionary = GameData.CHARACTERS[id]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(300, 32)
+		b.icon = load(c["tex"])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = "%s – %s\n%s" % [c["name"], GameData.display_name(c["weapon"]), c["perk"]]
+		b.pressed.connect(func() -> void: descend(id))
+		_panel_box.add_child(b)
+	_close_button()
+	(_panel_box.get_child(1) as Button).grab_focus()
+
+
+func descend(id: String) -> void:
+	Save.next_character = id
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
