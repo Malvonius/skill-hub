@@ -486,7 +486,10 @@ func _finish(victory: bool) -> void:
 			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}
 	if not autopilot:
 		Save.save_game()
-	hud.show_end(victory, time, level, kills, ash_earned)
+	var title := ""
+	if victory and gods_beaten == GameData.REALMS.size():
+		title = GameData.TRUE_ENDING if Save.memories.size() >= GameData.MEMORIES.size() else GameData.ENDING
+	hud.show_end(victory, time, level, kills, ash_earned, title)
 
 
 func _on_restart() -> void:

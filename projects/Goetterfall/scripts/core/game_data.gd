@@ -50,6 +50,10 @@ const ENEMIES := [
 	{"name": "Minotaurus", "tex": "res://art/minotaur.png", "hp": 260.0, "speed": 40.0, "dmg": 26.0, "xp": 12, "radius": 11.0, "elite": true},
 	{"name": "Gorgonen-Statue", "tex": "res://art/gorgone.png", "hp": 110.0, "speed": 14.0, "dmg": 20.0, "xp": 4, "radius": 6.0},
 	{"name": "Ares, Zerbrochener Krieg", "tex": "res://art/ares.png", "hp": 34000.0, "speed": 26.0, "dmg": 36.0, "xp": 140, "radius": 18.0},
+	# Realm 6: Tartaros
+	{"name": "Titanenbrut", "tex": "res://art/titanenbrut.png", "hp": 420.0, "speed": 30.0, "dmg": 30.0, "xp": 16, "radius": 11.0, "elite": true},
+	{"name": "Furie", "tex": "res://art/furie.png", "hp": 50.0, "speed": 84.0, "dmg": 16.0, "xp": 3, "radius": 7.0},
+	{"name": "Kronos, der alle verschlang", "tex": "res://art/kronos.png", "hp": 48000.0, "speed": 22.0, "dmg": 40.0, "xp": 200, "radius": 18.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
@@ -68,6 +72,9 @@ const PERSEPHONE := 16
 const MINOTAUR := 17
 const GORGON := 18
 const ARES := 19
+const TITANSPAWN := 20
+const FURY := 21
+const KRONOS := 22
 
 ## Realms in run order. waves: [unlock seconds, enemy kind, weight]. pattern: boss attack style.
 const REALMS := [
@@ -96,7 +103,16 @@ const REALMS := [
 		"waves": [[0.0, GORGON, 0.5], [0.0, HARPY, 0.35], [60.0, MINOTAUR, 0.15]],
 		"boss": ARES, "summon": MINOTAUR, "pattern": "war", "memory": "ares",
 	},
+	{
+		"name": "Tartaros", "dark": Color(0.26, 0.18, 0.3), "ground": Color(0.75, 0.6, 0.85), "light": Color(1.0, 0.75, 0.3),
+		"waves": [[0.0, FURY, 0.45], [0.0, SHADE, 0.35], [30.0, TITANSPAWN, 0.12], [120.0, DRAUGR, 0.08]],
+		"boss": KRONOS, "summon": TITANSPAWN, "pattern": "kronos", "memory": "kronos",
+	},
 ]
+
+## Shown when Kronos falls; the true ending needs every god's memory.
+const ENDING := "Kronos fällt. Die Götter bleiben tot – aber ihr Hunger endet mit ihm."
+const TRUE_ENDING := "Kronos fällt, und die sechs Erinnerungen fügen sich: Du warst sein erstes Opfer. Die Nornen schickten dich, damit der Verschlungene sich selbst verschlingt. Der Kreis bricht."
 
 
 static func fallen_kind(character_id: String) -> int:
@@ -150,6 +166,7 @@ const RUNE_BRANCHES: Array[String] = ["Kraft", "Glück", "Überleben"]
 const MEMORIES := {
 	"persephone": "Persephone: »Sechs Kerne aß ich, sechs Monde blieb ich. Kronos aß die Jahreszeiten selbst. Seitdem blüht hier nur noch, was schon tot ist.«",
 	"ares": "Ares: »Ich war der Krieg, den niemand gewinnt. Kronos hat ihn gewonnen. Wer siegt, frisst – merk dir das, wenn du vor ihm stehst.«",
+	"kronos": "Kronos: »Ich aß meine Kinder, damit keines mich stürzt. Ich aß die Götter, damit keiner mich richtet. Nur dich vergaß ich zu essen.«",
 	"odin": "Odin: »Ich gab ein Auge für Weisheit und Kronos nahm mir den Rest. Nur eines weiß ich noch: Die Nornen lügen nie – sie verschweigen.«",
 	"fenrir": "Fenrir: »Sie banden mich mit Lügen, dann fraß Kronos die Kette und mich. Ich jage noch immer – nur weiß ich nicht mehr, wen.«",
 	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",

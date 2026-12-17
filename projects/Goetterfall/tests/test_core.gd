@@ -182,7 +182,22 @@ func _test_boss() -> void:
 	_check(bolts >= 7, "Ares throws a spear wall after his charge")
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
-	_check(arena.over and arena.won and arena.gods_beaten == 5, "last god ends the run in victory")
+	_check(not arena.over and arena.realm == 5, "killing Ares leads to Tartaros")
+	arena.realm_time = arena.REALM_TIME
+	arena.step(1.0 / 60.0)
+	_check(arena.boss.active and arena.boss.kind == GameData.KRONOS, "Kronos rises in Tartaros")
+	for phase_hp in [0.9, 0.5, 0.2]:
+		arena.horde.hp[arena.boss._find()] = arena.boss.max_hp * phase_hp
+		for k in 60 * 5:
+			arena.player.invuln = 0.0
+			arena.player.hp = maxf(arena.player.hp, 50.0)
+			arena.step(1.0 / 60.0)
+	_check(arena.boss._volleys > 0 and arena.boss.active, "Kronos runs all three phases")
+	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
+	arena.step(1.0 / 60.0)
+	_check(arena.over and arena.won and arena.gods_beaten == 6, "Kronos ends the run in victory")
+	_check(Save.memories.size() == GameData.MEMORIES.size(), "all six memories collected")
+	_check(arena.hud._end_label.text.contains("Kreis bricht"), "true ending shown")
 	arena.queue_free()
 	await process_frame
 

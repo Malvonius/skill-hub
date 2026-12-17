@@ -210,9 +210,12 @@ func hide_offers() -> void:
 	_choice.visible = false
 
 
-func show_end(won: bool, time_s: float, level: int, kills: int, ash: int = 0) -> void:
+## title: replaces the default headline (endings).
+func show_end(won: bool, time_s: float, level: int, kills: int, ash: int = 0, title: String = "") -> void:
+	if title == "":
+		title = "Du kehrst siegreich heim." if won else "Du bist gefallen."
 	_end_label.text = "%s\n\nZeit %02d:%02d  ·  Stufe %d  ·  %d Seelen\n+%d Götterasche%s" % [
-		"Du kehrst siegreich heim." if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills,
+		title, int(time_s) / 60, int(time_s) % 60, level, kills,
 		ash, "" if won else "\nDein Schatten wird im nächsten Lauf auf dich warten."]
 	_end.visible = true
 
