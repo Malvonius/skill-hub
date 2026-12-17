@@ -3,6 +3,9 @@ class_name GameData
 ## Pure static lookups so tests and future co-op code can use them without a scene.
 
 ## bonus: Player.stats deltas applied on top of passives (the character's innate ability).
+## Art is drawn at 2x detail and shown at half size, so world sizes stay in old pixels.
+const ART_SCALE := 0.5
+
 const CHARACTERS := {
 	"sigrun": {
 		"name": "Walküre Sigrun", "tex": "res://art/sigrun.png", "hp": 100.0, "weapon": "speer",

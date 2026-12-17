@@ -120,6 +120,7 @@ func _ready() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(300, 28)
 		b.icon = load(c["tex"])
+		b.add_theme_constant_override("icon_max_width", 16)
 		var lock := GameData.hero_lock(id, Save.memories)
 		b.disabled = lock != ""
 		b.text = "%d) %s – %s\n%s" % [k + 1, c["name"], GameData.display_name(c["weapon"]), c["perk"] if lock == "" else lock]

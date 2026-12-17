@@ -31,6 +31,7 @@ func setup(character: Dictionary, meta: Dictionary = {}) -> void:
 	hp = max_hp
 	sprite = Sprite2D.new()
 	sprite.texture = load(def["tex"])
+	sprite.scale = Vector2.ONE * GameData.ART_SCALE
 	add_child(sprite)
 
 

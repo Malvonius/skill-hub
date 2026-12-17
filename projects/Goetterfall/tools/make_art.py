@@ -1,7 +1,9 @@
-"""Placeholder pixel art for Götterfall (dark fantasy, <=16 colours per sprite).
+"""Pixel art for Götterfall (dark fantasy).
 
 Run: python3 tools/make_art.py  -> writes PNGs into art/.
-Real art (itch.io packs) replaces these files later under the same names.
+Sprites are drawn as char maps, then rendered at 2x detail: Scale2x edges, light from the
+top left (rim light, core shadow), material dither. The game draws them at half size
+(ART_SCALE), so world sizes stay as they were and the extra pixels become detail.
 """
 from pathlib import Path
 import random
@@ -325,37 +327,107 @@ for _name, (_base, _swap) in RECOLOR.items():
     SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
 
 
+GLOW = {"e", "y", "m", "p", "P", "g"}  # emissive chars: never shaded
+
+
+def scale2x(grid: list[list[str]]) -> list[list[str]]:
+    """EPX/Scale2x on chars: doubles size and rounds stair-step edges."""
+    h, w = len(grid), len(grid[0])
+    at = lambda x, y: grid[y][x] if 0 <= x < w and 0 <= y < h else "."
+    out = [["."] * (w * 2) for _ in range(h * 2)]
+    for y in range(h):
+        for x in range(w):
+            p, a, b, c, d = at(x, y), at(x, y - 1), at(x + 1, y), at(x - 1, y), at(x, y + 1)
+            e0 = a if c == a and c != d and a != b else p
+            e1 = b if a == b and a != c and b != d else p
+            e2 = c if d == c and d != b and c != a else p
+            e3 = d if b == d and b != a and d != c else p
+            out[y * 2][x * 2], out[y * 2][x * 2 + 1] = e0, e1
+            out[y * 2 + 1][x * 2], out[y * 2 + 1][x * 2 + 1] = e2, e3
+    return out
+
+
+def tone(col: tuple, f: float) -> tuple:
+    """f>0 lightens toward warm, f<0 darkens toward cool (hue-shifted ramps)."""
+    if f >= 0:
+        tgt = (255, 240, 210)
+    else:
+        tgt, f = (10, 8, 30), -f
+    return tuple(int(c + (t - c) * f) for c, t in zip(col, tgt))
+
+
 def sprite(name: str, rows: list[str]) -> None:
-    h, w = len(rows), len(rows[0])
+    w = len(rows[0])
     assert all(len(r) == w for r in rows), name
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            col = PAL[ch]
-            if col:
-                img.putpixel((x, y), (*col, 255))
+    grid = [list(r) for r in rows]
     s = SCALE.get(name, 1)
     if s > 1:
-        img = img.resize((w * s, h * s), Image.NEAREST)
+        grid = [[ch for ch in row for _ in range(s)] for row in grid for _ in range(s)]
+    g = scale2x(grid)
+    h, w = len(g), len(g[0])
+    at = lambda x, y: g[y][x] if 0 <= x < w and 0 <= y < h else "."
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for y in range(h):
+        for x in range(w):
+            ch = g[y][x]
+            col = PAL[ch]
+            if not col:
+                continue
+            if ch not in GLOW and ch != "k":
+                ul, dr = at(x - 1, y - 1), at(x + 1, y + 1)
+                if ul != ch and ul in (".", "k") or at(x, y - 2) in (".", "k"):
+                    col = tone(col, 0.28)  # rim light
+                elif dr != ch or at(x + 2, y + 2) != ch:
+                    col = tone(col, -0.3)  # core shadow
+                elif ((x * 73856093) ^ (y * 19349663)) % 9 == 0:
+                    col = tone(col, -0.12)  # material grain
+            elif ch == "k" and any(at(x + dx, y + dy) in GLOW for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                col = (60, 30, 40)  # glow bleeds into the outline
+            img.putpixel((x, y), (*col, 255))
     img.save(OUT / f"{name}.png")
 
 
 def ground() -> None:
-    """32x32 seamless dark stone with cracks and moss."""
+    """64x64 seamless flagstones (drawn at 32x32 world size): cells, mortar, cracks, moss."""
     rnd = random.Random(7)
-    img = Image.new("RGBA", (32, 32))
-    base = [(24, 22, 30), (27, 25, 33), (22, 20, 27)]
-    for y in range(32):
-        for x in range(32):
-            img.putpixel((x, y), (*rnd.choice(base), 255))
-    for _ in range(5):  # cracks
-        x, y = rnd.randrange(32), rnd.randrange(32)
-        for _ in range(rnd.randint(3, 7)):
-            img.putpixel((x % 32, y % 32), (14, 12, 18, 255))
+    n = 64
+    pts = [(rnd.uniform(0, n), rnd.uniform(0, n)) for _ in range(9)]
+    shade = [rnd.uniform(-0.07, 0.07) for _ in pts]
+
+    def near(x: float, y: float) -> tuple[int, float]:
+        best, second, bi = 1e9, 1e9, 0
+        for i, (px, py) in enumerate(pts):
+            for ox in (-n, 0, n):
+                for oy in (-n, 0, n):
+                    d = (x - px - ox) ** 2 + (y - py - oy) ** 2
+                    if d < best:
+                        best, second, bi = d, best, i
+                    elif d < second:
+                        second = d
+        return bi, second ** 0.5 - best ** 0.5
+
+    img = Image.new("RGBA", (n, n))
+    base = (26, 24, 32)
+    for y in range(n):
+        for x in range(n):
+            i, edge = near(x + 0.5, y + 0.5)
+            if edge < 1.6:
+                col = (13, 11, 17)  # mortar
+            else:
+                col = tone(base, shade[i] + rnd.uniform(-0.04, 0.04))
+                if edge < 3.0:
+                    col = tone(col, 0.1 if (x + y) % 3 else -0.05)  # worn bevel
+            img.putpixel((x, y), (*col, 255))
+    for _ in range(7):  # cracks
+        x, y = rnd.randrange(n), rnd.randrange(n)
+        for _ in range(rnd.randint(4, 10)):
+            img.putpixel((x % n, y % n), (12, 10, 16, 255))
             x += rnd.choice((-1, 0, 1))
             y += 1
-    for _ in range(6):  # moss
-        img.putpixel((rnd.randrange(32), rnd.randrange(32)), (34, 44, 32, 255))
+    for _ in range(5):  # moss clumps
+        cx, cy = rnd.randrange(n), rnd.randrange(n)
+        for _ in range(9):
+            img.putpixel(((cx + rnd.randint(-2, 2)) % n, (cy + rnd.randint(-2, 2)) % n), (*rnd.choice([(34, 46, 32), (42, 58, 36)]), 255))
     img.save(OUT / "ground.png")
 
 

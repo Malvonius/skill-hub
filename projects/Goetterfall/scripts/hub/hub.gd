@@ -38,7 +38,8 @@ func _ready() -> void:
 	floor_tiles.texture = load("res://art/ground.png")
 	floor_tiles.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	floor_tiles.region_enabled = true
-	floor_tiles.region_rect = Rect2(Vector2.ZERO, ROOM.size)
+	floor_tiles.region_rect = Rect2(Vector2.ZERO, ROOM.size / GameData.ART_SCALE)
+	floor_tiles.scale = Vector2.ONE * GameData.ART_SCALE
 	floor_tiles.centered = false
 	floor_tiles.position = ROOM.position
 	floor_tiles.z_index = -10
@@ -95,9 +96,9 @@ func _station(id: String, at: Vector2, tex: String, title: String, color: Color)
 	var s := Sprite2D.new()
 	s.texture = load(tex)
 	s.position = at
-	if s.texture.get_width() < 24:
-		s.scale = Vector2(2, 2)  # small props read as altars at hub size
-	s.add_child(_light(color, 0.9))
+	var size_f := 2.0 if s.texture.get_width() < 48 else 1.0  # small props read as altars at hub size
+	s.scale = Vector2.ONE * GameData.ART_SCALE * size_f
+	s.add_child(_light(color, 0.9 * size_f / s.scale.x))
 	add_child(s)
 	var label := Label.new()
 	label.scale = Vector2.ONE / s.scale
@@ -292,6 +293,7 @@ func open_lobby() -> void:
 			var c: Dictionary = GameData.CHARACTERS[id]
 			var b := _button("Held: %s – %s" % [c["name"], GameData.display_name(c["weapon"])], func() -> void: net.set_hero(id))
 			b.icon = load(c["tex"])
+			b.add_theme_constant_override("icon_max_width", 16)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_button("Lobby verlassen", leave_coop)
 	_close_button()
@@ -370,6 +372,7 @@ func open_heroes() -> void:
 		var go := Button.new()
 		go.custom_minimum_size = Vector2(300, 25)
 		go.icon = load(GameData.CHARACTERS[r["character"]]["tex"])
+		go.add_theme_constant_override("icon_max_width", 16)
 		go.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var at: int = int(r.get("visited", [0]).back())
 		go.text = "Lauf fortsetzen – %s\n%s, Stufe %d" % [GameData.CHARACTERS[r["character"]]["name"], GameData.REALMS[at]["name"], int(r.get("level", 1))]
@@ -380,6 +383,7 @@ func open_heroes() -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(300, 25)
 		b.icon = load(c["tex"])
+		b.add_theme_constant_override("icon_max_width", 16)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var lock := GameData.hero_lock(id, Save.memories)
 		b.disabled = lock != ""
