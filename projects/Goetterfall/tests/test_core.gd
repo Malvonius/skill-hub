@@ -24,6 +24,7 @@ func _initialize() -> void:
 	await _test_gamble()
 	_test_hero_locks()
 	await _test_loadout()
+	await _test_stage_map()
 	_test_save()
 	await _test_fallen()
 	await _test_hub()
@@ -122,6 +123,30 @@ func _test_loadout() -> void:
 	arena.queue_free()
 	await process_frame
 	Save.reset()
+
+
+## Fixed stage map: walls hold, obstacles block, hazards and landmarks work.
+func _test_stage_map() -> void:
+	var arena: Arena = await _new_arena("sigrun")
+	var m := arena.map
+	_check(m.obstacles.size() > 40 and m.hazards.size() == 10 and m.landmarks.size() == 3, "stage map built")
+	_check(m.resolve(Vector2(5000, 0), 5.0).x <= StageMap.HALF, "walls hold")
+	var o := m.obstacles[0]
+	var out := m.resolve(Vector2(o.x, o.y) + Vector2(0.5, 0), 5.0)
+	_check(out.distance_to(Vector2(o.x, o.y)) >= o.z + 4.9, "obstacle pushes out")
+	var h := m.hazards[0]
+	_check(not m.hazard_at(Vector2(h.x, h.y)).is_empty(), "hazard found")
+	var well: Dictionary = m.landmarks.filter(func(l: Dictionary) -> bool: return l["kind"] == "well")[0]
+	arena.player.hp = 10.0
+	arena.player.position = well["pos"]
+	arena._check_landmarks()
+	_check(arena.player.hp > 10.0 and well["used"], "well heals once")
+	var again := StageMap.new()
+	again.build(arena.realm)
+	_check(again.obstacles == m.obstacles, "map is the same on every peer")
+	again.free()
+	arena.queue_free()
+	await process_frame
 
 
 func _new_arena(character: String) -> Node2D:
@@ -319,10 +344,11 @@ func _test_gamble() -> void:
 		g.step(0.0)
 	_check(g.gold < 100 or arena.player.hp < arena.player.max_hp, "shrines take a price")
 	_check(g.is_used(9000), "shrine marked used")
+	var altar_chests := g.spot_count("chest")  # the stage's landmark chest stays where it is
 	for i in 10:
 		g.add_spot("chest", arena.player.position, null)
 		g.step(0.0)
-	_check(g.spot_count("chest") == 0, "chests consumed")
+	_check(g.spot_count("chest") == altar_chests, "chests consumed")
 	_test_evolutions(arena)
 	var n1 := 0
 	for id in arena.arsenal.weapons:

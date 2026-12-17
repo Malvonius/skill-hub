@@ -10,6 +10,7 @@ const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min ru
 const PATH_REALMS := 4  # realms before Kronos; one of the middle four is skipped each run
 const REALM_STEP := 160.0  # each later realm starts as hard as ~2.7 minutes more of the last
 const PROP_CHUNK := 256.0
+const ALTAR_KEY := -2  # gamble spot key of the landmark chest, removed on realm change
 const PROP_REACH := 2  # chunks kept around the player in each direction
 const SHAKE_TIME := 0.15
 const CURSE_TINT := Color(0.42, 0.16, 0.2)
@@ -62,6 +63,7 @@ var _fallen_def := {}
 var fx: Fx
 var hud: Hud
 var _cam: Camera2D
+var map: StageMap
 var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
@@ -110,7 +112,6 @@ func _ready() -> void:
 	_ground.scale = Vector2.ONE * GameData.ART_SCALE
 	_ground.z_index = -10
 	add_child(_ground)
-	_apply_realm()
 
 	souls = Souls.new()
 	add_child(souls)
@@ -121,7 +122,11 @@ func _ready() -> void:
 	gamble = Gamble.new()
 	add_child(gamble)
 	gamble.setup(self)
+	map = StageMap.new()
+	add_child(map)
+	_apply_realm()
 	horde = Horde.new()
+	horde.map = map
 	add_child(horde)
 	horde.setup(HORDE_CAP)
 	horde.died.connect(_on_enemy_died)
@@ -195,6 +200,7 @@ func start(character_id: String) -> void:
 		var hero := character_id if coop == null else coop.hero(i)
 		var meta := Save.hero_meta(hero) if coop == null else coop.meta(i)
 		p.def_id = hero
+		p.map = map
 		p.setup(GameData.CHARACTERS[hero], meta)
 		p.position = Vector2(i * 24 - (players.size() - 1) * 12, 0)
 		arsenals[i].setup(p, horde, fx, rng)
@@ -210,6 +216,10 @@ func start(character_id: String) -> void:
 	_cam = Camera2D.new()
 	_cam.position_smoothing_enabled = true
 	_cam.position_smoothing_speed = 8.0
+	_cam.limit_left = int(-StageMap.HALF - 48)
+	_cam.limit_top = int(-StageMap.HALF - 48)
+	_cam.limit_right = int(StageMap.HALF + 48)
+	_cam.limit_bottom = int(StageMap.HALF + 48)
 	player.add_child(_cam)
 	started = true
 
@@ -257,7 +267,11 @@ func step(dt: float) -> void:
 		var move := Vector2.ZERO
 		if i == local_slot and not p.is_dead():
 			move = _autopilot_move() if autopilot else PlayerInput.move_vector()
+		var hz := map.hazard_at(p.position)
+		p.slow = float(hz.get("slow", 0.0))
 		p.step(dt, move)  # remote heroes: position comes from their peer, the rest runs here
+		if not p.is_dead() and not hz.is_empty():
+			p.hp = maxf(0.0, p.hp - float(hz["dps"]) * dt)
 	_spawn(dt)
 	var targets := _targets()
 	horde.step(dt, targets)
@@ -285,6 +299,7 @@ func step(dt: float) -> void:
 	souls.render()
 	coins.render()
 	gamble.step(dt)
+	_check_landmarks()
 	tint_realm()
 	follow(dt)
 	if gained:
@@ -385,7 +400,7 @@ func _spawn(dt: float) -> void:
 				if roll < 0.0:
 					k = w[1]
 					break
-		horde.spawn(k, _anchor() + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, hp_mult)
+		horde.spawn(k, map.resolve(_anchor() + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, 8.0), hp_mult)
 
 
 ## Test bot: a fair stand-in for a player. Pushed away from close enemies and boss bolts,
@@ -464,6 +479,8 @@ func _update_props() -> void:
 func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 	var h := hash(key)
 	var at := Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
+	if map.blocked(at, 14.0):
+		return null  # outside the walls or inside rubble
 	if mirror and h % 7 == 3:
 		return null
 	if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
@@ -619,6 +636,8 @@ func enter_realm(index: int) -> void:
 		if _props[key] != null:
 			_props[key].queue_free()
 	_props.clear()
+	for i in players.size():
+		players[i].position = Vector2(i * 24 - (players.size() - 1) * 12, 0)
 	_apply_realm()
 	if not autopilot and coop == null:  # co-op runs are not saved halfway
 		Save.run = snapshot()
@@ -687,10 +706,39 @@ func restore(d: Dictionary) -> void:
 func _apply_realm() -> void:
 	sound.music("norse" if realm < 3 else "greek")
 	var def: Dictionary = GameData.REALMS[realm]
+	gamble.remove_chunk(ALTAR_KEY)
+	map.build(realm)
+	if coop == null or coop.is_host:  # clients get the chest from the host's spot sync
+		var altar: Vector2 = map.landmarks.filter(func(l: Dictionary) -> bool: return l["kind"] == "altar")[0]["pos"]
+		var chest := make_spot(true, altar + Vector2(0, 14))
+		chest.reparent(map)
+		gamble.add_spot("chest", altar + Vector2(0, 14), chest, ALTAR_KEY)
 	_dark.color = def["dark"]
 	_ground.self_modulate = def["ground"]
 	if hud != null:
 		hud.banner("Reich %d: %s" % [stage + 1, def["name"]])
+
+
+## Well heals, hoard pays the hero who touches it; the altar's chest is a normal gamble spot.
+## shortcut: co-op clients do not see a landmark dim after use, sync it if players get confused.
+func _check_landmarks() -> void:
+	for i in players.size():
+		var p := players[i]
+		if p.is_dead():
+			continue
+		var l := map.landmark_at(p.position)
+		if l.is_empty():
+			continue
+		var def: Dictionary = GameData.LANDMARKS[l["kind"]]
+		map.use_landmark(l)
+		if def.has("heal"):
+			p.heal(p.max_hp * float(def["heal"]))
+			sound.play("levelup", 0.0)
+		elif def.has("gold"):
+			gamble.golds[i] += int(def["gold"]) + 15 * stage
+			sound.play("coin", 0.0)
+		if i == local_slot and hud != null:
+			hud.banner(def["name"])
 
 
 ## Free level-up choices from gambling for one hero (slot), queued like normal level-ups.
