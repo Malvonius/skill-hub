@@ -11,8 +11,8 @@ const READY_WAIT := 15.0  # seconds the host waits for every peer to load the ar
 const REVIVE_RANGE := 26.0
 const REVIVE_TIME := 3.0
 const DOWN_TINT := Color(0.45, 0.45, 0.6, 0.6)
-const HDR := 10  # time, level, xp, kills, realm, stage, curse, boss hp (-1 none), origin x, y
-const HERO_FLOATS := 9  # x, y, hp, max hp, facing, speed, invuln, revive 0..1, gone
+const HDR := 8  # time, kills, realm, stage, curse, boss hp (-1 none), origin x, y
+const HERO_FLOATS := 12  # x, y, hp, max hp, facing, speed, invuln, revive 0..1, gone, level, xp, gold
 const MAX_SNAP := 1 << 22  # bytes; a full horde is far below
 const SLOT_COLORS := [Color(1.0, 0.85, 0.5), Color(0.55, 0.8, 1.0), Color(0.6, 1.0, 0.6), Color(1.0, 0.6, 0.85)]
 
@@ -173,13 +173,13 @@ func _send_snapshot() -> void:
 	for i in peers.size():
 		var p := arena.players[i]
 		heroes.append_array([p.position.x, p.position.y, p.hp, p.max_hp, p.facing, float(p.stats["speed"]),
-			p.invuln, _revive[i] / REVIVE_TIME, 1.0 if _gone.has(i) else 0.0])
+			p.invuln, _revive[i] / REVIVE_TIME, 1.0 if _gone.has(i) else 0.0, arena.levels[i], arena.xps[i], arena.gamble.golds[i]])
 	var frac := -1.0
 	if arena.boss.active:
 		frac = arena.boss.hp_frac
 	elif arena.fallen.active:
 		frac = arena.fallen.hp_frac
-	var hdr := PackedFloat32Array([arena.time, arena.level, arena.xp, arena.kills, arena.realm, arena.stage,
+	var hdr := PackedFloat32Array([arena.time, arena.kills, arena.realm, arena.stage,
 		arena.gamble.curse_t, frac, SpritePool.origin.x, SpritePool.origin.y])
 	var data: Array = [hdr, heroes, recs, arena.gamble.spot_data(), arena.fx.events, arena.sound.events, arena.gamble.status]
 	arena.fx.events = []
@@ -234,7 +234,7 @@ func send_finish(victory: bool) -> void:
 	for i in range(1, peers.size()):
 		if _live(i):
 			var a := arena.arsenals[i]
-			_event.rpc_id(peers[i], "finish", [victory, arena.time, arena.level, arena.kills, arena.gods_beaten,
+			_event.rpc_id(peers[i], "finish", [victory, arena.time, arena.levels[i], arena.kills, arena.gods_beaten,
 				a.weapons.duplicate(), a.passives.duplicate()])
 
 
@@ -320,18 +320,16 @@ func _apply(bytes: PackedByteArray) -> void:
 		return
 	var hdr: PackedFloat32Array = data[0]
 	arena.time = hdr[0]
-	arena.level = int(hdr[1])
-	arena.xp = hdr[2]
-	arena.kills = int(hdr[3])
-	var realm := clampi(int(hdr[4]), 0, GameData.REALMS.size() - 1)
-	if realm != arena.realm or int(hdr[5]) != arena.stage:
-		arena.show_realm(realm, int(hdr[5]))
-	arena.gamble.curse_t = hdr[6]
-	if hdr[7] >= 0.0:
-		arena.hud.boss_hp(maxf(hdr[7], 0.001))
+	arena.kills = int(hdr[1])
+	var realm := clampi(int(hdr[2]), 0, GameData.REALMS.size() - 1)
+	if realm != arena.realm or int(hdr[3]) != arena.stage:
+		arena.show_realm(realm, int(hdr[3]))
+	arena.gamble.curse_t = hdr[4]
+	if hdr[5] >= 0.0:
+		arena.hud.boss_hp(maxf(hdr[5], 0.001))
 	elif _boss_frac >= 0.0:
 		arena.hud.boss_hp(0.0)
-	_boss_frac = hdr[7]
+	_boss_frac = hdr[5]
 	var h: PackedFloat32Array = data[1]
 	for i in peers.size():
 		var o := i * HERO_FLOATS
@@ -342,12 +340,15 @@ func _apply(bytes: PackedByteArray) -> void:
 		p.visible = h[o + 8] == 0.0
 		if i == arena.local_slot:
 			p.stats["speed"] = h[o + 5]
+			arena.level = int(h[o + 9])
+			arena.xp = h[o + 10]
+			arena.gamble.golds[i] = int(h[o + 11])
 		else:
 			_goal[i] = Vector2(h[o], h[o + 1])
 			p.facing = h[o + 4]
 			p.sprite.flip_h = p.facing < 0.0
 		_show_hero(i, h[o + 7])
-	var origin := Vector2(hdr[8], hdr[9])
+	var origin := Vector2(hdr[6], hdr[7])
 	for k in _pools.size():
 		if data[2][k] is PackedInt32Array:
 			_pools[k].put_packed(data[2][k], origin)
@@ -358,7 +359,8 @@ func _apply(bytes: PackedByteArray) -> void:
 		for id in data[5]:
 			if Sound.SFX.has(id):
 				arena.sound.play(id)
-	arena.hud.set_status(str(data[6]))
+	arena.gamble.status = str(data[6])
+	arena.hud.set_status(arena.gamble.status_for(arena.gamble.golds[arena.local_slot]))
 	arena.tint_realm()
 
 

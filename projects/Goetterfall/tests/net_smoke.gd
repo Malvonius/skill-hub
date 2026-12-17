@@ -82,10 +82,14 @@ func _host_run(arena: Arena) -> void:
 	print("snapshot: %d enemies, %d bytes" % [arena.horde.n, arena.coop.snapshot_bytes])
 	_check(arena.coop.snapshot_bytes > 0 and arena.coop.snapshot_bytes < 20000, "snapshot stays small")
 	var owned := _levels(arena.arsenals[1])
-	arena.grant_levelups(2, 1)
+	var host_level := arena.levels[0]
+	var client_level := arena.levels[1]
+	arena._gain_xp(1, float(GameData.xp_needed(client_level)) + 0.5)  # exactly one level, client only
+	_check(arena.levels[1] == client_level + 1 and arena.levels[0] == host_level, "client levels on its own")
+	arena.grant_levelups(1, 1)
 	await _play(arena, 120)
 	_check(_levels(arena.arsenals[1]) >= owned + 2, "client picked its level-ups")
-	arena.gamble.gold = 200
+	arena.gamble.golds[1] = 200
 	arena.gamble.add_spot("shrine", client.position, null)
 	var shrines := arena.gamble.spot_count("shrine")
 	await _play(arena, 240)
