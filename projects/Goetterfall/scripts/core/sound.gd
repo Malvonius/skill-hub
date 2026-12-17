@@ -22,13 +22,16 @@ var _track := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # dialogs pause the tree; their sounds must still play
+	Save.apply_options()  # makes sure the Music and SFX buses exist
 	for k in VOICES:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_voices.append(p)
 	for k in 2:
 		var m := AudioStreamPlayer.new()
 		m.volume_db = -80.0
+		m.bus = "Music"
 		add_child(m)
 		_music.append(m)
 	for id: String in SFX:

@@ -9,6 +9,8 @@ static var ash := 0
 static var runes: Array[String] = []
 static var memories: Array[String] = []
 static var fallen := {}  # {character, weapons, passives, time, level, ash} or empty
+const DEFAULT_OPTIONS := {"music": 0.7, "sfx": 0.8, "fullscreen": false, "shake": true}
+static var options := DEFAULT_OPTIONS.duplicate()
 static var run := {}  # autosave of the run at its last realm entry, or empty
 static var next_character := ""  # hub -> run hand-over, not saved
 static var resume := false  # hub -> run: continue `run` instead of a new one
@@ -20,6 +22,7 @@ static func reset() -> void:
 	memories = []
 	fallen = {}
 	run = {}
+	options = DEFAULT_OPTIONS.duplicate()
 
 
 static func load_game() -> void:
@@ -41,6 +44,11 @@ static func load_game() -> void:
 	var f: Variant = data.get("fallen", {})
 	if typeof(f) == TYPE_DICTIONARY and GameData.CHARACTERS.has(str(f.get("character", ""))):
 		fallen = f
+	var o: Variant = data.get("options", {})
+	if typeof(o) == TYPE_DICTIONARY:
+		for k: String in DEFAULT_OPTIONS:
+			if o.has(k) and typeof(o[k]) == typeof(DEFAULT_OPTIONS[k]):
+				options[k] = clampf(o[k], 0.0, 1.0) if o[k] is float else o[k]
 	var r: Variant = data.get("run", {})
 	if typeof(r) == TYPE_DICTIONARY and GameData.CHARACTERS.has(str(r.get("character", ""))):
 		run = r
@@ -51,7 +59,24 @@ static func save_game() -> void:
 	if file == null:
 		push_error("Save: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return
-	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run}))
+	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run, "options": options}))
+
+
+## Pushes options to the engine: "Music"/"SFX" bus volumes and the window mode.
+static func apply_options() -> void:
+	for bus: String in ["Music", "SFX"]:
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0:
+			AudioServer.add_bus()
+			i = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+		var v := float(options["music" if bus == "Music" else "sfx"])
+		AudioServer.set_bus_mute(i, v <= 0.0)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+	if DisplayServer.get_name() != "headless":
+		var full := DisplayServer.WINDOW_MODE_FULLSCREEN if options["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != full:
+			DisplayServer.window_set_mode(full)
 
 
 ## Can this rune node be bought now? Needs its parent and enough ash.

@@ -43,3 +43,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Path choice: after each god pick one of two unvisited realms (or go home). A run takes 4 realms, then Tartaros/Kronos; difficulty follows the stage, not the realm. The true ending needs all 6 memories across runs.
 - Autosave: each realm entry saves the run (build, level, progress, route). The hub gate offers "Lauf fortsetzen"; a new run, death or victory clears it. Long panels scroll.
 - Sound: `tools/make_sound.py` synthesizes 11 effects (WAV) and 4 music loops (OGG via ffmpeg: hub, Norse, Greek, boss). `Sound` node: rate-limited voice pool, crossfading music; hooks for kills, souls, coins, hurt, level-up, gods, slots, chests, curses, end.
+- Options (Esc in hub and run): music and effect volume (audio buses), fullscreen, screen shake, controls list; in a run also pause and "Lauf aufgeben". Saved in `Save.options`.
