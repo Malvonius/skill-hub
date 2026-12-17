@@ -18,7 +18,8 @@ var hp_frac := 1.0
 var active := false
 var fallen := false
 var fan := 3  # bolts per aimed volley (fallen hero)
-## "rings" (Hel), "dash" (Fenrir), "spear" (Odin), "bloom" (Persephone), "war" (Ares: dash + spear wall)
+## "rings" (Hel), "dash" (Fenrir), "spear" (Odin), "bloom" (Persephone), "war" (Ares: dash + spear wall),
+## "kronos" (all three by HP phase)
 var pattern := "rings"
 var summon_kind := GameData.DRAUGR
 var _dash_t := 0.0
@@ -81,7 +82,9 @@ func step(dt: float) -> void:
 	var enraged := hp_frac < 0.5
 	_ring_t -= dt
 	if pattern == "dash" or pattern == "war":
-		_step_dash(dt, enraged)
+		_step_dash(dt, enraged, pattern == "war")
+	elif pattern == "kronos":
+		_step_kronos(dt)
 	elif pattern == "spear":
 		_step_spear(enraged)
 	elif pattern == "bloom":
@@ -97,12 +100,24 @@ func step(dt: float) -> void:
 
 
 ## Fenrir: lunges at the player (speed x6 for 0.6 s), then howls a ring of bolts where he lands.
-func _step_dash(dt: float, enraged: bool) -> void:
+## Kronos wears the gods he ate: Hel's rings, then Odin's spears, then Ares' charge.
+func _step_kronos(dt: float) -> void:
+	if hp_frac > 0.66:
+		if _ring_t <= 0.0:
+			_ring_t = 2.4
+			_ring(_horde.pos[_index], 20)
+	elif hp_frac > 0.33:
+		_step_spear(true)
+	else:
+		_step_dash(dt, true, true)
+
+
+func _step_dash(dt: float, enraged: bool, wall: bool) -> void:
 	if _dash_t > 0.0:
 		_dash_t -= dt
 		if _dash_t <= 0.0:
 			_horde.speed[_index] = _base_speed
-			if pattern == "war":  # Ares lands and throws a wall of spears at you
+			if wall:  # Ares (and Kronos) land and throw a wall of spears at you
 				_aimed(_horde.pos[_index], 9 if enraged else 7, 2.0)
 			else:
 				_ring(_horde.pos[_index], 14 if enraged else 10)

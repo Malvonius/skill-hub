@@ -35,3 +35,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - M5 (part 2): realm 3 Gefrorenes Asgard: Einherjar-Hüllen, Totenraben, boss Odin, der Einäugige Hohle (fast Gungnir volleys, every 4th a spiral ring).
 - M5 (part 3): realm 4 Asphodeloswiese: Schatten, Harpyien, boss Persephone, die Welke (flower rings of fast and slow petals; thorn fans below 50 %).
 - M5 (part 4): realm 5 Ruinen des Olymp: Gorgonen-Statuen, Harpyien, Minotauren (elite), boss Ares, Zerbrochener Krieg (charges, then a wall of 7–9 spears).
+- M5 (part 5): realm 6 Tartaros: Furien, Schatten, Titanenbrut (elite), final boss Kronos, der alle verschlang (3 phases: Hel rings, Odin spears, Ares charge). Ending text; the true ending needs all 6 memories.
