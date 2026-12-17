@@ -11,6 +11,7 @@ var stats := {}
 var hp := 100.0
 var max_hp := 100.0
 var invuln := 0.0
+var hits_taken := 0
 var facing := 1.0
 var aim := Vector2.RIGHT  # last move direction, for weapons fired "forward"
 var sprite: Sprite2D
@@ -73,6 +74,7 @@ func hurt(amount: float) -> bool:
 		return false
 	hp = maxf(0.0, hp - maxf(1.0, amount - float(stats["armor"])))
 	invuln = HIT_INVULN
+	hits_taken += 1
 	return true
 
 

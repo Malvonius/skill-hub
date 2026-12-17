@@ -1,12 +1,14 @@
 class_name Souls
 extends Node2D
-## Souls (XP) dropped by the dead. Pulled in once inside the magnet radius; merged when there are too many.
+## Pickups dropped by the dead (souls = XP, coins = gold). Pulled in once inside the magnet radius;
+## merged when there are too many.
 
 const CAP := 900
 const PICKUP := 8.0
 const FLY_SPEED := 240.0
 
 var n := 0
+var capacity := 0
 var pos := PackedVector2Array()
 var value := PackedInt32Array()
 var flying := PackedByteArray()
@@ -14,17 +16,18 @@ var _pool: SpritePool
 var _t := 0.0
 
 
-func setup() -> void:
-	pos.resize(CAP)
-	value.resize(CAP)
-	flying.resize(CAP)
+func setup(tex: String = "res://art/soul.png", cap: int = CAP) -> void:
+	capacity = cap
+	pos.resize(cap)
+	value.resize(cap)
+	flying.resize(cap)
 	_pool = SpritePool.new()
 	add_child(_pool)
-	_pool.setup(load("res://art/soul.png"), CAP, true)
+	_pool.setup(load(tex), cap, true)
 
 
 func drop(at: Vector2, v: int) -> void:
-	if n >= CAP:
+	if n >= capacity:
 		value[n - 1] += v  # full: fold into the newest soul instead of losing XP
 		return
 	pos[n] = at

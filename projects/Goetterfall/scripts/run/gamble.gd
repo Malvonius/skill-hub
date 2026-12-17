@@ -1,0 +1,252 @@
+class_name Gamble
+extends Node
+## The three gambling systems in a run: sacrifice shrines (slots), cursed chests (roulette, double
+## or nothing) and Norn bets (a condition for the next minute). Owns gold and the curse timer.
+
+const TOUCH := 12.0
+const REARM := 28.0  # walk this far away before a declined shrine asks again
+const BET_FIRST := 70.0
+const BET_EVERY := 100.0
+const BET_GOLD := 40
+const BET_GIFTS := 3
+const REFUND_GOLD := 60
+const SPIN_FRAMES := 10
+const SPIN_FRAME_TIME := 0.08
+
+var gold := 0
+var curse_t := 0.0
+var busy := false
+var bet := {}
+var bet_t := 0.0
+var arena: Arena
+var _bet_kills0 := 0
+var _bet_hits0 := 0
+var _next_bet := BET_FIRST
+var _spots: Array[Dictionary] = []  # {kind, pos, node, key, armed}
+var _used := {}  # chunk keys of spent shrines, so they stay spent when the chunk reloads
+var _flash := ""
+var _flash_t := 0.0
+
+
+func setup(a: Arena) -> void:
+	arena = a
+
+
+func spawn_mult() -> float:
+	return Fortune.CURSE_SPAWN if curse_t > 0.0 else 1.0
+
+
+func hp_mult() -> float:
+	return Fortune.CURSE_HP if curse_t > 0.0 else 1.0
+
+
+func is_used(key: int) -> bool:
+	return _used.has(key)
+
+
+func add_spot(kind: String, at: Vector2, node: Node2D, key: int = -1) -> void:
+	_spots.append({"kind": kind, "pos": at, "node": node, "key": key, "armed": true})
+
+
+## Called when the arena unloads a world chunk: forget its shrines (the node is freed by the arena).
+func remove_chunk(key: int) -> void:
+	_spots = _spots.filter(func(s: Dictionary) -> bool: return s["key"] != key)
+
+
+func spot_count(kind: String) -> int:
+	return _spots.filter(func(s: Dictionary) -> bool: return s["kind"] == kind).size()
+
+
+func step(dt: float) -> void:
+	curse_t = maxf(0.0, curse_t - dt)
+	_flash_t = maxf(0.0, _flash_t - dt)
+	_step_bet(dt)
+	if not busy:
+		_check_spots()
+		if arena.time >= _next_bet and bet.is_empty() and not arena.boss.active:
+			_next_bet = arena.time + BET_EVERY
+			offer_bet()
+	_refresh_status()
+
+
+func _check_spots() -> void:
+	var p := arena.player.position
+	for spot in _spots:
+		var d2: float = p.distance_squared_to(spot["pos"])
+		if not spot["armed"]:
+			spot["armed"] = d2 > REARM * REARM
+		elif d2 < TOUCH * TOUCH:
+			if spot["kind"] == "shrine":
+				open_shrine(spot)
+			else:
+				open_chest(spot)
+			return
+
+
+func _consume(spot: Dictionary) -> void:
+	_spots.erase(spot)
+	if spot["key"] >= 0:
+		_used[spot["key"]] = true
+	var node: Node2D = spot["node"]
+	if is_instance_valid(node):
+		node.queue_free()
+
+
+func _ask(title: String, body: String, options: Array[String]) -> int:
+	if arena.autopilot:
+		return 0
+	arena.hud.show_prompt(title, body, options)
+	var i: int = await arena.hud.answered
+	return i
+
+
+func _frame(title: String, body: String) -> void:
+	if arena.autopilot:
+		return
+	arena.hud.show_prompt(title, body, [])
+	await arena.get_tree().create_timer(SPIN_FRAME_TIME, true).timeout
+
+
+func _pause(on: bool) -> void:
+	busy = on
+	if not arena.autopilot:
+		arena.get_tree().paused = on
+	if not on:
+		arena.hud.hide_prompt()
+		arena.grant_levelups(0)
+
+
+func open_shrine(spot: Dictionary) -> void:
+	_pause(true)
+	var opts: Array[String] = []
+	for price in Fortune.SHRINE_PRICES:
+		opts.append(price[0] + ("" if gold >= int(price[2]) else " (zu wenig Gold)"))
+	opts.append("Weitergehen")
+	var title := "Opferschrein"
+	var i: int = await _ask(title, "Drei Walzen. Augen bringen Segen,\nzwei Schädel einen Fluch.", opts)
+	if i >= Fortune.SHRINE_PRICES.size() or gold < int(Fortune.SHRINE_PRICES[i][2]):
+		spot["armed"] = false
+		_pause(false)
+		return
+	var price: Array = Fortune.SHRINE_PRICES[i]
+	gold -= int(price[2])
+	var player := arena.player
+	player.hp = maxf(1.0, player.hp - player.max_hp * float(price[1]))
+	_consume(spot)
+	_refresh_status()
+	for f in SPIN_FRAMES:
+		await _frame(title, _reel_text([arena.rng.randi_range(0, 3), arena.rng.randi_range(0, 3), arena.rng.randi_range(0, 3)]))
+	var reels := Fortune.spin(arena.rng)
+	var levels := 0
+	var result := ""
+	match Fortune.judge(reels):
+		Fortune.Slot.JACKPOT:
+			levels = 3
+			result = "JACKPOT! Drei Gaben der Götter."
+		Fortune.Slot.DOUBLE:
+			levels = 2
+			result = "Zwei Augen: zwei Gaben."
+		Fortune.Slot.BLESSING:
+			levels = 1
+			result = "Segen: eine Gabe."
+		Fortune.Slot.CURSE:
+			curse_t = Fortune.CURSE_TIME
+			result = "FLUCH! Die Toten erwachen in Scharen."
+		Fortune.Slot.REFUND:
+			gold += REFUND_GOLD
+			player.heal(30.0)
+			result = "Der Fährmann zahlt: +%d Gold." % REFUND_GOLD
+		_:
+			result = "Nichts. Die Götter schweigen."
+	await _ask(title, _reel_text(reels) + "\n" + result, ["Weiter"] as Array[String])
+	_pause(false)
+	if levels > 0:
+		arena.grant_levelups(levels)
+
+
+func open_chest(spot: Dictionary) -> void:
+	_pause(true)
+	var title := "Verfluchte Truhe"
+	var i: int = await _ask(title, "1, 3 oder 5 Gaben – oder ein Fluch.", ["Öffnen", "Einsatz verdoppeln (x2 Gaben, x2 Fluch)"] as Array[String])
+	var doubled := i == 1
+	_consume(spot)
+	var faces := ["1", "3", "5", "FLUCH"]
+	for f in SPIN_FRAMES:
+		await _frame(title, "»  %s  «" % faces[f % faces.size()])
+	var n := Fortune.chest(arena.rng, doubled)
+	var result := ""
+	if n < 0:
+		curse_t = Fortune.CURSE_TIME
+		result = "FLUCH! Die Truhe beißt zurück."
+	else:
+		result = "%d Gaben:\n%s" % [n, ", ".join(gift(n))]
+	await _ask(title, result, ["Weiter"] as Array[String])
+	_pause(false)
+
+
+## Applies n random upgrades at once (chests, won bets). Returns their names.
+func gift(n: int) -> PackedStringArray:
+	var names := PackedStringArray()
+	for k in n:
+		var id: String = arena.arsenal.roll_offers(1)[0]
+		arena.arsenal.apply(id)
+		names.append(GameData.display_name(id))
+	return names
+
+
+func offer_bet() -> void:
+	_pause(true)
+	var minutes := maxf(arena.time / 60.0, 1.0)
+	var b := Fortune.make_bet(arena.rng, arena.kills / minutes)
+	var body := "%s\nGewinn: %d Gaben + %d Gold. Verlust: Fluch." % [b["text"], BET_GIFTS, BET_GOLD]
+	var i: int = await _ask("Die Nornen wetten", body, ["Annehmen", "Ablehnen"] as Array[String])
+	if i == 0:
+		bet = b
+		bet_t = float(b["time"])
+		_bet_kills0 = arena.kills
+		_bet_hits0 = arena.player.hits_taken
+	_pause(false)
+
+
+func _step_bet(dt: float) -> void:
+	if bet.is_empty():
+		return
+	bet_t -= dt
+	var won := false
+	var lost := false
+	if bet["id"] == "untouched":
+		lost = arena.player.hits_taken > _bet_hits0
+		won = not lost and bet_t <= 0.0
+	else:
+		won = arena.kills - _bet_kills0 >= int(bet["goal"])
+		lost = not won and bet_t <= 0.0
+	if won:
+		gold += BET_GOLD
+		gift(BET_GIFTS)
+		_say("Wette gewonnen! +%d Gaben, +%d Gold" % [BET_GIFTS, BET_GOLD])
+		bet = {}
+	elif lost:
+		curse_t = Fortune.CURSE_TIME
+		_say("Wette verloren. Fluch!")
+		bet = {}
+
+
+func _say(text: String) -> void:
+	_flash = text
+	_flash_t = 3.0
+
+
+func _reel_text(reels: Array) -> String:
+	return "[ %s | %s | %s ]" % [Fortune.SYM_TEXT[reels[0]], Fortune.SYM_TEXT[reels[1]], Fortune.SYM_TEXT[reels[2]]]
+
+
+func _refresh_status() -> void:
+	var parts := PackedStringArray(["Gold %d" % gold])
+	if curse_t > 0.0:
+		parts.append("Fluch %d s" % int(ceil(curse_t)))
+	if not bet.is_empty():
+		var progress := "" if bet["id"] == "untouched" else " %d/%d" % [arena.kills - _bet_kills0, int(bet["goal"])]
+		parts.append("Wette%s %d s" % [progress, int(ceil(bet_t))])
+	if _flash_t > 0.0:
+		parts.append(_flash)
+	arena.hud.set_status("   ".join(parts))

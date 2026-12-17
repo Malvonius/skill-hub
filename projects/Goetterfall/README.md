@@ -29,3 +29,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 
 - M1: movement, horde, souls/XP, level-up 1 of 3, death screen.
 - M2: 4 heroes (Sigrun, Ulf, Kassia, Nikos), 20 abilities (8 weapons, 12 passives), Hel boss after 8 min (bolt rings, summons, enrage at 50 %), rune stones with light, screen shake.
+- M3: gambling. Sacrifice shrines in the world (slots: pay HP or gold), cursed chests from trolls (roulette, double or nothing), Norn bets every 100 s (win: 3 gifts + gold, lose: curse = more and tougher enemies for 60 s). Gold drops.

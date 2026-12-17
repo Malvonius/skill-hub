@@ -6,6 +6,7 @@ extends CanvasLayer
 signal picked(id: String)
 signal restart
 signal chosen(character_id: String)
+signal answered(index: int)
 
 var choosing := false
 var _offers: Array[String] = []
@@ -20,6 +21,11 @@ var _end_label: Label
 var _boss: ProgressBar
 var _boss_label: Label
 var _select: PanelContainer
+var _status: Label
+var _prompt: PanelContainer
+var _prompt_title: Label
+var _prompt_body: Label
+var _prompt_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -50,6 +56,30 @@ func _ready() -> void:
 	_info = Label.new()
 	_info.position = Vector2(6, 18)
 	root.add_child(_info)
+	_status = Label.new()
+	_status.position = Vector2(6, 32)
+	_status.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
+	root.add_child(_status)
+
+	_prompt = _panel(root)
+	var pbox := VBoxContainer.new()
+	pbox.add_theme_constant_override("separation", 4)
+	_prompt.add_child(pbox)
+	_prompt_title = Label.new()
+	_prompt_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_title.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+	pbox.add_child(_prompt_title)
+	_prompt_body = Label.new()
+	_prompt_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_body.custom_minimum_size = Vector2(280, 0)
+	_prompt_body.add_theme_font_size_override("font_size", 12)
+	pbox.add_child(_prompt_body)
+	for k in 3:
+		var pb := Button.new()
+		pb.custom_minimum_size = Vector2(280, 22)
+		pb.pressed.connect(_answer.bind(k))
+		pbox.add_child(pb)
+		_prompt_buttons.append(pb)
 
 	_boss = _bar(Color(0.55, 0.3, 0.8))
 	_boss.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -175,6 +205,33 @@ func show_end(won: bool, time_s: float, level: int, kills: int) -> void:
 	_end.visible = true
 
 
+## Generic gambling dialog; emits answered(i). Empty options = body only (animation frames).
+func show_prompt(title: String, body: String, options: Array[String]) -> void:
+	_prompt_title.text = title
+	_prompt_body.text = body
+	for k in _prompt_buttons.size():
+		var b := _prompt_buttons[k]
+		b.visible = k < options.size()
+		if b.visible:
+			b.text = "%d) %s" % [k + 1, options[k]]
+	_prompt.visible = true
+	if not options.is_empty():
+		_prompt_buttons[0].grab_focus()
+
+
+func hide_prompt() -> void:
+	_prompt.visible = false
+
+
+func set_status(text: String) -> void:
+	_status.text = text
+
+
+func _answer(k: int) -> void:
+	if _prompt.visible and _prompt_buttons[k].visible:
+		answered.emit(k)
+
+
 func show_select() -> void:
 	_select.visible = true
 	(_select.get_child(0).get_child(1) as Button).grab_focus()
@@ -210,6 +267,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _select.visible and key.keycode >= KEY_1 and key.keycode < KEY_1 + GameData.CHARACTER_ORDER.size():
 		_pick_character(GameData.CHARACTER_ORDER[key.keycode - KEY_1])
+	elif _prompt.visible and key.keycode >= KEY_1 and key.keycode <= KEY_3:
+		_answer(key.keycode - KEY_1)
 	elif choosing and key.keycode >= KEY_1 and key.keycode <= KEY_3:
 		_choose(key.keycode - KEY_1)
 	elif _end.visible and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
