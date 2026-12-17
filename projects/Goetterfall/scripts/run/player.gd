@@ -10,6 +10,8 @@ const AEGIS_COOLDOWN := 15.0
 var def: Dictionary = {}
 var _meta: Dictionary = {}
 var def_id := ""
+var map: StageMap  # set by the arena; null in the hub
+var slow := 0.0  # share of speed lost to terrain this frame
 var level := 1  # drives the hero's growing passive (def["grow"])
 var stats := {}
 var hp := 100.0
@@ -67,7 +69,9 @@ func refresh_max_hp() -> void:
 
 
 func step(dt: float, move: Vector2) -> void:
-	position += move.limit_length(1.0) * move_speed() * dt
+	position += move.limit_length(1.0) * move_speed() * (1.0 - slow) * dt
+	if map != null:
+		position = map.resolve(position, 5.0)
 	if move.length_squared() > 0.01:
 		aim = move.normalized()
 	if absf(move.x) > 0.1:

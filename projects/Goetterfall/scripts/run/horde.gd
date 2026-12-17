@@ -11,6 +11,7 @@ const KNOCKBACK_DECAY := 8.0
 const SEPARATION := 9.0
 const MAX_RADIUS := 18.0  # largest enemy hit circle (Hel); query reach depends on it
 
+var map: StageMap  # obstacles and walls of the stage; null in tests without an arena
 var capacity := 0
 var n := 0
 var pos := PackedVector2Array()
@@ -81,7 +82,7 @@ func step(dt: float, targets: PackedVector2Array) -> void:
 		var v := push[i]
 		if d > 1.0:
 			v += to * (speed[i] / d)
-		pos[i] = p + v * dt
+		pos[i] = p + v * dt if map == null else map.resolve(p + v * dt, minf(radius[i], StageMap.PAD))
 		push[i] = push[i] * decay
 		if flash[i] > 0.0:
 			flash[i] = maxf(0.0, flash[i] - dt * 7.0)
