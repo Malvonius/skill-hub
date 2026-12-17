@@ -20,8 +20,37 @@ const CHARACTERS := {
 		"name": "Fährmannssohn Nikos", "tex": "res://art/nikos.png", "hp": 100.0, "weapon": "obolos",
 		"bonus": {"luck": 0.10, "magnet": 0.30}, "perk": "+10 % Glück, +30 % Sammelradius",
 	},
+	# Heroes 5-8 wake when the hub holds the memory of the named god.
+	"ragna": {
+		"name": "Diebin Ragna", "tex": "res://art/ragna.png", "hp": 90.0, "weapon": "dolch", "unlock": "hel",
+		"bonus": {"speed": 0.15, "luck": 0.05}, "perk": "+15 % Tempo, +5 % Glück",
+	},
+	"brokk": {
+		"name": "Schmied Brokk", "tex": "res://art/brokk.png", "hp": 120.0, "weapon": "feuer", "unlock": "fenrir",
+		"bonus": {"area": 0.15, "armor": 1.0}, "perk": "+20 Leben, +15 % Fläche, +1 Rüstung",
+	},
+	"mara": {
+		"name": "Totengräberin Mara", "tex": "res://art/mara.png", "hp": 100.0, "weapon": "sense", "unlock": "odin",
+		"bonus": {"regen": 0.5, "growth": 0.10}, "perk": "+0,5 Leben/s, +10 % Seelen",
+	},
+	"theron": {
+		"name": "Fischer Theron", "tex": "res://art/theron.png", "hp": 110.0, "weapon": "dreizack", "unlock": "persephone",
+		"bonus": {"might": 0.10, "magnet": 0.20}, "perk": "+10 Leben, +10 % Schaden, +20 % Sammelradius",
+	},
 }
-const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos"]
+const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron"]
+
+
+## "" when the hero is free to pick, else the lock text.
+static func hero_lock(id: String, memories: Array) -> String:
+	var need: String = CHARACTERS[id].get("unlock", "")
+	if need == "" or memories.has(need):
+		return ""
+	for r: Dictionary in REALMS:
+		if r["memory"] == need:
+			return "Erwacht mit der Erinnerung an %s" % String(ENEMIES[r["boss"]]["name"]).get_slice(",", 0)
+	push_error("GameData.hero_lock: unknown memory %s" % need)
+	return "?"
 
 ## Enemy kinds by index (the horde stores ints). radius = hit circle in pixels.
 const ENEMIES := [
@@ -54,12 +83,18 @@ const ENEMIES := [
 	{"name": "Titanenbrut", "tex": "res://art/titanenbrut.png", "hp": 420.0, "speed": 30.0, "dmg": 30.0, "xp": 16, "radius": 11.0, "elite": true},
 	{"name": "Furie", "tex": "res://art/furie.png", "hp": 50.0, "speed": 84.0, "dmg": 16.0, "xp": 3, "radius": 7.0},
 	{"name": "Kronos, der alle verschlang", "tex": "res://art/kronos.png", "hp": 40000.0, "speed": 22.0, "dmg": 40.0, "xp": 200, "radius": 18.0},
+	# Fallen heroes 5-8 (FALLEN_BASE_2 + order index - 4).
+	{"name": "Gefallene Ragna", "tex": "res://art/ragna.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	{"name": "Gefallener Brokk", "tex": "res://art/brokk.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	{"name": "Gefallene Mara", "tex": "res://art/mara.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	{"name": "Gefallener Theron", "tex": "res://art/theron.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
 const TROLL := 2
 const HEL := 3
 const FALLEN_BASE := 4
+const FALLEN_BASE_2 := 23
 const WOLFBROOD := 8
 const ASHTROLL := 9
 const FENRIR := 10
@@ -116,7 +151,8 @@ const TRUE_ENDING := "Kronos fällt, und die sechs Erinnerungen fügen sich: Du 
 
 
 static func fallen_kind(character_id: String) -> int:
-	return FALLEN_BASE + CHARACTER_ORDER.find(character_id)
+	var i := CHARACTER_ORDER.find(character_id)
+	return FALLEN_BASE + i if i < 4 else FALLEN_BASE_2 + i - 4
 
 const WEAPONS := {
 	"speer": {"name": "Seelenspeer", "desc": "Wirft Speere auf den nächsten Feind. Durchbohrt.", "max": 5},

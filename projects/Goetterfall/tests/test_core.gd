@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await _test_boss()
 	_test_fortune()
 	await _test_gamble()
+	_test_hero_locks()
 	_test_save()
 	await _test_fallen()
 	await _test_hub()
@@ -324,6 +325,18 @@ func _test_blessings(arena: Arena) -> void:
 	for i in 90:
 		arena.step(1.0 / 30.0)
 	_check(a.roll_offers(3).all(func(id: String) -> bool: return not GameData.is_blessing(id)), "no blessings past the cap")
+
+
+func _test_hero_locks() -> void:
+	_check(GameData.CHARACTER_ORDER.size() == 8, "8 heroes")
+	_check(GameData.hero_lock("sigrun", []) == "", "starting hero free")
+	_check(GameData.hero_lock("ragna", []) != "" and GameData.hero_lock("ragna", ["hel"]) == "", "ragna wakes with Hel's memory")
+	var kinds := {}
+	for id in GameData.CHARACTER_ORDER:
+		var k := GameData.fallen_kind(id)
+		_check(GameData.ENEMIES[k]["tex"] == GameData.CHARACTERS[id]["tex"], "fallen kind matches " + id)
+		kinds[k] = true
+	_check(kinds.size() == 8, "fallen kinds distinct")
 
 
 func _test_save() -> void:

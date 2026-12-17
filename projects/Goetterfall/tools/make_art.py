@@ -302,6 +302,10 @@ SCALE = {"troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
+    "ragna": ("sigrun", {"c": "v", "C": "V", "s": "o"}),
+    "brokk": ("ulf", {"a": "y", "r": "T"}),
+    "mara": ("kassia", {"v": "o", "V": "O", "u": "Z", "m": "e"}),
+    "theron": ("nikos", {"d": "u", "s": "p"}),
     "wolfsbrut": ("grabwolf", {"o": "r", "O": "h"}),
     "aschetroll": ("troll", {"t": "r", "T": "h", "y": "a"}),
     "fenrir": ("grabwolf", {"o": "O", "O": "k"}),
