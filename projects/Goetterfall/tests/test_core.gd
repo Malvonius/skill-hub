@@ -400,6 +400,19 @@ func _test_save() -> void:
 	f.close()
 	Save.load_game()
 	_check(Save.ash == 0 and Save.runes.is_empty(), "corrupt save starts fresh")
+	Save.options["music"] = 0.25
+	Save.options["shake"] = false
+	Save.save_game()
+	Save.reset()
+	Save.load_game()
+	_check(is_equal_approx(float(Save.options["music"]), 0.25) and Save.options["shake"] == false, "options roundtrip")
+	f = FileAccess.open(Save.path, FileAccess.WRITE)
+	f.store_string('{"options": {"music": 7.0, "sfx": "laut", "shake": 1}}')
+	f.close()
+	Save.load_game()
+	_check(float(Save.options["music"]) == 1.0 and float(Save.options["sfx"]) == 0.8 and Save.options["shake"] == true, "bad options clamped or ignored")
+	Save.apply_options()
+	_check(AudioServer.get_bus_index("Music") > 0 and AudioServer.get_bus_index("SFX") > 0, "audio buses exist")
 	for id in GameData.RUNES:
 		var req: String = GameData.RUNES[id].get("requires", "")
 		_check(req == "" or GameData.RUNES.has(req), "rune parent exists: " + id)

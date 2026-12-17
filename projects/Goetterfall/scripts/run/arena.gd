@@ -55,6 +55,7 @@ var _pending := 0
 var _contact := PackedInt32Array()
 var _bursts := PackedVector2Array()
 var sound: Sound
+var options: OptionsMenu
 var _last_hp := 0.0
 var _shake := 0.0
 var _props := {}  # chunk key -> Node2D
@@ -121,6 +122,10 @@ func _ready() -> void:
 	if start_character == "":
 		start_character = Save.next_character
 
+	options = OptionsMenu.new()
+	add_child(options)
+	options.closed.connect(func() -> void: get_tree().paused = false)
+	options.give_up.connect(func() -> void: _finish(false))
 	hud = Hud.new()
 	add_child(hud)
 	hud.picked.connect(_on_pick)
@@ -325,7 +330,7 @@ func _contact_damage() -> void:
 
 func _update_camera(dt: float) -> void:
 	_shake = maxf(0.0, _shake - dt)
-	_cam.offset = Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2)).round() if _shake > 0.0 else Vector2.ZERO
+	_cam.offset = Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2)).round() if _shake > 0.0 and Save.options["shake"] else Vector2.ZERO
 
 
 ## Rune stones with a cold glow, placed per chunk from a hash so the moor looks the same when you return.
@@ -629,6 +634,17 @@ func _finish(victory: bool) -> void:
 	if victory and gods_beaten == GameData.REALMS.size():
 		title = GameData.TRUE_ENDING if Save.memories.size() >= GameData.MEMORIES.size() else GameData.ENDING
 	hud.show_end(victory, time, level, kills, ash_earned, title)
+
+
+## Esc pauses the run with the options menu, unless a choice or dialog is already open.
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
+		return
+	if started and not over and not hud.choosing and not gamble.busy and not get_tree().paused and not options.is_open():
+		get_tree().paused = true
+		options.open(true)
+		get_viewport().set_input_as_handled()
 
 
 func _on_restart() -> void:

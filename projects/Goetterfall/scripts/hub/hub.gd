@@ -7,6 +7,7 @@ const ROOM := Rect2(32, 40, 576, 288)  # walkable floor inside the walls
 const TOUCH := 22.0
 const DARKNESS := Color(0.22, 0.18, 0.3)
 
+var options: OptionsMenu
 var player: Player
 var _stations: Array[Dictionary] = []  # {id, pos, label}
 var _near := ""
@@ -25,6 +26,8 @@ func _ready() -> void:
 	var sound := Sound.new()
 	add_child(sound)
 	sound.music("hub")
+	options = OptionsMenu.new()
+	add_child(options)
 	var dark := CanvasModulate.new()
 	dark.color = DARKNESS
 	add_child(dark)
@@ -146,7 +149,7 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	if _panel.visible:
+	if _panel.visible or options.is_open():
 		return
 	player.step(delta, PlayerInput.move_vector())
 	player.position = player.position.clamp(ROOM.position, ROOM.end)
@@ -154,16 +157,18 @@ func _process(delta: float) -> void:
 	for s in _stations:
 		if player.position.distance_to(s["pos"]) < TOUCH:
 			_near = s["id"]
-	_hint.text = "" if _near == "" else "E / Enter: benutzen"
+	_hint.text = "Esc: Optionen" if _near == "" else "E / Enter: benutzen"
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
+	if key == null or not key.pressed or key.echo or options.is_open():
 		return
 	if _panel.visible:
 		if key.keycode == KEY_ESCAPE:
 			close_panel()
+	elif key.keycode == KEY_ESCAPE:
+		options.open(false)
 	elif _near != "" and key.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 		use(_near)
 
