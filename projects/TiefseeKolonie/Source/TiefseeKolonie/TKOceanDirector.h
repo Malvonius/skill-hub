@@ -158,6 +158,8 @@ public:
 	/** The largest Revier level: the ground it will cover stays free of rocks, plants and houses from the start. */
 	static int32 MaxTerritory();
 
+	/** Centre of the heart plaza (the spawn faces it). */
+	static FVector HeartLocation();
 private:
 	// Economy events
 	void HandlePurchased(int32 Tier, int32 Count, bool bFirstOfTier);
@@ -235,7 +237,6 @@ private:
 	float HighlightScale(const UPrimitiveComponent* Comp) const;
 	FVector PlayerLocation() const;
 	static FVector StationAnchor(int32 Tier);
-	static FVector HeartLocation();
 	static FVector VolcanoLocation();
 	static FVector VentLocation();
 	static FVector MonolithLocation();
