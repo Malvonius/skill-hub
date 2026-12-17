@@ -7,6 +7,7 @@ const SPAWN_RING := 390.0
 const HORDE_CAP := 1500
 const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
 const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
+const PATH_REALMS := 4  # realms before Kronos; one of the middle four is skipped each run
 const REALM_STEP := 160.0  # each later realm starts as hard as ~2.7 minutes more of the last
 const PROP_CHUNK := 256.0
 const PROP_REACH := 2  # chunks kept around the player in each direction
@@ -21,6 +22,9 @@ var start_character := ""
 var rng := RandomNumberGenerator.new()
 var time := 0.0
 var realm := 0
+var stage := 0  # realms entered before this one; drives difficulty, not the realm index
+var visited: Array[int] = [0]
+var path_plan: Array[int] = []  # tests: a fixed route instead of the choice
 var realm_time := 0.0
 var gods_beaten := 0
 var kills := 0
@@ -232,7 +236,7 @@ func _spawn(dt: float) -> void:
 			hud.show_boss(GameData.ENEMIES[boss.kind]["name"])
 			_shake = 0.6
 	# Difficulty stops growing once the god is due, so a long boss fight never drowns in tougher fodder.
-	var t := minf(realm_time, REALM_TIME) + realm * REALM_STEP
+	var t := minf(realm_time, REALM_TIME) + stage * REALM_STEP
 	var rate := (1.0 + t * 0.03) * gamble.spawn_mult()
 	if boss.active:
 		rate *= 0.3
@@ -399,28 +403,56 @@ func _on_boss_defeated(at: Vector2) -> void:
 	var memory: String = GameData.REALMS[realm]["memory"]
 	if not Save.memories.has(memory):
 		Save.memories.append(memory)
-	if realm + 1 >= GameData.REALMS.size():
+	if realm == final_realm():
 		_finish(true)
 		return
-	var next: String = GameData.REALMS[realm + 1]["name"]
+	var paths := next_paths()
+	var options: Array[String] = []
+	for r in paths:
+		options.append("%s – %s" % [GameData.REALMS[r]["name"], String(GameData.ENEMIES[GameData.REALMS[r]["boss"]]["name"]).get_slice(",", 0)])
+	options.append("Heimkehren")
 	var choice := 0
 	if not autopilot:
 		get_tree().paused = true
 		hud.show_prompt("%s ist gefallen" % GameData.ENEMIES[boss.kind]["name"],
-			"Tiefer hinab: härtere Feinde, mehr Asche.\nHeimkehren: Asche sicher, Lauf endet.",
-			["Weiter nach %s" % next, "Heimkehren"] as Array[String])
+			"Wähle deinen Weg: härtere Feinde, mehr Asche.\nHeimkehren: Asche sicher, Lauf endet.", options)
 		choice = await hud.answered
 		hud.hide_prompt()
 		get_tree().paused = false
-	if choice == 1:
+	if choice >= paths.size():
 		_finish(true)
 	else:
-		enter_realm(realm + 1)
+		enter_realm(paths[choice])
+
+
+## Kronos waits in the last realm; a run takes PATH_REALMS realms before him.
+func final_realm() -> int:
+	return GameData.REALMS.size() - 1
+
+
+## One or two unvisited realms to choose from; only the final realm once the path is long enough.
+func next_paths() -> Array[int]:
+	if not path_plan.is_empty():
+		return [path_plan.pop_front()]
+	var open: Array[int] = []
+	for r in range(1, final_realm()):
+		if not visited.has(r):
+			open.append(r)
+	if visited.size() >= PATH_REALMS or open.is_empty():
+		return [final_realm()]
+	for i in range(open.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t := open[i]
+		open[i] = open[j]
+		open[j] = t
+	return open.slice(0, 2)
 
 
 ## Next realm: clear the field, keep hero and build; the fallen hero follows you down.
 func enter_realm(index: int) -> void:
 	realm = index
+	stage = visited.size()
+	visited.append(index)
 	realm_time = 0.0
 	_spawn_acc = 0.0
 	horde.n = 0
@@ -440,7 +472,7 @@ func _apply_realm() -> void:
 	_dark.color = def["dark"]
 	_ground.self_modulate = def["ground"]
 	if hud != null:
-		hud.banner("Reich %d: %s" % [realm + 1, def["name"]])
+		hud.banner("Reich %d: %s" % [stage + 1, def["name"]])
 
 
 ## Free level-up choices from gambling; queued like normal level-ups.
@@ -467,7 +499,7 @@ func _burst_souls() -> void:
 	_bursts = PackedVector2Array()
 	for at in pending:
 		for e in horde.query(at, 28.0, _contact):
-			horde.hit(e, 15.0 * float(player.stats["might"]) * (1.0 + realm), Vector2.ZERO)
+			horde.hit(e, 15.0 * float(player.stats["might"]) * (1.0 + stage), Vector2.ZERO)
 		fx.ring(at, 28.0, Color(0.5, 0.9, 1.0))
 
 
