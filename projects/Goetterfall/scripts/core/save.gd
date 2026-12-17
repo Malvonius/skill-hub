@@ -13,7 +13,7 @@ const DEFAULT_OPTIONS := {"music": 0.7, "sfx": 0.8, "fullscreen": false, "shake"
 static var options := DEFAULT_OPTIONS.duplicate()
 static var run := {}  # autosave of the run at its last realm entry, or empty
 static var loadout := {}  # hero -> {"weapon": 0|1, "skin": int}
-static var hero_stats := {}  # hero -> {"kills": int, "wins": int}, for skins
+static var hero_stats := {}  # hero -> {stat: int} for GameData.HERO_STATS; skins and achievements
 static var next_character := ""  # hub -> run hand-over, not saved
 static var resume := false  # hub -> run: continue `run` instead of a new one
 
@@ -57,7 +57,10 @@ static func load_game() -> void:
 	var hs: Variant = data.get("hero_stats", {})
 	for id: String in GameData.CHARACTERS:
 		if typeof(hs) == TYPE_DICTIONARY and typeof(hs.get(id)) == TYPE_DICTIONARY:
-			hero_stats[id] = {"kills": maxi(0, int(hs[id].get("kills", 0))), "wins": maxi(0, int(hs[id].get("wins", 0)))}
+			var st := {}
+			for k: String in GameData.HERO_STATS:
+				st[k] = maxi(0, int(hs[id].get(k, 0)))
+			hero_stats[id] = st
 		if typeof(lo) == TYPE_DICTIONARY and typeof(lo.get(id)) == TYPE_DICTIONARY:
 			set_loadout(id, int(lo[id].get("weapon", 0)), int(lo[id].get("skin", 0)))
 	var r: Variant = data.get("run", {})
@@ -140,10 +143,35 @@ static func hero_meta(id: String) -> Dictionary:
 
 
 ## Counts a finished run toward the hero's skins.
-static func record_run(id: String, kills: int, won: bool) -> void:
+## Adds one finished run to the hero's stats. result: HERO_STATS keys; "best" keeps the maximum.
+static func record_run(id: String, result: Dictionary) -> void:
 	if not GameData.CHARACTERS.has(id):
 		return
-	var hs: Dictionary = hero_stats.get(id, {"kills": 0, "wins": 0})
-	hs["kills"] = int(hs.get("kills", 0)) + kills
-	hs["wins"] = int(hs.get("wins", 0)) + int(won)
+	var hs: Dictionary = hero_stats.get(id, {})
+	for k: String in GameData.HERO_STATS:
+		var v := maxi(0, int(result.get(k, 0)))
+		hs[k] = maxi(int(hs.get(k, 0)), v) if k == "best" else int(hs.get(k, 0)) + v
 	hero_stats[id] = hs
+
+
+## Stats over all heroes; "best" is the maximum, "hero_wins" counts heroes with a win.
+static func totals() -> Dictionary:
+	var out := {"hero_wins": 0}
+	for k: String in GameData.HERO_STATS:
+		out[k] = 0
+	for id: String in hero_stats:
+		var hs: Dictionary = hero_stats[id]
+		for k: String in GameData.HERO_STATS:
+			out[k] = maxi(out[k], int(hs.get(k, 0))) if k == "best" else out[k] + int(hs.get(k, 0))
+		out["hero_wins"] += int(int(hs.get("wins", 0)) > 0)
+	return out
+
+
+## Earned achievement names, in list order.
+static func achievements() -> Array[String]:
+	var t := totals()
+	var out: Array[String] = []
+	for a: Dictionary in GameData.ACHIEVEMENTS:
+		if int(t.get(a["stat"], 0)) >= int(a["n"]):
+			out.append(a["name"])
+	return out

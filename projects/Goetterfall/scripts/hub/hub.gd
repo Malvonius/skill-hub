@@ -47,6 +47,7 @@ func _ready() -> void:
 
 	_station("runes", Vector2(110, 190), "res://art/runestone.png", "Runenaltar", Color(0.45, 0.65, 1.0))
 	_station("memories", Vector2(320, 80), "res://art/runestone.png", "Stele der Erinnerung", Color(0.9, 0.8, 0.5))
+	_station("deeds", Vector2(530, 80), "res://art/column.png", "Halle der Taten", Color(1.0, 0.8, 0.4))
 	if not Save.fallen.is_empty():
 		_station("grave", Vector2(530, 190), "res://art/skull.png", "Grab des Gefallenen", Color(1.0, 0.4, 0.3))
 	_station("gate", Vector2(320, 290), "res://art/gate.png", "Tor ins Nebelmoor", Color(0.7, 0.4, 1.0))
@@ -194,6 +195,32 @@ func use(id: String) -> void:
 				GameData.CHARACTERS[f["character"]]["name"], int(f["time"]) / 60, int(f["time"]) % 60, int(f["level"]), int(f.get("ash", 0)) / 2])
 		"gate":
 			open_heroes()
+		"deeds":
+			open_deeds()
+
+
+## Statistics over all runs and the achievement list (earned ones marked).
+func open_deeds() -> void:
+	var t := Save.totals()
+	_clear_panel("Halle der Taten – %d/%d Erfolge" % [Save.achievements().size(), GameData.ACHIEVEMENTS.size()])
+	var stats := Label.new()
+	stats.text = "Läufe %d · Siege %d · Feinde %d\nGötter %d · Champions %d · Längster Lauf %02d:%02d" % [
+		t["runs"], t["wins"], t["kills"], t["gods"], t["champs"], int(t["best"]) / 60, int(t["best"]) % 60]
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_panel_box.add_child(stats)
+	var earned := Save.achievements()
+	for a: Dictionary in GameData.ACHIEVEMENTS:
+		var got := earned.has(a["name"])
+		var l := Label.new()
+		l.text = "%s %s – %s" % ["★" if got else "☆", a["name"], a["desc"]]
+		l.modulate = Color(1.0, 0.85, 0.45) if got else Color(0.55, 0.55, 0.6)
+		_panel_box.add_child(l)
+	for id: String in Save.hero_stats:
+		var hs: Dictionary = Save.hero_stats[id]
+		var l := Label.new()
+		l.text = "%s: %d Läufe, %d Siege, %d Feinde" % [GameData.CHARACTERS[id]["name"], int(hs.get("runs", 0)), int(hs.get("wins", 0)), int(hs.get("kills", 0))]
+		_panel_box.add_child(l)
+	_close_button()
 
 
 func _clear_panel(title: String) -> void:

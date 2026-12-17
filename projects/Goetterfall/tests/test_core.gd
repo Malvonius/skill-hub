@@ -106,12 +106,15 @@ func _test_loadout() -> void:
 	_check(GameData.skin_lock("ulf", 1, Save.hero_stats) != "", "blood skin locked at start")
 	Save.set_loadout("ulf", 1, 2)
 	_check(int(Save.hero_meta("ulf")["skin"]) == 0, "locked skin falls back")
-	Save.record_run("ulf", 1200, true)
+	Save.record_run("ulf", {"kills": 1200, "wins": 1, "runs": 1, "best": 300})
+	Save.record_run("ulf", {"kills": 5, "runs": 1, "best": 100})
+	_check(int(Save.hero_stats["ulf"]["runs"]) == 2 and int(Save.hero_stats["ulf"]["best"]) == 300, "stats sum, best is max")
+	_check(Save.achievements().has("Erstes Blut") and Save.achievements().has("Weltenbrecher") and not Save.achievements().has("Pantheon"), "achievements from stats")
 	Save.set_loadout("ulf", 1, 2)
 	_check(int(Save.hero_meta("ulf")["skin"]) == 2 and int(Save.hero_meta("ulf")["weapon_pick"]) == 1, "earned skin + alt weapon kept")
 	Save.save_game()
 	Save.load_game()
-	_check(int(Save.hero_meta("ulf")["skin"]) == 2 and int(Save.hero_stats["ulf"]["kills"]) == 1200, "loadout saved")
+	_check(int(Save.hero_meta("ulf")["skin"]) == 2 and int(Save.hero_stats["ulf"]["kills"]) == 1205, "loadout saved")
 	var arena: Node2D = load("res://scripts/run/arena.gd").new()
 	arena.autopilot = true
 	arena.start_character = "ulf"

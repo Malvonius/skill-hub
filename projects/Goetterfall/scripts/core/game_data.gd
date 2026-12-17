@@ -57,6 +57,26 @@ const SKINS := [
 	{"name": "Standard", "suffix": "", "need": "", "n": 0},
 	{"name": "Blutmond", "suffix": "_blut", "need": "kills", "n": 1000},
 	{"name": "Götterglanz", "suffix": "_gold", "need": "wins", "n": 1},
+	{"name": "Aschegrau", "suffix": "_asche", "need": "runs", "n": 10},
+	{"name": "Nachtschatten", "suffix": "_nacht", "need": "gods", "n": 10},
+]
+const SKIN_NEED := {"kills": "%d/%d Feinde mit diesem Helden", "wins": "%d/%d Siege mit diesem Helden",
+	"runs": "%d/%d Läufe mit diesem Helden", "gods": "%d/%d Götter mit diesem Helden besiegt"}
+const HERO_STATS := ["kills", "wins", "runs", "gods", "champs", "best"]  # best: longest run in seconds
+## Achievements are read from the summed hero stats, so they need no own save data.
+const ACHIEVEMENTS := [
+	{"name": "Erstes Blut", "desc": "Besiege 100 Feinde", "stat": "kills", "n": 100},
+	{"name": "Schlächter", "desc": "Besiege 10000 Feinde", "stat": "kills", "n": 10000},
+	{"name": "Seelenernte", "desc": "Besiege 100000 Feinde", "stat": "kills", "n": 100000},
+	{"name": "Abstieg", "desc": "Beginne 5 Läufe", "stat": "runs", "n": 5},
+	{"name": "Unermüdlich", "desc": "Beginne 50 Läufe", "stat": "runs", "n": 50},
+	{"name": "Götterfall", "desc": "Besiege einen Gott", "stat": "gods", "n": 1},
+	{"name": "Götterdämmerung", "desc": "Besiege 25 Götter", "stat": "gods", "n": 25},
+	{"name": "Champion-Jäger", "desc": "Besiege 10 Champions", "stat": "champs", "n": 10},
+	{"name": "Ausdauer", "desc": "Überlebe 20 Minuten in einem Lauf", "stat": "best", "n": 1200},
+	{"name": "Weltenbrecher", "desc": "Gewinne einen Lauf", "stat": "wins", "n": 1},
+	{"name": "Unsterblich", "desc": "Gewinne 10 Läufe", "stat": "wins", "n": 10},
+	{"name": "Pantheon", "desc": "Gewinne mit 4 verschiedenen Helden", "stat": "hero_wins", "n": 4},
 ]
 
 
@@ -72,7 +92,7 @@ static func skin_lock(id: String, skin: int, hero_stats: Dictionary) -> String:
 	var have := int(hero_stats.get(id, {}).get(s["need"], 0))
 	if have >= int(s["n"]):
 		return ""
-	return ("%d/%d Feinde mit diesem Helden" if s["need"] == "kills" else "Gewinne einen Lauf mit diesem Helden (%d/%d)") % [have, int(s["n"])]
+	return SKIN_NEED[s["need"]] % [have, int(s["n"])]
 
 
 ## The start weapon for a hero and pick (0 main, 1 alt).

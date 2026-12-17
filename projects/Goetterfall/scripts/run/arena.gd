@@ -58,6 +58,7 @@ var path_plan: Array[int] = []  # tests: a fixed route instead of the choice
 var realm_time := 0.0
 var gods_beaten := 0
 var kills := 0
+var champs := 0  # champions beaten this run
 var levels := PackedInt32Array([1])  # per hero: co-op heroes level on their own
 var xps := PackedFloat32Array([0.0])
 var level: int:  # this machine's hero
@@ -530,6 +531,7 @@ func _banner_all(text: String) -> void:
 
 
 func _on_champion_died(at: Vector2) -> void:
+	champs += 1
 	coins.drop(at + Vector2(-4, 0), 10)
 	gamble.add_spot("chest", at, make_spot(true, at))
 	fx.ring(at, 40.0, GOLD)
@@ -1073,7 +1075,11 @@ func _finish(victory: bool) -> void:
 	ash_earned = Save.ash_for_run(kills, level, gods_beaten) + _ash_bonus
 	Save.ash += ash_earned
 	Save.run = {}
-	Save.record_run(player.def_id, kills, victory)
+	var earned := Save.achievements()
+	Save.record_run(player.def_id, {"kills": kills, "wins": int(victory), "runs": 1, "gods": gods_beaten, "champs": champs, "best": int(time)})
+	for a in Save.achievements():
+		if not earned.has(a):
+			hud.banner("Erfolg: " + a)
 	if not victory:
 		Save.fallen = {"character": player.def_id, "weapons": arsenal.weapons.duplicate(),
 			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}
