@@ -6,7 +6,13 @@ extends MultiMeshInstance2D
 const FLASH_SHADER := """
 shader_type canvas_item;
 varying float flash;
-void vertex() { flash = INSTANCE_CUSTOM.x; }
+void vertex() {
+	flash = INSTANCE_CUSTOM.x;
+	// walk cycle: waddle and bob, phase per instance so the horde is not in step
+	float ph = TIME * 9.0 + float(INSTANCE_ID) * 1.7;
+	VERTEX.x -= sin(ph) * 0.1 * VERTEX.y;
+	VERTEX.y -= abs(cos(ph)) * 1.2;
+}
 void fragment() {
 	vec4 c = texture(TEXTURE, UV) * COLOR;
 	c.rgb = mix(c.rgb, vec3(1.0), flash);
