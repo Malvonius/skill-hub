@@ -119,9 +119,9 @@ func _test_character(id: String) -> void:
 
 func _test_boss() -> void:
 	var arena: Node2D = await _new_arena("sigrun")
-	arena.time = arena.REALM_TIME
+	arena.realm_time = arena.REALM_TIME
 	arena.step(1.0 / 60.0)
-	_check(arena.boss.active, "Hel spawns at realm end")
+	_check(arena.boss.active and arena.boss.kind == GameData.HEL, "Hel spawns at realm end")
 	var hp_before: float = arena.player.hp
 	for i in 60 * 8:
 		arena.player.invuln = 0.0
@@ -132,7 +132,22 @@ func _test_boss() -> void:
 	var i: int = arena.boss._find()
 	arena.horde.hit(i, 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
-	_check(arena.over and arena.won, "killing Hel wins the realm")
+	_check(not arena.over and arena.realm == 1 and arena.horde.n < 10, "killing Hel leads to realm 2")
+	_check(Save.memories.has("hel"), "Hel's memory kept")
+	arena.realm_time = arena.REALM_TIME
+	arena.step(1.0 / 60.0)
+	_check(arena.boss.active and arena.boss.kind == GameData.FENRIR, "Fenrir rises in realm 2")
+	var dashed := false
+	for k in 60 * 6:
+		arena.player.invuln = 0.0
+		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.step(1.0 / 60.0)
+		var fi: int = arena.boss._find()
+		dashed = dashed or (fi >= 0 and arena.horde.speed[fi] > 100.0)
+	_check(dashed, "Fenrir dashes")
+	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
+	arena.step(1.0 / 60.0)
+	_check(arena.over and arena.won and arena.gods_beaten == 2, "last god ends the run in victory")
 	arena.queue_free()
 	await process_frame
 
@@ -232,7 +247,10 @@ func _test_save() -> void:
 		for k: String in GameData.RUNES[id]["bonus"]:
 			_check(k == "gold" or probe.stats.has(k), "rune stat exists: %s.%s" % [id, k])
 		probe.free()
-	_check(GameData.ENEMIES.size() == GameData.FALLEN_BASE + GameData.CHARACTER_ORDER.size(), "one fallen kind per hero")
+	for id in GameData.CHARACTER_ORDER:
+		_check(GameData.ENEMIES[GameData.fallen_kind(id)]["tex"] == GameData.CHARACTERS[id]["tex"], "fallen kind matches hero " + id)
+	for r: Dictionary in GameData.REALMS:
+		_check(GameData.MEMORIES.has(r["memory"]) and r["boss"] < GameData.ENEMIES.size(), "realm data " + str(r["name"]))
 
 
 func _test_fallen() -> void:
@@ -245,7 +263,7 @@ func _test_fallen() -> void:
 	root.add_child(arena)
 	await process_frame
 	_check(is_equal_approx(arena.player.max_hp, 120.0), "rune max hp applied at start")
-	arena.time = 50.0
+	arena.realm_time = 50.0
 	arena.step(1.0 / 60.0)
 	_check(arena.fallen.active, "fallen hero rises at its death minute")
 	_check(arena.fallen.fan == 4, "fallen fires one bolt per old weapon + 2")

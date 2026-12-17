@@ -22,6 +22,7 @@ var _boss: ProgressBar
 var _boss_label: Label
 var _select: PanelContainer
 var _status: Label
+var _banner: Label
 var _prompt: PanelContainer
 var _prompt_title: Label
 var _prompt_body: Label
@@ -60,6 +61,16 @@ func _ready() -> void:
 	_status.position = Vector2(6, 32)
 	_status.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 	root.add_child(_status)
+
+	_banner = Label.new()
+	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_banner.position = Vector2(-200, 60)
+	_banner.size = Vector2(400, 20)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_font_size_override("font_size", 16)
+	_banner.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	_banner.modulate.a = 0.0
+	root.add_child(_banner)
 
 	_prompt = _panel(root)
 	var pbox := VBoxContainer.new()
@@ -201,7 +212,7 @@ func hide_offers() -> void:
 
 func show_end(won: bool, time_s: float, level: int, kills: int, ash: int = 0) -> void:
 	_end_label.text = "%s\n\nZeit %02d:%02d  ·  Stufe %d  ·  %d Seelen\n+%d Götterasche%s" % [
-		"Hel ist gefallen. Das Nebelmoor gehört dir!" if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills,
+		"Du kehrst siegreich heim." if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills,
 		ash, "" if won else "\nDein Schatten wird im nächsten Lauf auf dich warten."]
 	_end.visible = true
 
@@ -222,6 +233,15 @@ func show_prompt(title: String, body: String, options: Array[String]) -> void:
 
 func hide_prompt() -> void:
 	_prompt.visible = false
+
+
+## Realm title that fades out after a few seconds.
+func banner(text: String) -> void:
+	_banner.text = text
+	_banner.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(2.5)
+	tw.tween_property(_banner, "modulate:a", 0.0, 1.0)
 
 
 func set_status(text: String) -> void:

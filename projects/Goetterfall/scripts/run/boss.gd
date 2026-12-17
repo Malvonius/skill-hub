@@ -18,6 +18,10 @@ var hp_frac := 1.0
 var active := false
 var fallen := false
 var fan := 3  # bolts per aimed volley (fallen hero)
+var pattern := "rings"  # "rings" (Hel) or "dash" (Fenrir)
+var summon_kind := GameData.DRAUGR
+var _dash_t := 0.0
+var _base_speed := 0.0
 
 var _horde: Horde
 var _player: Player
@@ -48,6 +52,7 @@ func spawn(at: Vector2, hp_mult: float) -> bool:
 		return false
 	_index = _horde.n - 1
 	_uid = _horde.uid[_index]
+	_base_speed = _horde.speed[_index]
 	max_hp = _horde.hp[_index]
 	active = true
 	return true
@@ -73,14 +78,43 @@ func step(dt: float) -> void:
 		return
 	var enraged := hp_frac < 0.5
 	_ring_t -= dt
-	if _ring_t <= 0.0:
+	if pattern == "dash":
+		_step_dash(dt, enraged)
+	elif _ring_t <= 0.0:
 		_ring_t = 1.8 if enraged else 3.0
 		_ring(_horde.pos[_index], 24 if enraged else 16)
 	_summon_t -= dt
 	if _summon_t <= 0.0:
 		_summon_t = 6.0
 		for k in 6:
-			_horde.spawn(GameData.DRAUGR, _horde.pos[_index] + Vector2.from_angle(TAU * k / 6.0) * 30.0, 2.0)
+			_horde.spawn(summon_kind, _horde.pos[_index] + Vector2.from_angle(TAU * k / 6.0) * 30.0, 2.0)
+
+
+## Fenrir: lunges at the player (speed x6 for 0.6 s), then howls a ring of bolts where he lands.
+func _step_dash(dt: float, enraged: bool) -> void:
+	if _dash_t > 0.0:
+		_dash_t -= dt
+		if _dash_t <= 0.0:
+			_horde.speed[_index] = _base_speed
+			_ring(_horde.pos[_index], 14 if enraged else 10)
+	elif _ring_t <= 0.0:
+		_ring_t = 2.2 if enraged else 3.5
+		_dash_t = 0.6
+		_horde.speed[_index] = _base_speed * 6.0
+
+
+## Clears the boss and its bolts (realm change). The horde entry is removed by the caller.
+func reset() -> void:
+	active = false
+	max_hp = 1.0
+	hp_frac = 1.0
+	_dash_t = 0.0
+	_ring_t = 2.0
+	_summon_t = 5.0
+	_bolt_pos.resize(0)
+	_bolt_vel.resize(0)
+	_bolt_life.resize(0)
+	_pool.finish(0)
 
 
 ## Index of the boss in the horde; the horde compacts, so look it up by uid each frame.
