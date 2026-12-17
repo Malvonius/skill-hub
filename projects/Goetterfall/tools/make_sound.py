@@ -167,6 +167,25 @@ def sfx() -> None:
     roar = lowpass(saw(48 + 20 * np.exp(-n * 2), n) * (1 + 0.5 * np.sin(2 * np.pi * 7 * n)) + noise(len(n)) * 0.6, 0.12)
     write_wav("roar", reverb(roar * env(len(n), 0.08, 0.7), 1.5, 0.45), 0.9)
     n = t(2.2)
+    # realm ambience, one call each
+    n = t(0.35)
+    write_wav("frog", reverb(lowpass(saw(95 + 30 * np.sin(2 * np.pi * 18 * n), n), 0.15) * env(len(n), 0.01, 0.1), 0.8, 0.5), 0.5)
+    n = t(2.2)
+    howl = np.sin(2 * np.pi * np.cumsum(420 + 160 * np.sin(np.pi * n / 2.2) - 80 * n) / RATE)
+    write_wav("howl", reverb(howl * env(len(n), 0.4, 0.8), 2.0, 0.6), 0.5)
+    n = t(2.5)
+    gust = np.sin(np.pi * n / 2.5)  # swell: the brighter filter fades in mid-gust
+    wn = noise(len(n))
+    write_wav("wind", reverb((lowpass(wn, 0.03) * (1 - gust) + lowpass(wn, 0.08) * gust) * env(len(n), 0.8, 1.0), 1.5, 0.4), 0.6)
+    n = t(1.4)
+    whisper = sum(lowpass(noise(len(n)), 0.3) * np.sin(2 * np.pi * f * n) for f in (3.0, 4.5))
+    write_wav("whisper", reverb(whisper * env(len(n), 0.3, 0.6), 1.8, 0.6), 0.4)
+    n = t(0.9)
+    cry = np.sin(2 * np.pi * np.cumsum(1900 - 900 * n) / RATE) * (0.6 + 0.4 * np.sin(2 * np.pi * 30 * n))
+    write_wav("eagle", reverb(cry * env(len(n), 0.02, 0.5), 1.2, 0.5), 0.4)
+    n = t(1.5)
+    write_wav("rumble", reverb(lowpass(noise(len(n)), 0.02) * env(len(n), 0.2, 0.8) + crunch(1.5) * 0.3, 1.5, 0.5), 0.7)
+    n = t(2.2)
     write_wav("godfall", reverb(drum(2.2, 120, 35, 0.9) + lowpass(noise(len(n)), 0.05) * env(len(n), 0.01, 1.0), 2.0, 0.5), 0.9)
 
 

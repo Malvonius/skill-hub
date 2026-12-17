@@ -216,37 +216,37 @@ const REALMS := [
 		"name": "Nebelmoor von Niflheim", "dark": Color(0.3, 0.25, 0.38), "ground": Color(1, 1, 1), "light": Color(0.45, 0.65, 1.0),
 		"waves": [[0.0, DRAUGR, 0.65], [60.0, WOLF, 0.28], [120.0, TROLL, 0.07], [45.0, MOORGHOST + 0, 0.25]],
 		"boss": HEL, "summon": DRAUGR, "pattern": "rings", "memory": "hel",
-		"map": {"obstacles": ["pillar", "deadtree"], "hazard": "poison", "decals": ["mushroom", "reeds", "grass", "bones"], "weather": "mist"},
+		"map": {"obstacles": ["pillar", "deadtree"], "hazard": "poison", "decals": ["mushroom", "reeds", "grass", "bones"], "weather": "mist", "critter": "frog", "ambience": "frog"},
 	},
 	{
 		"name": "Aschewald von Járnviðr", "dark": Color(0.4, 0.25, 0.2), "ground": Color(1.0, 0.72, 0.6), "light": Color(1.0, 0.55, 0.3),
 		"waves": [[0.0, WOLFBROOD, 0.6], [0.0, WOLF, 0.3], [90.0, ASHTROLL, 0.1], [60.0, MOORGHOST + 1, 0.25]],
 		"boss": FENRIR, "summon": WOLFBROOD, "pattern": "dash", "memory": "fenrir",
-		"map": {"obstacles": ["ashtree", "rock"], "hazard": "lava", "decals": ["embers", "embers", "pebbles", "bones"], "weather": "embers"},
+		"map": {"obstacles": ["ashtree", "rock"], "hazard": "lava", "decals": ["embers", "embers", "pebbles", "bones"], "weather": "embers", "critter": "crow", "ambience": "howl"},
 	},
 	{
 		"name": "Gefrorenes Asgard", "dark": Color(0.24, 0.3, 0.44), "ground": Color(0.8, 0.9, 1.0), "light": Color(0.7, 0.9, 1.0),
 		"waves": [[0.0, EINHERJAR, 0.45], [0.0, DEAD_RAVEN, 0.45], [120.0, TROLL, 0.1], [80.0, MOORGHOST + 2, 0.08]],
 		"boss": ODIN, "summon": DEAD_RAVEN, "pattern": "spear", "memory": "odin",
-		"map": {"obstacles": ["crystal", "pillar"], "hazard": "ice", "decals": ["snowdrift", "snowdrift", "pebbles", "skulls"], "weather": "snow"},
+		"map": {"obstacles": ["crystal", "pillar"], "hazard": "ice", "decals": ["snowdrift", "snowdrift", "pebbles", "skulls"], "weather": "snow", "critter": "hare", "ambience": "wind"},
 	},
 	{
 		"name": "Asphodeloswiese", "dark": Color(0.3, 0.32, 0.26), "ground": Color(0.85, 0.95, 0.8), "light": Color(0.85, 1.0, 0.7),
 		"waves": [[0.0, SHADE, 0.6], [45.0, HARPY, 0.3], [150.0, EINHERJAR, 0.1], [30.0, MOORGHOST + 3, 0.25]],
 		"boss": PERSEPHONE, "summon": SHADE, "pattern": "bloom", "memory": "persephone",
-		"map": {"obstacles": ["graverock", "deadtree"], "hazard": "mist", "decals": ["asphodel", "asphodel", "grass", "skulls"], "weather": "motes"},
+		"map": {"obstacles": ["graverock", "deadtree"], "hazard": "mist", "decals": ["asphodel", "asphodel", "grass", "skulls"], "weather": "motes", "critter": "moth", "ambience": "whisper"},
 	},
 	{
 		"name": "Ruinen des Olymp", "dark": Color(0.36, 0.3, 0.26), "ground": Color(1.0, 0.92, 0.8), "light": Color(1.0, 0.85, 0.5),
 		"waves": [[0.0, GORGON, 0.5], [0.0, HARPY, 0.35], [60.0, MINOTAUR, 0.15], [90.0, MOORGHOST + 4, 0.1]],
 		"boss": ARES, "summon": MINOTAUR, "pattern": "war", "memory": "ares",
-		"map": {"obstacles": ["column", "rock"], "hazard": "fire", "decals": ["shards", "pebbles", "grass", "bones"], "weather": "dust"},
+		"map": {"obstacles": ["column", "rock"], "hazard": "fire", "decals": ["shards", "pebbles", "grass", "bones"], "weather": "dust", "critter": "lizard", "ambience": "eagle"},
 	},
 	{
 		"name": "Tartaros", "dark": Color(0.26, 0.18, 0.3), "ground": Color(0.75, 0.6, 0.85), "light": Color(1.0, 0.75, 0.3),
 		"waves": [[0.0, FURY, 0.45], [0.0, SHADE, 0.35], [30.0, TITANSPAWN, 0.12], [120.0, DRAUGR, 0.08], [60.0, MOORGHOST + 5, 0.25]],
 		"boss": KRONOS, "summon": TITANSPAWN, "pattern": "kronos", "memory": "kronos",
-		"map": {"obstacles": ["obsidian", "column"], "hazard": "lava", "decals": ["chains", "brimstone", "skulls", "bones"], "weather": "ash"},
+		"map": {"obstacles": ["obsidian", "column"], "hazard": "lava", "decals": ["chains", "brimstone", "skulls", "bones"], "weather": "ash", "critter": "rat", "ambience": "rumble"},
 	},
 ]
 

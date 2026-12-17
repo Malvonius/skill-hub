@@ -106,6 +106,8 @@ var map: StageMap
 var _decal_tex: Array[Texture2D] = []
 var _fog: ColorRect
 var _weather: CPUParticles2D
+var critters: Critters
+var _amb_t := 6.0
 var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
@@ -179,6 +181,8 @@ func _ready() -> void:
 	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # weather stays visible in the dark
 	_weather.material = unlit
 	add_child(_weather)
+	critters = Critters.new()
+	add_child(critters)
 
 	souls = Souls.new()
 	add_child(souls)
@@ -430,6 +434,11 @@ func follow(dt: float) -> void:
 	_ground.position = (player.position / 32.0).floor() * 32.0
 	_fog.position = _cam.get_screen_center_position() - _fog.size * 0.5
 	_weather.position = _cam.get_screen_center_position()
+	critters.step(dt, _weather.position, _targets(), map)
+	_amb_t -= dt
+	if _amb_t <= 0.0:  # realm voice now and then: frogs, howls, wind ...
+		_amb_t = randf_range(6.0, 12.0)  # not rng: the seeded run stays the same
+		sound.play(GameData.REALMS[realm]["map"]["ambience"], 0.15)
 	_update_camera(dt)
 	_prop_t -= dt
 	if _prop_t <= 0.0:
@@ -911,6 +920,8 @@ func _apply_realm() -> void:
 	for n: String in def["map"]["decals"]:
 		_decal_tex.append(load("res://art/%s.png" % n))
 	_set_weather(GameData.WEATHER[def["map"]["weather"]])
+	if critters != null:
+		critters.setup(load("res://art/%s.png" % def["map"]["critter"]), player.position if player != null else Vector2.ZERO)
 	if _fog != null:
 		(_fog.material as ShaderMaterial).set_shader_parameter("tint", Color(def["light"], 0.16))
 	_ground.self_modulate = def["ground"]

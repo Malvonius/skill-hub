@@ -10,7 +10,11 @@ const SFX := {
 	"hit": [-14.0, 0.05], "kill": [-12.0, 0.06], "soul": [-20.0, 0.07], "hurt": [-4.0, 0.2],
 	"levelup": [-6.0, 0.2], "coin": [-10.0, 0.08], "tick": [-8.0, 0.0], "win": [-4.0, 0.3],
 	"curse": [-4.0, 0.5], "roar": [-2.0, 1.0], "godfall": [-2.0, 1.0],
+	"frog": [-16.0, 1.0], "howl": [-16.0, 1.0], "wind": [-14.0, 1.0], "whisper": [-14.0, 1.0],
+	"eagle": [-18.0, 1.0], "rumble": [-12.0, 1.0],
 }
+
+const LOCAL := ["hurt", "levelup", "frog", "howl", "wind", "whisper", "eagle", "rumble"]
 
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -45,7 +49,7 @@ func play(id: String, pitch_jitter: float = 0.08) -> void:
 	if def.is_empty():
 		push_error("Sound.play: unknown sound %s" % id)
 		return
-	if log_events and id != "hurt" and id != "levelup":  # those two are personal
+	if log_events and not LOCAL.has(id):  # personal or ambient: every machine plays its own
 		events.append(id)
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(_last.get(id, -10.0)) < float(def[1]):

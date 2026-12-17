@@ -152,6 +152,16 @@ func _test_stage_map() -> void:
 	arena.player.hp = 10.0
 	arena.step(0.05)  # the autopilot walks first, so keep the step short
 	_check(arena.player.hp > 10.0, "spring heals")
+	var c := Critters.new()
+	arena.add_child(c)
+	c.setup(load("res://art/frog.png"), Vector2.ZERO)
+	var frog: Sprite2D = c.get_child(0)
+	var start := frog.position
+	for i in 10:
+		c.step(0.05, Vector2.ZERO, PackedVector2Array([start + Vector2(10, 0)]), null)
+	_check(frog.position.x < start.x - 20.0, "critter flees hero")
+	c.step(0.05, Vector2(5000, 0), PackedVector2Array(), null)
+	_check(frog.position.distance_to(Vector2(5000, 0)) <= Critters.REACH, "critter respawns near view")
 	var again := StageMap.new()
 	again.build(arena.realm)
 	_check(again.obstacles == m.obstacles, "map is the same on every peer")

@@ -500,6 +500,41 @@ SPRITES.update({  # ground decals, tinted per realm in game
         "..dsssd..",
         ".ddddddd.",
     ],
+    "frog": [
+        ".e..e.",
+        "zZzzZz",
+        "zzZZzz",
+        "Z.zz.Z",
+    ],
+    "crow": [
+        "..kk..",
+        ".kkOy.",
+        "kkkk..",
+        ".k.k..",
+    ],
+    "hare": [
+        ".w.w..",
+        ".w.w..",
+        "wwww.w",
+        "lwwwww",
+        ".w..w.",
+    ],
+    "moth": [
+        "m....m",
+        "mmeemm",
+        ".mmmm.",
+        "..ee..",
+    ],
+    "lizard": [
+        "....aa.",
+        "aaaaa.y",
+        ".a.a...",
+    ],
+    "rat": [
+        "...dd.",
+        "kddddy",
+        ".d..d.",
+    ],
     "skulls": [
         ".bbb..bbb.",
         "bnnnbbnnnb",
