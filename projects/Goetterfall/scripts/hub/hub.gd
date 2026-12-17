@@ -22,6 +22,9 @@ var _light_tex: GradientTexture2D
 
 func _ready() -> void:
 	Save.load_game()
+	var sound := Sound.new()
+	add_child(sound)
+	sound.music("hub")
 	var dark := CanvasModulate.new()
 	dark.color = DARKNESS
 	add_child(dark)

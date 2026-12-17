@@ -54,6 +54,8 @@ var _spawn_acc := 0.0
 var _pending := 0
 var _contact := PackedInt32Array()
 var _bursts := PackedVector2Array()
+var sound: Sound
+var _last_hp := 0.0
 var _shake := 0.0
 var _props := {}  # chunk key -> Node2D
 var _prop_t := 0.0
@@ -64,6 +66,8 @@ var _light_tex: GradientTexture2D
 
 
 func _ready() -> void:
+	sound = Sound.new()
+	add_child(sound)
 	if autopilot:
 		rng.seed = 1
 	else:
@@ -199,7 +203,13 @@ func step(dt: float) -> void:
 	horde.render(player.position)
 	var gained := souls.step(dt, player.position, player.magnet_radius())
 	souls.render()
-	gamble.gold += coins.step(dt, player.position, player.magnet_radius()) * (2 if arsenal.blessings.has("goldrausch") else 1)
+	var coin := coins.step(dt, player.position, player.magnet_radius())
+	if coin > 0:
+		sound.play("coin")
+	gamble.gold += coin * (2 if arsenal.blessings.has("goldrausch") else 1)
+	if player.hp < _last_hp - 0.5:
+		sound.play("hurt")
+	_last_hp = player.hp
 	coins.render()
 	gamble.step(dt)
 	var dark: Color = GameData.REALMS[realm]["dark"]
@@ -212,6 +222,7 @@ func step(dt: float) -> void:
 		_prop_t = 0.25
 		_update_props()
 	if gained > 0:
+		sound.play("soul")
 		_gain_xp(gained * float(player.stats["growth"]))
 	_burst_souls()
 	if player.is_dead() and arsenal.blessings.get("valhall", 0) == 1:
@@ -239,6 +250,8 @@ func _spawn(dt: float) -> void:
 		if boss.spawn(player.position + Vector2(0, -200), 1.0):
 			hud.show_boss(GameData.ENEMIES[boss.kind]["name"])
 			_shake = 0.6
+			sound.play("roar", 0.0)
+			sound.music("boss")
 	# Difficulty stops growing once the god is due, so a long boss fight never drowns in tougher fodder.
 	var t := minf(realm_time, REALM_TIME) + stage * REALM_STEP
 	var rate := (1.0 + t * 0.03) * gamble.spawn_mult()
@@ -356,6 +369,7 @@ func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -
 
 func _on_enemy_died(k: int, at: Vector2) -> void:
 	kills += 1
+	sound.play("kill", 0.2)
 	if arsenal.blessings.has("blutdurst") and kills % 20 == 0:
 		player.heal(4.0)
 	if arsenal.blessings.has("seelenbrand") and _bursts.size() < 64 and rng.randf() < 0.15:
@@ -383,6 +397,7 @@ func _spawn_fallen() -> void:
 	if fallen.spawn(player.position + Vector2(-220, 0), 1.0 + lv * 0.15):
 		hud.show_boss(GameData.ENEMIES[fallen.kind]["name"])
 		_shake = 0.4
+		sound.play("roar")
 
 
 ## Beating your old self returns its first weapon and half of the ash it carried.
@@ -401,6 +416,7 @@ func _on_fallen_defeated(at: Vector2) -> void:
 
 ## A god falls: keep its memory, then go deeper or go home with the ash (last realm ends the run).
 func _on_boss_defeated(at: Vector2) -> void:
+	sound.play("godfall", 0.0)
 	fx.ring(at, 80.0, Color(0.8, 0.6, 1.0))
 	hud.boss_hp(0.0)
 	gods_beaten += 1
@@ -521,6 +537,7 @@ func restore(d: Dictionary) -> void:
 
 
 func _apply_realm() -> void:
+	sound.music("norse" if realm < 3 else "greek")
 	var def: Dictionary = GameData.REALMS[realm]
 	_dark.color = def["dark"]
 	_ground.self_modulate = def["ground"]
@@ -557,6 +574,7 @@ func _burst_souls() -> void:
 
 
 func _offer() -> void:
+	sound.play("levelup", 0.0)
 	var offers := arsenal.roll_offers(3)
 	if autopilot:
 		_on_pick(_bot_pick(offers))
@@ -594,6 +612,7 @@ func _on_pick(id: String) -> void:
 
 
 func _finish(victory: bool) -> void:
+	sound.play("win" if victory else "curse", 0.0)
 	over = true
 	won = victory
 	hud.hide_offers()
