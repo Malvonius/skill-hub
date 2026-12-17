@@ -101,6 +101,7 @@ func _ask(title: String, body: String, options: Array[String]) -> int:
 
 
 func _frame(title: String, body: String) -> void:
+	arena.sound.play("tick")
 	if arena.autopilot:
 		return
 	arena.hud.show_prompt(title, body, [])
@@ -150,7 +151,7 @@ func open_shrine(spot: Dictionary) -> void:
 			levels = 1
 			result = "Segen: eine Gabe."
 		Fortune.Slot.CURSE:
-			curse_t = _curse_time()
+			_cursed()
 			result = "FLUCH! Die Toten erwachen in Scharen."
 		Fortune.Slot.REFUND:
 			gold += REFUND_GOLD
@@ -161,6 +162,7 @@ func open_shrine(spot: Dictionary) -> void:
 	await _ask(title, _reel_text(reels) + "\n" + result, ["Weiter"] as Array[String])
 	_pause(false)
 	if levels > 0:
+		arena.sound.play("win", 0.0)
 		arena.grant_levelups(levels)
 
 
@@ -176,11 +178,12 @@ func open_chest(spot: Dictionary) -> void:
 	var n := Fortune.chest(arena.rng, doubled)
 	var result := ""
 	if n < 0:
-		curse_t = _curse_time()
+		_cursed()
 		result = "FLUCH! Die Truhe beißt zurück."
 	else:
 		if arena.arsenal.blessings.has("midas"):
 			n += 1
+		arena.sound.play("win", 0.0)
 		result = "%d Gaben:\n%s" % [n, ", ".join(gift(n))]
 		var evo := arena.arsenal.ready_evolution()
 		if evo != "":
@@ -229,13 +232,19 @@ func _step_bet(dt: float) -> void:
 		lost = not won and bet_t <= 0.0
 	if won:
 		gold += BET_GOLD
+		arena.sound.play("win", 0.0)
 		gift(BET_GIFTS)
 		_say("Wette gewonnen! +%d Gaben, +%d Gold" % [BET_GIFTS, BET_GOLD])
 		bet = {}
 	elif lost:
-		curse_t = _curse_time()
+		_cursed()
 		_say("Wette verloren. Fluch!")
 		bet = {}
+
+
+func _cursed() -> void:
+	curse_t = _curse_time()
+	arena.sound.play("curse", 0.0)
 
 
 func _curse_time() -> float:
