@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal picked(id: String)
 signal restart
+signal chosen(character_id: String)
 
 var choosing := false
 var _offers: Array[String] = []
@@ -16,6 +17,9 @@ var _choice: PanelContainer
 var _buttons: Array[Button] = []
 var _end: PanelContainer
 var _end_label: Label
+var _boss: ProgressBar
+var _boss_label: Label
+var _select: PanelContainer
 
 
 func _ready() -> void:
@@ -46,6 +50,39 @@ func _ready() -> void:
 	_info = Label.new()
 	_info.position = Vector2(6, 18)
 	root.add_child(_info)
+
+	_boss = _bar(Color(0.55, 0.3, 0.8))
+	_boss.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_boss.size = Vector2(300, 7)
+	_boss.position = Vector2(-150, -16)
+	_boss.max_value = 1.0
+	_boss.visible = false
+	root.add_child(_boss)
+	_boss_label = Label.new()
+	_boss_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_boss_label.position = Vector2(-150, -32)
+	_boss_label.size = Vector2(300, 14)
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.visible = false
+	root.add_child(_boss_label)
+
+	_select = _panel(root)
+	var sel := VBoxContainer.new()
+	_select.add_child(sel)
+	var head := Label.new()
+	head.text = "Wer steigt hinab ins Nebelmoor?"
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sel.add_child(head)
+	for k in GameData.CHARACTER_ORDER.size():
+		var id := GameData.CHARACTER_ORDER[k]
+		var c: Dictionary = GameData.CHARACTERS[id]
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(300, 34)
+		b.icon = load(c["tex"])
+		b.text = "%d) %s – %s\n%s" % [k + 1, c["name"], GameData.display_name(c["weapon"]), c["perk"]]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(func(): _pick_character(id))
+		sel.add_child(b)
 
 	_choice = _panel(root)
 	var box := VBoxContainer.new()
@@ -134,8 +171,32 @@ func hide_offers() -> void:
 
 func show_end(won: bool, time_s: float, level: int, kills: int) -> void:
 	_end_label.text = "%s\n\nZeit %02d:%02d  ·  Stufe %d  ·  %d Seelen" % [
-		"Die Götter weichen. Du hast überlebt!" if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills]
+		"Hel ist gefallen. Das Nebelmoor gehört dir!" if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills]
 	_end.visible = true
+
+
+func show_select() -> void:
+	_select.visible = true
+	(_select.get_child(0).get_child(1) as Button).grab_focus()
+
+
+func _pick_character(id: String) -> void:
+	if _select.visible:
+		_select.visible = false
+		chosen.emit(id)
+
+
+func show_boss(boss_name: String) -> void:
+	_boss_label.text = boss_name
+	_boss.visible = true
+	_boss_label.visible = true
+
+
+func boss_hp(frac: float) -> void:
+	_boss.value = frac
+	if frac <= 0.0:
+		_boss.visible = false
+		_boss_label.visible = false
 
 
 func _choose(k: int) -> void:
@@ -147,7 +208,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if choosing and key.keycode >= KEY_1 and key.keycode <= KEY_3:
+	if _select.visible and key.keycode >= KEY_1 and key.keycode < KEY_1 + GameData.CHARACTER_ORDER.size():
+		_pick_character(GameData.CHARACTER_ORDER[key.keycode - KEY_1])
+	elif choosing and key.keycode >= KEY_1 and key.keycode <= KEY_3:
 		_choose(key.keycode - KEY_1)
 	elif _end.visible and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
 		restart.emit()

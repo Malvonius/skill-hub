@@ -9,7 +9,10 @@ const ORBIT_HIT_COOLDOWN := 0.5
 const PROJ_CAP := 400
 const GRAVITY := 380.0
 
-enum Kind { SPEAR, AXE }
+enum Kind { SPEAR, AXE, COIN, RAVEN, HAMMER }
+const KIND_TEX := ["res://art/spear.png", "res://art/axe.png", "res://art/coin.png", "res://art/raven.png", "res://art/hammer.png"]
+const RAVEN_TURN := 6.0
+const HAMMER_OUT := 0.55
 
 class Proj:
 	var pos: Vector2
@@ -22,6 +25,7 @@ class Proj:
 	var rot: float
 	var spin: float
 	var radius: float
+	var age := 0.0
 	var hits := {}
 
 var player: Player
@@ -45,7 +49,7 @@ func setup(p: Player, h: Horde, effects: Fx, random: RandomNumberGenerator) -> v
 	horde = h
 	fx = effects
 	rng = random
-	for tex in ["res://art/spear.png", "res://art/axe.png"]:
+	for tex: String in KIND_TEX:
 		var pool := SpritePool.new()
 		add_child(pool)
 		pool.setup(load(tex), PROJ_CAP, true)
@@ -108,7 +112,7 @@ func step(dt: float) -> void:
 	for id: String in weapons:
 		var s := GameData.weapon_stats(id, weapons[id])
 		if id == "kreis":
-			_orbit(dt, s)
+			_orbit(dt, s, int(s["count"]) + int(player.stats["amount"]))
 			continue
 		_timers[id] -= dt
 		if _timers[id] <= 0.0:
@@ -118,27 +122,46 @@ func step(dt: float) -> void:
 	_render()
 
 
+## Damage of one hit; luck is the chance of a double-damage critical hit.
 func _damage(s: Dictionary) -> float:
-	return float(s["dmg"]) * float(player.stats["might"])
+	var crit := 2.0 if rng.randf() < float(player.stats["luck"]) else 1.0
+	return float(s["dmg"]) * float(player.stats["might"]) * crit
 
 
 func _fire(id: String, s: Dictionary) -> void:
 	var area := float(player.stats["area"])
+	var count: int = int(s["count"]) + int(player.stats["amount"])
 	match id:
 		"speer":
 			var target := horde.nearest(player.position, 400.0)
 			var dir := Vector2(player.facing, 0.0) if target < 0 else (horde.pos[target] - player.position).normalized()
-			var count: int = s["count"]
 			for k in count:
 				var a := dir.angle() + (k - (count - 1) * 0.5) * 0.14
 				_spawn(Kind.SPEAR, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 1.4, 0.0, 0.0, 6.0 * area)
 		"axt":
-			for k in int(s["count"]):
+			for k in count:
 				var side := player.facing if k % 2 == 0 else -player.facing
 				var v := Vector2(side * rng.randf_range(40.0, 90.0), -rng.randf_range(190.0, 230.0))
 				_spawn(Kind.AXE, v, _damage(s), int(s["pierce"]), 2.2, GRAVITY, 14.0 * side, 8.0 * area)
 		"blitz":
 			_lightning(s)
+		"obolos":
+			for k in count:
+				var a := player.aim.angle() + (k - (count - 1) * 0.5) * 0.22
+				_spawn(Kind.COIN, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 0.9, 0.0, 0.0, 5.0 * area)
+		"frost":
+			var r := float(s["radius"]) * area
+			for e in horde.query(player.position, r, _scratch):
+				horde.hit(e, _damage(s), (horde.pos[e] - player.position).normalized() * 150.0)
+			fx.ring(player.position, r, Color(0.6, 0.85, 1.0))
+		"raben":
+			for k in count:
+				var a := rng.randf() * TAU
+				_spawn(Kind.RAVEN, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 3.0, 0.0, 0.0, 6.0 * area)
+		"hammer":
+			for k in count:
+				var a := player.aim.angle() + k * PI
+				_spawn(Kind.HAMMER, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 2.2, 0.0, 12.0, 9.0 * area)
 
 
 func _spawn(kind: int, vel: Vector2, dmg: float, pierce: int, life: float, gravity: float, spin: float, radius: float) -> void:
@@ -162,6 +185,14 @@ func _move_projectiles(dt: float) -> void:
 	var i := 0
 	while i < _projs.size():
 		var p := _projs[i]
+		p.age += dt
+		if p.kind == Kind.RAVEN:
+			_steer_raven(p, dt)
+		elif p.kind == Kind.HAMMER and p.age > HAMMER_OUT:
+			var back := player.position - p.pos
+			if back.length_squared() < 100.0:
+				p.life = 0.0
+			p.vel = back.normalized() * p.vel.length()
 		p.vel.y += p.gravity * dt
 		p.pos += p.vel * dt
 		p.rot = p.rot + p.spin * dt if p.spin != 0.0 else p.vel.angle()
@@ -182,6 +213,22 @@ func _move_projectiles(dt: float) -> void:
 			i += 1
 
 
+## Turn toward the closest enemy near the raven (grid query, not a full scan).
+func _steer_raven(p: Proj, dt: float) -> void:
+	var best := -1
+	var best_d := INF
+	for e in horde.query(p.pos, 110.0, _scratch):
+		var d := horde.pos[e].distance_squared_to(p.pos)
+		if d < best_d:
+			best_d = d
+			best = e
+	if best < 0:
+		return
+	var want := (horde.pos[best] - p.pos).angle()
+	var a := rotate_toward(p.vel.angle(), want, RAVEN_TURN * dt)
+	p.vel = Vector2.from_angle(a) * p.vel.length()
+
+
 func _lightning(s: Dictionary) -> void:
 	var visited := {}
 	var from := player.position
@@ -197,9 +244,8 @@ func _lightning(s: Dictionary) -> void:
 		jumps += 1
 
 
-func _orbit(dt: float, s: Dictionary) -> void:
+func _orbit(dt: float, s: Dictionary, count: int) -> void:
 	_orb_angle = fmod(_orb_angle + dt * 3.2, TAU)
-	var count: int = s["count"]
 	var r := float(s["radius"]) * float(player.stats["area"])
 	for k in count:
 		var at := player.position + Vector2.from_angle(_orb_angle + TAU * k / count) * r
@@ -218,7 +264,7 @@ func _orbit(dt: float, s: Dictionary) -> void:
 
 
 func _render() -> void:
-	var fill := [0, 0]
+	var fill := [0, 0, 0, 0, 0]
 	for p in _projs:
 		_pools[p.kind].put(fill[p.kind], p.pos.round(), p.rot, false)
 		fill[p.kind] += 1

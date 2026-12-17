@@ -3,7 +3,7 @@ extends Node2D
 ## The diver of souls: moves, takes hits, carries the stats that passives change.
 
 const BASE_SPEED := 70.0
-const BASE_MAGNET := 40.0
+const BASE_MAGNET := 55.0
 const HIT_INVULN := 0.5
 
 var def: Dictionary = {}
@@ -12,6 +12,7 @@ var hp := 100.0
 var max_hp := 100.0
 var invuln := 0.0
 var facing := 1.0
+var aim := Vector2.RIGHT  # last move direction, for weapons fired "forward"
 var sprite: Sprite2D
 var _bob := 0.0
 
@@ -27,11 +28,17 @@ func setup(character: Dictionary) -> void:
 
 
 func reset_stats() -> void:
-	stats = {"might": 1.0, "cooldown": 1.0, "area": 1.0, "magnet": 1.0, "max_hp": 0.0, "speed": 1.0}
+	stats = {
+		"might": 1.0, "cooldown": 1.0, "area": 1.0, "magnet": 1.0, "max_hp": 0.0, "speed": 1.0,
+		"amount": 0.0, "luck": 0.0, "armor": 0.0, "regen": 0.0, "thorns": 0.0, "growth": 1.0,
+	}
+	var bonus: Dictionary = def.get("bonus", {})
+	for k: String in bonus:
+		stats[k] += float(bonus[k])
 
 
 func move_speed() -> float:
-	return BASE_SPEED * (1.0 + float(def["speed_bonus"])) * float(stats["speed"])
+	return BASE_SPEED * float(stats["speed"])
 
 
 func magnet_radius() -> float:
@@ -47,12 +54,16 @@ func refresh_max_hp() -> void:
 
 func step(dt: float, move: Vector2) -> void:
 	position += move.limit_length(1.0) * move_speed() * dt
+	if move.length_squared() > 0.01:
+		aim = move.normalized()
 	if absf(move.x) > 0.1:
 		facing = signf(move.x)
 	sprite.flip_h = facing < 0.0
 	_bob += dt * (10.0 if move.length_squared() > 0.01 else 2.0)
 	sprite.position.y = -roundf(absf(sin(_bob)) * 1.5)
 	invuln = maxf(0.0, invuln - dt)
+	if stats["regen"] > 0.0 and hp > 0.0:
+		heal(float(stats["regen"]) * dt)
 	sprite.modulate = Color(1.0, 0.35, 0.35) if invuln > HIT_INVULN * 0.6 else Color.WHITE
 
 
@@ -60,7 +71,7 @@ func step(dt: float, move: Vector2) -> void:
 func hurt(amount: float) -> bool:
 	if invuln > 0.0 or amount <= 0.0:
 		return false
-	hp = maxf(0.0, hp - amount)
+	hp = maxf(0.0, hp - maxf(1.0, amount - float(stats["armor"])))
 	invuln = HIT_INVULN
 	return true
 

@@ -10,7 +10,7 @@ Design: [docs/GDD.md](docs/GDD.md).
 1. Install Godot 4.8 (standard, not .NET).
 2. Open `project.godot`, press F5.
 
-Controls: WASD / arrows / gamepad stick to move. Weapons fire on their own. Level-up: click or press 1–3. Enter restarts after death.
+Controls: pick a hero (click or 1–4). WASD / arrows / gamepad stick to move. Weapons fire on their own. Level-up: click or press 1–3. Enter restarts after the run.
 
 ## Tests
 
@@ -18,7 +18,8 @@ Controls: WASD / arrows / gamepad stick to move. Weapons fire on their own. Leve
 godot --headless --path . -s tests/test_core.gd
 ```
 
-Checks data, the spatial grid against brute force, and simulates 90 s of a run with a bot.
+Checks data, the spatial grid against brute force, a 90 s bot run, all 4 heroes with every ability, and the Hel fight.
+Balance: `godot --headless --path . -s tests/balance_sim.gd` (bot plays full runs).
 
 ## Art
 
@@ -26,4 +27,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 
 ## Status
 
-M1 done: movement, Sigrun, 3 enemy types, souls/XP, level-up 1 of 3, 4 weapons + 6 passives, 10-minute timer, death screen.
+- M1: movement, horde, souls/XP, level-up 1 of 3, death screen.
+- M2: 4 heroes (Sigrun, Ulf, Kassia, Nikos), 20 abilities (8 weapons, 12 passives), Hel boss after 8 min (bolt rings, summons, enrage at 50 %), rune stones with light, screen shake.

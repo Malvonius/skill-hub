@@ -1,0 +1,116 @@
+class_name Boss
+extends Node2D
+## A fallen god living in the horde (so every weapon hits it) plus its attack patterns and bullets.
+## Hel: rings of soul bolts, summons Draugr; below half HP she attacks faster and denser.
+
+signal defeated(at: Vector2)
+
+const BOLT_CAP := 300
+const BOLT_SPEED := 70.0
+const BOLT_LIFE := 6.0
+const BOLT_DMG := 12.0
+const BOLT_HIT_R := 6.0
+
+var kind := GameData.HEL
+var max_hp := 1.0
+var hp_frac := 1.0
+var active := false
+
+var _horde: Horde
+var _player: Player
+var _rng: RandomNumberGenerator
+var _uid := -1
+var _index := -1
+var _ring_t := 2.0
+var _summon_t := 5.0
+var _spin := 0.0
+var _bolt_pos := PackedVector2Array()
+var _bolt_vel := PackedVector2Array()
+var _bolt_life := PackedFloat32Array()
+var _pool: SpritePool
+
+
+func setup(horde: Horde, player: Player, rng: RandomNumberGenerator) -> void:
+	_horde = horde
+	_player = player
+	_rng = rng
+	_pool = SpritePool.new()
+	add_child(_pool)
+	_pool.setup(load("res://art/helbolt.png"), BOLT_CAP, true)
+	z_index = 8
+
+
+func spawn(at: Vector2, hp_mult: float) -> bool:
+	if not _horde.spawn(kind, at, hp_mult):
+		return false
+	_index = _horde.n - 1
+	_uid = _horde.uid[_index]
+	max_hp = _horde.hp[_index]
+	active = true
+	return true
+
+
+func step(dt: float) -> void:
+	_move_bolts(dt)
+	if not active:
+		return
+	_index = _find()
+	if _index < 0 or _horde.hp[_index] <= 0.0:
+		active = false
+		hp_frac = 0.0
+		defeated.emit(_horde.pos[_index] if _index >= 0 else _player.position)
+		return
+	hp_frac = _horde.hp[_index] / max_hp
+	_horde.push[_index] = Vector2.ZERO  # gods do not get knocked back
+	var enraged := hp_frac < 0.5
+	_ring_t -= dt
+	if _ring_t <= 0.0:
+		_ring_t = 1.8 if enraged else 3.0
+		_ring(_horde.pos[_index], 24 if enraged else 16)
+	_summon_t -= dt
+	if _summon_t <= 0.0:
+		_summon_t = 6.0
+		for k in 6:
+			_horde.spawn(GameData.DRAUGR, _horde.pos[_index] + Vector2.from_angle(TAU * k / 6.0) * 30.0, 2.0)
+
+
+## Index of the boss in the horde; the horde compacts, so look it up by uid each frame.
+func _find() -> int:
+	if _index >= 0 and _index < _horde.n and _horde.uid[_index] == _uid:
+		return _index
+	for i in _horde.n:
+		if _horde.uid[i] == _uid:
+			return i
+	return -1
+
+
+func _ring(at: Vector2, count: int) -> void:
+	_spin += 0.2
+	for k in count:
+		if _bolt_pos.size() >= BOLT_CAP:
+			return
+		_bolt_pos.append(at)
+		_bolt_vel.append(Vector2.from_angle(_spin + TAU * k / count) * BOLT_SPEED)
+		_bolt_life.append(BOLT_LIFE)
+
+
+func _move_bolts(dt: float) -> void:
+	var i := 0
+	while i < _bolt_pos.size():
+		_bolt_pos[i] += _bolt_vel[i] * dt
+		_bolt_life[i] -= dt
+		var hit := _bolt_pos[i].distance_squared_to(_player.position) < BOLT_HIT_R * BOLT_HIT_R
+		if hit:
+			_player.hurt(BOLT_DMG)
+		if hit or _bolt_life[i] <= 0.0:
+			var last := _bolt_pos.size() - 1
+			_bolt_pos[i] = _bolt_pos[last]
+			_bolt_vel[i] = _bolt_vel[last]
+			_bolt_life[i] = _bolt_life[last]
+			_bolt_pos.resize(last)
+			_bolt_vel.resize(last)
+			_bolt_life.resize(last)
+		else:
+			_pool.put(i, _bolt_pos[i].round(), 0.0, false)
+			i += 1
+	_pool.finish(_bolt_pos.size())
