@@ -90,10 +90,12 @@ func _host_run(arena: Arena) -> void:
 	await _play(arena, 120)
 	_check(_levels(arena.arsenals[1]) >= owned + 2, "client picked its level-ups")
 	arena.gamble.golds[1] = 200
+	while arena.gamble.busy:  # the bot may stand at a real shrine already
+		await _play(arena, 1)
 	arena.gamble.add_spot("shrine", client.position, null)
-	var shrines := arena.gamble.spot_count("shrine")
+	var ours: Dictionary = arena.gamble._spots.back()
 	await _play(arena, 240)
-	_check(arena.gamble.spot_count("shrine") < shrines, "client used a shrine")
+	_check(not arena.gamble._spots.has(ours), "client used a shrine")  # world shrines come and go with chunks
 	client.hp = 0.0
 	arena.player.position = client.position
 	arena.player.hp = arena.player.max_hp

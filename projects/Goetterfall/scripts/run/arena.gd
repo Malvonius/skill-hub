@@ -729,15 +729,15 @@ func _offer(slot: int) -> void:
 	var offers := a.roll_offers(3)
 	_offers[slot] = offers
 	_choosing[slot] = 1
-	if slot != local_slot:
-		set_paused(true)
+	if slot != local_slot:  # online the world keeps running while a hero chooses
 		coop.send_offers(slot, offers, a.weapons.merged(a.passives))
 		return
 	sound.play("levelup", 0.0)
 	if autopilot:
 		pick(slot, _bot_pick(offers))
 		return
-	set_paused(true)
+	if coop == null:
+		set_paused(true)
 	hud.show_offers(offers, a.weapons.merged(a.passives))
 
 
@@ -776,7 +776,7 @@ func pick(slot: int, id: String) -> void:
 	_choosing[slot] = 0
 	if _pending[slot] > 0:
 		_offer(slot)
-	elif _choosing.count(1) == 0:
+	elif _choosing.count(1) == 0 and coop == null:
 		set_paused(false)
 
 
@@ -787,7 +787,7 @@ func drop_hero(slot: int) -> void:
 	_pending[slot] = 0
 	if _choosing[slot] == 1:
 		_choosing[slot] = 0
-		if _choosing.count(1) == 0 and not gamble.busy:
+		if _choosing.count(1) == 0 and not gamble.busy and coop == null:
 			set_paused(false)
 
 
