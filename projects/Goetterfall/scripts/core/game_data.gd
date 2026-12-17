@@ -38,6 +38,10 @@ const ENEMIES := [
 	{"name": "Wolfsbrut", "tex": "res://art/wolfsbrut.png", "hp": 16.0, "speed": 62.0, "dmg": 9.0, "xp": 2, "radius": 6.0},
 	{"name": "Aschetroll", "tex": "res://art/aschetroll.png", "hp": 140.0, "speed": 24.0, "dmg": 22.0, "xp": 10, "radius": 11.0, "elite": true},
 	{"name": "Fenrirs Schatten", "tex": "res://art/fenrir.png", "hp": 16000.0, "speed": 30.0, "dmg": 30.0, "xp": 80, "radius": 16.0},
+	# Realm 3: Asgard
+	{"name": "Einherjar-Hülle", "tex": "res://art/einherjar.png", "hp": 60.0, "speed": 26.0, "dmg": 14.0, "xp": 3, "radius": 6.0},
+	{"name": "Totenrabe", "tex": "res://art/raven.png", "hp": 10.0, "speed": 78.0, "dmg": 7.0, "xp": 1, "radius": 4.0},
+	{"name": "Odin, der Einäugige Hohle", "tex": "res://art/odin.png", "hp": 22000.0, "speed": 20.0, "dmg": 30.0, "xp": 100, "radius": 18.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
@@ -47,6 +51,9 @@ const FALLEN_BASE := 4
 const WOLFBROOD := 8
 const ASHTROLL := 9
 const FENRIR := 10
+const EINHERJAR := 11
+const DEAD_RAVEN := 12
+const ODIN := 13
 
 ## Realms in run order. waves: [unlock seconds, enemy kind, weight]. pattern: boss attack style.
 const REALMS := [
@@ -59,6 +66,11 @@ const REALMS := [
 		"name": "Aschewald von Járnviðr", "dark": Color(0.4, 0.25, 0.2), "ground": Color(1.0, 0.72, 0.6), "light": Color(1.0, 0.55, 0.3),
 		"waves": [[0.0, WOLFBROOD, 0.6], [0.0, WOLF, 0.3], [90.0, ASHTROLL, 0.1]],
 		"boss": FENRIR, "summon": WOLFBROOD, "pattern": "dash", "memory": "fenrir",
+	},
+	{
+		"name": "Gefrorenes Asgard", "dark": Color(0.24, 0.3, 0.44), "ground": Color(0.8, 0.9, 1.0), "light": Color(0.7, 0.9, 1.0),
+		"waves": [[0.0, EINHERJAR, 0.45], [0.0, DEAD_RAVEN, 0.45], [120.0, TROLL, 0.1]],
+		"boss": ODIN, "summon": DEAD_RAVEN, "pattern": "spear", "memory": "odin",
 	},
 ]
 
@@ -112,6 +124,7 @@ const RUNE_BRANCHES: Array[String] = ["Kraft", "Glück", "Überleben"]
 
 ## A memory per defeated god, shown on the steles in the hub (story in small pieces).
 const MEMORIES := {
+	"odin": "Odin: »Ich gab ein Auge für Weisheit und Kronos nahm mir den Rest. Nur eines weiß ich noch: Die Nornen lügen nie – sie verschweigen.«",
 	"fenrir": "Fenrir: »Sie banden mich mit Lügen, dann fraß Kronos die Kette und mich. Ich jage noch immer – nur weiß ich nicht mehr, wen.«",
 	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",
 }

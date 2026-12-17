@@ -18,9 +18,10 @@ var hp_frac := 1.0
 var active := false
 var fallen := false
 var fan := 3  # bolts per aimed volley (fallen hero)
-var pattern := "rings"  # "rings" (Hel) or "dash" (Fenrir)
+var pattern := "rings"  # "rings" (Hel), "dash" (Fenrir) or "spear" (Odin)
 var summon_kind := GameData.DRAUGR
 var _dash_t := 0.0
+var _volleys := 0
 var _base_speed := 0.0
 
 var _horde: Horde
@@ -80,6 +81,8 @@ func step(dt: float) -> void:
 	_ring_t -= dt
 	if pattern == "dash":
 		_step_dash(dt, enraged)
+	elif pattern == "spear":
+		_step_spear(enraged)
 	elif _ring_t <= 0.0:
 		_ring_t = 1.8 if enraged else 3.0
 		_ring(_horde.pos[_index], 24 if enraged else 16)
@@ -109,6 +112,7 @@ func reset() -> void:
 	max_hp = 1.0
 	hp_frac = 1.0
 	_dash_t = 0.0
+	_volleys = 0
 	_ring_t = 2.0
 	_summon_t = 5.0
 	_bolt_pos.resize(0)
@@ -137,13 +141,25 @@ func _ring(at: Vector2, count: int) -> void:
 		_bolt_life.append(BOLT_LIFE)
 
 
-func _aimed(at: Vector2, count: int) -> void:
+## Odin: fast Gungnir volleys at the player; every 4th volley is a spiral ring instead.
+func _step_spear(enraged: bool) -> void:
+	if _ring_t > 0.0:
+		return
+	_ring_t = 1.5 if enraged else 2.5
+	_volleys += 1
+	if _volleys % 4 == 0:
+		_ring(_horde.pos[_index], 28 if enraged else 20)
+	else:
+		_aimed(_horde.pos[_index], 3 if enraged else 1, 3.0)
+
+
+func _aimed(at: Vector2, count: int, speed_mult: float = 1.4) -> void:
 	var dir := (_player.position - at).angle()
 	for k in count:
 		if _bolt_pos.size() >= BOLT_CAP:
 			return
 		_bolt_pos.append(at)
-		_bolt_vel.append(Vector2.from_angle(dir + (k - (count - 1) * 0.5) * 0.25) * BOLT_SPEED * 1.4)
+		_bolt_vel.append(Vector2.from_angle(dir + (k - (count - 1) * 0.5) * 0.25) * BOLT_SPEED * speed_mult)
 		_bolt_life.append(BOLT_LIFE)
 
 

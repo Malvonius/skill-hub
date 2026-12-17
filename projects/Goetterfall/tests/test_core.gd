@@ -147,7 +147,18 @@ func _test_boss() -> void:
 	_check(dashed, "Fenrir dashes")
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
-	_check(arena.over and arena.won and arena.gods_beaten == 2, "last god ends the run in victory")
+	_check(not arena.over and arena.realm == 2, "killing Fenrir leads to realm 3")
+	arena.realm_time = arena.REALM_TIME
+	arena.step(1.0 / 60.0)
+	_check(arena.boss.active and arena.boss.kind == GameData.ODIN, "Odin rises in realm 3")
+	for k in 60 * 12:
+		arena.player.invuln = 0.0
+		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.step(1.0 / 60.0)
+	_check(arena.boss._volleys >= 4, "Odin throws volleys and spirals")
+	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
+	arena.step(1.0 / 60.0)
+	_check(arena.over and arena.won and arena.gods_beaten == 3, "last god ends the run in victory")
 	arena.queue_free()
 	await process_frame
 
