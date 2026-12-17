@@ -162,19 +162,18 @@ func _process(delta: float) -> void:
 	for s in _stations:
 		if player.position.distance_to(s["pos"]) < TOUCH:
 			_near = s["id"]
-	_hint.text = "Esc: Optionen" if _near == "" else "E / Enter: benutzen"
+	_hint.text = ("%s / Start: Optionen" % PlayerInput.key_name("menu")) if _near == "" else ("%s / A: benutzen" % PlayerInput.key_name("use"))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or options.is_open():
+	if options.is_open():
 		return
 	if _panel.visible:
-		if key.keycode == KEY_ESCAPE:
+		if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
 			close_panel()
-	elif key.keycode == KEY_ESCAPE:
+	elif event.is_action_pressed("menu"):
 		options.open(false)
-	elif _near != "" and key.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+	elif _near != "" and event.is_action_pressed("use"):
 		use(_near)
 
 

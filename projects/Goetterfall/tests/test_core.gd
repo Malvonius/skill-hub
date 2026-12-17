@@ -26,6 +26,7 @@ func _initialize() -> void:
 	await _test_loadout()
 	await _test_stage_map()
 	await _test_events()
+	_test_input()
 	_test_save()
 	await _test_fallen()
 	await _test_hub()
@@ -151,6 +152,23 @@ func _test_stage_map() -> void:
 	again.free()
 	arena.queue_free()
 	await process_frame
+
+
+func _test_input() -> void:
+	Save.reset()
+	PlayerInput.setup()
+	_check(InputMap.has_action("use") and PlayerInput.key_of("use") == KEY_E, "default keys")
+	PlayerInput.rebind("use", KEY_W)
+	_check(PlayerInput.key_of("use") == KEY_W and PlayerInput.key_of("move_up") == KEY_E, "rebind swaps clash")
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_W
+	ev.pressed = true
+	_check(ev.is_action("use") and not ev.is_action("move_up"), "input map follows binding")
+	Save.save_game()
+	Save.load_game()
+	_check(PlayerInput.key_of("use") == KEY_W, "bindings saved")
+	Save.reset()
+	PlayerInput.setup()
 
 
 func _test_events() -> void:

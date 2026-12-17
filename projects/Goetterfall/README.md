@@ -53,4 +53,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Game feel: damage numbers and hit sparks (one per enemy flash, local only), hitstop when the hero is hit and when a god falls (solo), boss intro (solo): world pauses, camera glides to the god with the name in big letters.
 - Inhalt: 6 neue Feinde (je Reich einer), Champion-Elites mit Goldaura (Nachbarn schneller, Truhe beim Tod), Arena-Events alle 75 s: Hordenwelle und verfluchter Kreis.
 - Meta: Halle der Taten im Hub (12 Erfolge aus Heldenstatistik, Statistik-Seite), Skins Aschegrau (10 Läufe) und Nachtschatten (10 Götter).
+- Komfort: Tasten neu belegen (Optionen, gespeichert, Konflikte tauschen), volle Controller-Steuerung per InputMap + Hinweise, Tutorial-Hinweise beim ersten Lauf.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
