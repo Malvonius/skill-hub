@@ -122,7 +122,11 @@ func _ready() -> void:
 	hud.picked.connect(_on_pick)
 	hud.restart.connect(_on_restart)
 	hud.chosen.connect(start)
-	if autopilot or start_character != "":
+	if Save.resume and not Save.run.is_empty():
+		Save.resume = false
+		start(str(Save.run["character"]))
+		restore(Save.run)
+	elif autopilot or start_character != "":
 		start(start_character if start_character != "" else "sigrun")
 	else:
 		hud.show_select()
@@ -465,6 +469,55 @@ func enter_realm(index: int) -> void:
 			_props[key].queue_free()
 	_props.clear()
 	_apply_realm()
+	if not autopilot:
+		Save.run = snapshot()
+		Save.save_game()
+
+
+## The run at a realm entry: hero, build and progress. JSON-safe (ints come back as floats).
+func snapshot() -> Dictionary:
+	return {"character": player.def_id, "weapons": arsenal.weapons.duplicate(), "passives": arsenal.passives.duplicate(),
+		"evolved": arsenal.evolved.keys(), "blessings": arsenal.blessings.duplicate(), "level": level, "xp": xp,
+		"time": time, "kills": kills, "gods": gods_beaten, "gold": gamble.gold, "hp": player.hp,
+		"visited": visited.duplicate(), "ash_bonus": _ash_bonus}
+
+
+## Continue a snapshot after start(): rebuild the build, then enter its realm afresh.
+func restore(d: Dictionary) -> void:
+	arsenal.weapons.clear()
+	arsenal.passives.clear()
+	arsenal.blessings.clear()
+	arsenal.evolved.clear()
+	for group: String in ["weapons", "passives"]:
+		var levels: Dictionary = d.get(group, {})
+		for id: String in levels:
+			if GameData.is_weapon(id) or GameData.is_passive(id):
+				for k in int(levels[id]):
+					arsenal.apply(id)
+	var bl: Dictionary = d.get("blessings", {})
+	for id: String in bl:
+		if GameData.is_blessing(id):
+			arsenal.apply(id)
+			arsenal.blessings[id] = int(bl[id])  # keeps a spent Walhall spent
+	for id: Variant in d.get("evolved", []):
+		if arsenal.weapons.has(str(id)):
+			arsenal.evolved[str(id)] = true
+	level = int(d.get("level", 1))
+	xp = float(d.get("xp", 0.0))
+	time = float(d.get("time", 0.0))
+	kills = int(d.get("kills", 0))
+	gods_beaten = int(d.get("gods", 0))
+	gamble.gold = int(d.get("gold", 0))
+	_ash_bonus = int(d.get("ash_bonus", 0))
+	visited.clear()
+	for r: Variant in d.get("visited", [0]):
+		visited.append(int(r))
+	var here: int = visited.pop_back() if visited.size() > 1 else 0
+	if here == 0:
+		visited = [0]
+	else:
+		enter_realm(here)
+	player.hp = clampf(float(d.get("hp", player.max_hp)), 1.0, player.max_hp)
 
 
 func _apply_realm() -> void:
@@ -547,6 +600,7 @@ func _finish(victory: bool) -> void:
 	get_tree().paused = false
 	ash_earned = Save.ash_for_run(kills, level, gods_beaten) + _ash_bonus
 	Save.ash += ash_earned
+	Save.run = {}
 	if not victory:
 		Save.fallen = {"character": player.def_id, "weapons": arsenal.weapons.duplicate(),
 			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}

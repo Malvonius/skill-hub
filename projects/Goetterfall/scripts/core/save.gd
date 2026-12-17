@@ -9,7 +9,9 @@ static var ash := 0
 static var runes: Array[String] = []
 static var memories: Array[String] = []
 static var fallen := {}  # {character, weapons, passives, time, level, ash} or empty
+static var run := {}  # autosave of the run at its last realm entry, or empty
 static var next_character := ""  # hub -> run hand-over, not saved
+static var resume := false  # hub -> run: continue `run` instead of a new one
 
 
 static func reset() -> void:
@@ -17,6 +19,7 @@ static func reset() -> void:
 	runes = []
 	memories = []
 	fallen = {}
+	run = {}
 
 
 static func load_game() -> void:
@@ -38,6 +41,9 @@ static func load_game() -> void:
 	var f: Variant = data.get("fallen", {})
 	if typeof(f) == TYPE_DICTIONARY and GameData.CHARACTERS.has(str(f.get("character", ""))):
 		fallen = f
+	var r: Variant = data.get("run", {})
+	if typeof(r) == TYPE_DICTIONARY and GameData.CHARACTERS.has(str(r.get("character", ""))):
+		run = r
 
 
 static func save_game() -> void:
@@ -45,7 +51,7 @@ static func save_game() -> void:
 	if file == null:
 		push_error("Save: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return
-	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen}))
+	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run}))
 
 
 ## Can this rune node be bought now? Needs its parent and enough ash.
