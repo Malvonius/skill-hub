@@ -276,8 +276,29 @@ SPRITES = {
         "kkkkkkkkkkkkkkkk",
         "................",
     ],
+    "gate": [  # gate into the realms, purple void
+        "......kkkkkkkk......",
+        "....kkttttttttkk....",
+        "...kttTkkkkkkTttk...",
+        "..ktTkkVVVVVVkkTtk..",
+        "..ktkVVvvvvvvVVktk..",
+        ".ktTkVvvmvvvvvVkTtk.",
+        ".ktkVvvvvvvmvvvVktk.",
+        ".ktkVvmvvvvvvvvVktk.",
+        ".ktkVvvvvvvvvmvVktk.",
+        ".ktkVvvvvmvvvvvVktk.",
+        ".ktkVvvvvvvvvvvVktk.",
+        ".ktkVvmvvvvvmvvVktk.",
+        ".ktkVvvvvvvvvvvVktk.",
+        ".ktkVvvvvmvvvvvVktk.",
+        ".ktkVvvvvvvvvvvVktk.",
+        ".ktkVvvvvvvvvvvVktk.",
+        "kkTkVVVVVVVVVVVVkTkk",
+        "kTTTkkkkkkkkkkkkTTTk",
+        "kkkkkkkkkkkkkkkkkkkk",
+    ],
 }
-SCALE = {"troll": 2, "hel": 2}
+SCALE = {"troll": 2, "hel": 2, "gate": 2}
 
 
 def sprite(name: str, rows: list[str]) -> None:

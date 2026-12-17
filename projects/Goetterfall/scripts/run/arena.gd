@@ -34,6 +34,10 @@ var souls: Souls
 var coins: Souls
 var gamble: Gamble
 var boss: Boss
+var fallen: Boss  # last run's dead hero, back as a mini-boss with its build
+var ash_earned := 0
+var _ash_bonus := 0
+var _fallen_def := {}
 var fx: Fx
 var hud: Hud
 var _cam: Camera2D
@@ -96,6 +100,14 @@ func _ready() -> void:
 	boss = Boss.new()
 	add_child(boss)
 	boss.defeated.connect(_on_boss_defeated)
+	fallen = Boss.new()
+	fallen.fallen = true
+	add_child(fallen)
+	fallen.defeated.connect(_on_fallen_defeated)
+	if not autopilot:
+		Save.load_game()
+	if start_character == "":
+		start_character = Save.next_character
 
 	hud = Hud.new()
 	add_child(hud)
@@ -110,10 +122,15 @@ func _ready() -> void:
 
 ## Builds the chosen hero; the run clock starts now.
 func start(character_id: String) -> void:
-	player.setup(GameData.CHARACTERS[character_id])
+	var meta := Save.rune_bonus()
+	player.setup(GameData.CHARACTERS[character_id], meta)
+	player.def_id = character_id
 	arsenal.setup(player, horde, fx, rng)
 	arsenal.apply(player.def["weapon"])
+	gamble.gold = int(meta.get("gold", 0.0))
 	boss.setup(horde, player, rng)
+	fallen.setup(horde, player, rng)
+	_fallen_def = Save.fallen.duplicate(true)
 	_cam = Camera2D.new()
 	_cam.position_smoothing_enabled = true
 	_cam.position_smoothing_speed = 8.0
@@ -160,6 +177,7 @@ func step(dt: float) -> void:
 	horde.step(dt, player.position)
 	arsenal.step(dt)
 	boss.step(dt)
+	fallen.step(dt)
 	if over:  # boss died this frame
 		return
 	_contact_damage()
@@ -185,10 +203,13 @@ func step(dt: float) -> void:
 	hud.refresh(time, level, int(xp), GameData.xp_needed(level), player.hp, player.max_hp, kills)
 	if boss.active:
 		hud.boss_hp(boss.hp_frac)
+	elif fallen.active:
+		hud.boss_hp(fallen.hp_frac)
 
 
 ## Spawn rate and toughness grow with time; wolves from 1 min, trolls from 2 min. Hel at REALM_TIME.
 func _spawn(dt: float) -> void:
+	_spawn_fallen()
 	if time >= REALM_TIME and not boss.active and boss.max_hp <= 1.0:
 		if boss.spawn(player.position + Vector2(0, -200), 1.0):
 			hud.show_boss(GameData.ENEMIES[GameData.HEL]["name"])
@@ -301,6 +322,35 @@ func _on_enemy_died(k: int, at: Vector2) -> void:
 	fx.puff(at, Color(0.5, 0.8, 1.0))
 
 
+## The fallen hero rises at the minute it died last run (clamped into the realm).
+func _spawn_fallen() -> void:
+	if _fallen_def.is_empty() or fallen.max_hp > 1.0:
+		return
+	if time < clampf(float(_fallen_def.get("time", 60.0)), 45.0, REALM_TIME - 60.0):
+		return
+	var id: String = _fallen_def["character"]
+	fallen.kind = GameData.fallen_kind(id)
+	fallen.fan = 2 + (_fallen_def.get("weapons", {}) as Dictionary).size()
+	var lv := int(_fallen_def.get("level", 1))
+	if fallen.spawn(player.position + Vector2(-220, 0), 1.0 + lv * 0.15):
+		hud.show_boss(GameData.ENEMIES[fallen.kind]["name"])
+		_shake = 0.4
+
+
+## Beating your old self returns its first weapon and half of the ash it carried.
+func _on_fallen_defeated(at: Vector2) -> void:
+	fx.ring(at, 50.0, Color(1.0, 0.8, 0.4))
+	var weapons: Dictionary = _fallen_def.get("weapons", {})
+	if not weapons.is_empty():
+		arsenal.apply(str(weapons.keys()[0]))
+	_ash_bonus += int(_fallen_def.get("ash", 0)) / 2
+	_fallen_def = {}
+	Save.fallen = {}
+	if not boss.active:
+		hud.boss_hp(0.0)
+	gamble._say("Dein altes Ich ruht. Beute zurück!")
+
+
 func _on_boss_defeated(at: Vector2) -> void:
 	fx.ring(at, 80.0, Color(0.8, 0.6, 1.0))
 	hud.boss_hp(0.0)
@@ -365,9 +415,18 @@ func _finish(victory: bool) -> void:
 	won = victory
 	hud.hide_offers()
 	get_tree().paused = false
-	hud.show_end(victory, time, level, kills)
+	ash_earned = Save.ash_for_run(kills, level, victory) + _ash_bonus
+	Save.ash += ash_earned
+	if victory and not Save.memories.has("hel"):
+		Save.memories.append("hel")
+	if not victory:
+		Save.fallen = {"character": player.def_id, "weapons": arsenal.weapons.duplicate(),
+			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}
+	if not autopilot:
+		Save.save_game()
+	hud.show_end(victory, time, level, kills, ash_earned)
 
 
 func _on_restart() -> void:
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	get_tree().change_scene_to_file("res://scenes/hub.tscn")

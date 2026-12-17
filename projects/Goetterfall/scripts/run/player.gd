@@ -7,6 +7,8 @@ const BASE_MAGNET := 55.0
 const HIT_INVULN := 0.5
 
 var def: Dictionary = {}
+var _meta: Dictionary = {}
+var def_id := ""
 var stats := {}
 var hp := 100.0
 var max_hp := 100.0
@@ -18,10 +20,12 @@ var sprite: Sprite2D
 var _bob := 0.0
 
 
-func setup(character: Dictionary) -> void:
+## meta: stat bonuses from the hub's rune tree, added like the character's own bonus.
+func setup(character: Dictionary, meta: Dictionary = {}) -> void:
 	def = character
+	_meta = meta
 	reset_stats()
-	max_hp = def["hp"]
+	max_hp = float(def["hp"]) + float(stats["max_hp"])
 	hp = max_hp
 	sprite = Sprite2D.new()
 	sprite.texture = load(def["tex"])
@@ -33,9 +37,10 @@ func reset_stats() -> void:
 		"might": 1.0, "cooldown": 1.0, "area": 1.0, "magnet": 1.0, "max_hp": 0.0, "speed": 1.0,
 		"amount": 0.0, "luck": 0.0, "armor": 0.0, "regen": 0.0, "thorns": 0.0, "growth": 1.0,
 	}
-	var bonus: Dictionary = def.get("bonus", {})
-	for k: String in bonus:
-		stats[k] += float(bonus[k])
+	for bonus: Dictionary in [def.get("bonus", {}), _meta]:
+		for k: String in bonus:
+			if stats.has(k):  # meta may carry non-stat keys like gold
+				stats[k] += float(bonus[k])
 
 
 func move_speed() -> float:

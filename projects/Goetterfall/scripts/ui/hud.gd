@@ -137,7 +137,7 @@ func _ready() -> void:
 	_end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_box.add_child(_end_label)
 	var again := Button.new()
-	again.text = "Erneut erheben (Enter)"
+	again.text = "Zur Halle der Gefallenen (Enter)"
 	again.pressed.connect(func(): restart.emit())
 	end_box.add_child(again)
 
@@ -199,9 +199,10 @@ func hide_offers() -> void:
 	_choice.visible = false
 
 
-func show_end(won: bool, time_s: float, level: int, kills: int) -> void:
-	_end_label.text = "%s\n\nZeit %02d:%02d  ·  Stufe %d  ·  %d Seelen" % [
-		"Hel ist gefallen. Das Nebelmoor gehört dir!" if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills]
+func show_end(won: bool, time_s: float, level: int, kills: int, ash: int = 0) -> void:
+	_end_label.text = "%s\n\nZeit %02d:%02d  ·  Stufe %d  ·  %d Seelen\n+%d Götterasche%s" % [
+		"Hel ist gefallen. Das Nebelmoor gehört dir!" if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills,
+		ash, "" if won else "\nDein Schatten wird im nächsten Lauf auf dich warten."]
 	_end.visible = true
 
 
