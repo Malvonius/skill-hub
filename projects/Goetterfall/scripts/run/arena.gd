@@ -7,7 +7,7 @@ const SPAWN_RING := 390.0
 const HORDE_CAP := 1500
 const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
 const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
-const REALM_STEP := 240.0  # each later realm starts as hard as minute 4 more of the last
+const REALM_STEP := 160.0  # each later realm starts as hard as ~2.7 minutes more of the last
 const PROP_CHUNK := 256.0
 const PROP_REACH := 2  # chunks kept around the player in each direction
 const SHAKE_TIME := 0.15
@@ -224,7 +224,8 @@ func _spawn(dt: float) -> void:
 		if boss.spawn(player.position + Vector2(0, -200), 1.0):
 			hud.show_boss(GameData.ENEMIES[boss.kind]["name"])
 			_shake = 0.6
-	var t := realm_time + realm * REALM_STEP
+	# Difficulty stops growing once the god is due, so a long boss fight never drowns in tougher fodder.
+	var t := minf(realm_time, REALM_TIME) + realm * REALM_STEP
 	var rate := (1.0 + t * 0.03) * gamble.spawn_mult()
 	if boss.active:
 		rate *= 0.3
@@ -251,26 +252,36 @@ func _spawn(dt: float) -> void:
 		horde.spawn(k, player.position + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, hp_mult)
 
 
-## Test bot: flee from nearby enemies, otherwise wander in a wide circle.
+## Test bot: a fair stand-in for a player. Pushed away from close enemies and boss bolts,
+## pulled toward nearby souls, otherwise wanders in a wide circle.
 func _autopilot_move() -> Vector2:
-	var away := Vector2.ZERO
-	for e in horde.query(player.position, 70.0, _contact):
-		away += (player.position - horde.pos[e]).normalized()
-	if away.length_squared() > 0.01:
-		return (away.normalized() + Vector2.from_angle(time * 0.3) * 0.5).normalized()
+	var p := player.position
+	var steer := Vector2.ZERO
+	for e in horde.query(p, 60.0, _contact):
+		var d := p - horde.pos[e]
+		steer += d.normalized() * (1.0 - d.length() / 70.0) * 3.0
+	for b: Boss in [boss, fallen]:
+		for q in b._bolt_pos:
+			var d := p - q
+			if d.length_squared() < 40.0 * 40.0:
+				steer += d.normalized() * 4.0
 	var best := Vector2.ZERO
-	var best_d := 160.0 * 160.0
+	var best_d := 220.0 * 220.0
 	for i in souls.n:
-		var d := souls.pos[i].distance_squared_to(player.position)
+		var d := souls.pos[i].distance_squared_to(p)
 		if d < best_d:
 			best_d = d
-			best = souls.pos[i] - player.position
+			best = souls.pos[i] - p
 	if best != Vector2.ZERO:
-		return best.normalized()
-	return Vector2.from_angle(time * 0.3)
+		steer += best.normalized()
+	if boss.active:  # keep the god in weapon range, but not in contact
+		var to := horde.pos[boss._index] - p
+		steer += to.normalized() * clampf((to.length() - 110.0) / 60.0, -1.5, 1.5)
+	if steer.length_squared() < 0.04:
+		return Vector2.from_angle(time * 0.3)
+	return steer.normalized()
 
 
-## The strongest touching enemy hurts the player; thorns hit back everyone touching.
 func _contact_damage() -> void:
 	var worst := 0.0
 	var touching := horde.query(player.position, 5.0, _contact)

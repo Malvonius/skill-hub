@@ -28,7 +28,7 @@ const ENEMIES := [
 	{"name": "Draugr", "tex": "res://art/draugr.png", "hp": 14.0, "speed": 30.0, "dmg": 8.0, "xp": 1, "radius": 6.0},
 	{"name": "Grabwolf", "tex": "res://art/grabwolf.png", "hp": 9.0, "speed": 56.0, "dmg": 6.0, "xp": 1, "radius": 6.0},
 	{"name": "Moortroll", "tex": "res://art/troll.png", "hp": 70.0, "speed": 22.0, "dmg": 16.0, "xp": 6, "radius": 11.0, "elite": true},
-	{"name": "Hel, die Verlassene", "tex": "res://art/hel.png", "hp": 12000.0, "speed": 18.0, "dmg": 25.0, "xp": 50, "radius": 18.0},
+	{"name": "Hel, die Verlassene", "tex": "res://art/hel.png", "hp": 18000.0, "speed": 18.0, "dmg": 25.0, "xp": 50, "radius": 18.0},
 	# Fallen heroes, one per character in CHARACTER_ORDER (index FALLEN_BASE + order index).
 	{"name": "Gefallene Sigrun", "tex": "res://art/sigrun.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 	{"name": "Gefallener Ulf", "tex": "res://art/ulf.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
@@ -37,23 +37,23 @@ const ENEMIES := [
 	# Realm 2: Járnviðr
 	{"name": "Wolfsbrut", "tex": "res://art/wolfsbrut.png", "hp": 16.0, "speed": 62.0, "dmg": 9.0, "xp": 2, "radius": 6.0},
 	{"name": "Aschetroll", "tex": "res://art/aschetroll.png", "hp": 140.0, "speed": 24.0, "dmg": 22.0, "xp": 10, "radius": 11.0, "elite": true},
-	{"name": "Fenrirs Schatten", "tex": "res://art/fenrir.png", "hp": 16000.0, "speed": 30.0, "dmg": 30.0, "xp": 80, "radius": 16.0},
+	{"name": "Fenrirs Schatten", "tex": "res://art/fenrir.png", "hp": 24000.0, "speed": 30.0, "dmg": 30.0, "xp": 80, "radius": 16.0},
 	# Realm 3: Asgard
 	{"name": "Einherjar-Hülle", "tex": "res://art/einherjar.png", "hp": 60.0, "speed": 26.0, "dmg": 14.0, "xp": 3, "radius": 6.0},
 	{"name": "Totenrabe", "tex": "res://art/raven.png", "hp": 10.0, "speed": 78.0, "dmg": 7.0, "xp": 1, "radius": 4.0},
-	{"name": "Odin, der Einäugige Hohle", "tex": "res://art/odin.png", "hp": 22000.0, "speed": 20.0, "dmg": 30.0, "xp": 100, "radius": 18.0},
+	{"name": "Odin, der Einäugige Hohle", "tex": "res://art/odin.png", "hp": 20000.0, "speed": 20.0, "dmg": 30.0, "xp": 100, "radius": 18.0},
 	# Realm 4: Asphodelos
 	{"name": "Schatten", "tex": "res://art/schatten.png", "hp": 40.0, "speed": 40.0, "dmg": 12.0, "xp": 2, "radius": 6.0},
 	{"name": "Harpyie", "tex": "res://art/harpyie.png", "hp": 28.0, "speed": 70.0, "dmg": 12.0, "xp": 2, "radius": 7.0},
-	{"name": "Persephone, die Welke", "tex": "res://art/persephone.png", "hp": 28000.0, "speed": 16.0, "dmg": 32.0, "xp": 120, "radius": 18.0},
+	{"name": "Persephone, die Welke", "tex": "res://art/persephone.png", "hp": 16000.0, "speed": 16.0, "dmg": 32.0, "xp": 120, "radius": 18.0},
 	# Realm 5: Olympus
 	{"name": "Minotaurus", "tex": "res://art/minotaur.png", "hp": 260.0, "speed": 40.0, "dmg": 26.0, "xp": 12, "radius": 11.0, "elite": true},
 	{"name": "Gorgonen-Statue", "tex": "res://art/gorgone.png", "hp": 110.0, "speed": 14.0, "dmg": 20.0, "xp": 4, "radius": 6.0},
-	{"name": "Ares, Zerbrochener Krieg", "tex": "res://art/ares.png", "hp": 34000.0, "speed": 26.0, "dmg": 36.0, "xp": 140, "radius": 18.0},
+	{"name": "Ares, Zerbrochener Krieg", "tex": "res://art/ares.png", "hp": 30000.0, "speed": 26.0, "dmg": 36.0, "xp": 140, "radius": 18.0},
 	# Realm 6: Tartaros
 	{"name": "Titanenbrut", "tex": "res://art/titanenbrut.png", "hp": 420.0, "speed": 30.0, "dmg": 30.0, "xp": 16, "radius": 11.0, "elite": true},
 	{"name": "Furie", "tex": "res://art/furie.png", "hp": 50.0, "speed": 84.0, "dmg": 16.0, "xp": 3, "radius": 7.0},
-	{"name": "Kronos, der alle verschlang", "tex": "res://art/kronos.png", "hp": 48000.0, "speed": 22.0, "dmg": 40.0, "xp": 200, "radius": 18.0},
+	{"name": "Kronos, der alle verschlang", "tex": "res://art/kronos.png", "hp": 40000.0, "speed": 22.0, "dmg": 40.0, "xp": 200, "radius": 18.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
