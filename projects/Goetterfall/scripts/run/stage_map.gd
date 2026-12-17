@@ -12,6 +12,9 @@ const LANDMARK_TOUCH := 22.0
 
 var obstacles: Array[Vector3] = []  # x, y, radius
 var hazards: Array[Vector3] = []  # x, y, radius
+var springs: Array[Vector3] = []  # healing pools: x, y, radius
+var _flames: Array[PointLight2D] = []
+var _t := 0.0
 var hazard: Dictionary = {}
 var landmarks: Array[Dictionary] = []  # {"kind", "pos", "node", "used"}
 var _cells := {}  # cell key -> PackedInt32Array of obstacle indices touching that cell (+PAD)
@@ -48,6 +51,14 @@ func build(realm: int) -> void:
 	for i in 10:
 		var c := _free_point(rng, 120.0)
 		hazards.append(Vector3(c.x, c.y, rng.randf_range(40.0, 90.0)))
+	for i in 3:
+		var c := _free_point(rng, 100.0)
+		springs.append(Vector3(c.x, c.y, 30.0))
+	for l in landmarks:  # fire bowls flank each landmark
+		for side: float in [-1.0, 1.0]:
+			_add_obstacle("brazier", l["pos"] + Vector2(side * 60.0, 10.0))
+	for i in 14:
+		_add_obstacle("brazier", _free_point(rng, 40.0))
 	_build_visuals(kinds[0])
 
 
@@ -56,6 +67,8 @@ func clear() -> void:
 		c.queue_free()
 	obstacles.clear()
 	hazards.clear()
+	springs.clear()
+	_flames.clear()
 	landmarks.clear()
 	_cells.clear()
 
@@ -86,6 +99,20 @@ func hazard_at(p: Vector2) -> Dictionary:
 
 
 ## The landmark a hero touches now (not yet used), or an empty dictionary.
+func spring_at(p: Vector2) -> bool:
+	for s in springs:
+		if p.distance_squared_to(Vector2(s.x, s.y)) < s.z * s.z:
+			return true
+	return false
+
+
+## Fire bowls flicker; a few lights, so a cheap per-frame sine is fine.
+func _process(dt: float) -> void:
+	_t += dt
+	for i in _flames.size():
+		_flames[i].energy = 1.5 + 0.25 * sin(_t * 9.0 + i * 1.7) + 0.08 * sin(_t * 23.0 + i)
+
+
 func landmark_at(p: Vector2) -> Dictionary:
 	for l in landmarks:
 		if not l["used"] and p.distance_squared_to(l["pos"]) < LANDMARK_TOUCH * LANDMARK_TOUCH:
@@ -137,6 +164,10 @@ func _add_obstacle(kind: String, p: Vector2) -> void:
 	s.position = p
 	s.offset.y = -s.texture.get_height() * 0.3  # base sits on the collision circle
 	add_child(s)
+	if kind == "brazier":
+		var f := _light(Vector2(0, s.offset.y - 12.0), 3.5 / GameData.ART_SCALE, Color(1.0, 0.6, 0.3), 1.0)  # offset is in texture pixels
+		s.add_child(f)
+		_flames.append(f)
 
 
 func _key(p: Vector2) -> int:
@@ -161,6 +192,26 @@ func _build_visuals(edge_kind: String) -> void:
 		add_child(poly)
 		if hazard["dps"] > 0.0:
 			add_child(_light(c, h.z / 40.0, Color(hazard["color"], 1.0), 0.6))
+	for sp in springs:
+		var c := Vector2(sp.x, sp.y)
+		for ring: Array in [[1.18, Color(0.32, 0.3, 0.34, 1.0)], [1.0, Color(0.2, 0.6, 0.62, 0.9)], [0.6, Color(0.5, 1.0, 0.9, 0.6)]]:
+			var pool := Polygon2D.new()  # stone rim, water, bright centre
+			var pts := PackedVector2Array()
+			for k in 16:
+				var a := k * TAU / 16.0
+				pts.append(c + Vector2.from_angle(a) * sp.z * float(ring[0]) * Vector2(1.0, 0.75) * (1.0 + 0.06 * sin(a * 5.0 + c.y)))
+			pool.polygon = pts
+			pool.color = ring[1]
+			pool.z_index = -9
+			add_child(pool)
+		var label := Label.new()
+		label.text = "Heilquelle"
+		label.add_theme_font_size_override("font_size", 8)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size = Vector2(120, 12)
+		label.position = c + Vector2(-60, -sp.z - 18)
+		add_child(label)
+		add_child(_light(c, 1.2, Color(0.4, 1.0, 0.85), 0.8))
 	for l in landmarks:
 		var def: Dictionary = GameData.LANDMARKS[l["kind"]]
 		var s := Sprite2D.new()

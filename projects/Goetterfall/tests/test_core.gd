@@ -146,6 +146,12 @@ func _test_stage_map() -> void:
 	arena.player.position = well["pos"]
 	arena._check_landmarks()
 	_check(arena.player.hp > 10.0 and well["used"], "well heals once")
+	_check(m.springs.size() == 3 and m.obstacles.any(func(o: Vector3) -> bool: return o.z == GameData.OBSTACLE_RADIUS["brazier"]), "springs and fire bowls placed")
+	var sp := m.springs[0]
+	arena.player.position = Vector2(sp.x, sp.y)
+	arena.player.hp = 10.0
+	arena.step(0.05)  # the autopilot walks first, so keep the step short
+	_check(arena.player.hp > 10.0, "spring heals")
 	var again := StageMap.new()
 	again.build(arena.realm)
 	_check(again.obstacles == m.obstacles, "map is the same on every peer")
