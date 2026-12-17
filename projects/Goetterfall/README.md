@@ -36,3 +36,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - M5 (part 3): realm 4 Asphodeloswiese: Schatten, Harpyien, boss Persephone, die Welke (flower rings of fast and slow petals; thorn fans below 50 %).
 - M5 (part 4): realm 5 Ruinen des Olymp: Gorgonen-Statuen, Harpyien, Minotauren (elite), boss Ares, Zerbrochener Krieg (charges, then a wall of 7–9 spears).
 - M5 (part 5): realm 6 Tartaros: Furien, Schatten, Titanenbrut (elite), final boss Kronos, der alle verschlang (3 phases: Hel rings, Odin spears, Ares charge). Ending text; the true ending needs all 6 memories.
+- Balance pass: difficulty stops growing once a god is due; boss HP Hel 18k, Fenrir 24k, Odin 20k, Persephone 16k, Ares 30k, Kronos 40k; later realms start gentler (REALM_STEP 160). `tests/balance_sim.gd [-- hero ...]` plays full bot runs and prints realm times, levels and boss HP.
