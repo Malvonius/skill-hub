@@ -15,6 +15,8 @@ var _ash: Label
 var _hint: Label
 var _panel: PanelContainer
 var _panel_box: VBoxContainer
+var _scroll: ScrollContainer
+const PANEL_MAX_H := 330.0
 var _light_tex: GradientTexture2D
 
 
@@ -127,8 +129,12 @@ func _build_ui() -> void:
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_panel.visible = false
 	root.add_child(_panel)
+	_scroll = ScrollContainer.new()  # long lists (9+ heroes) scroll and follow keyboard focus
+	_scroll.follow_focus = true
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_panel.add_child(_scroll)
 	_panel_box = VBoxContainer.new()
-	_panel.add_child(_panel_box)
+	_scroll.add_child(_panel_box)
 	_refresh()
 
 
@@ -195,6 +201,9 @@ func _close_button() -> void:
 	b.text = "Schließen (Esc)"
 	b.pressed.connect(close_panel)
 	_panel_box.add_child(b)
+	var size := _panel_box.get_combined_minimum_size()
+	_scroll.custom_minimum_size = Vector2(size.x, minf(size.y, PANEL_MAX_H))
+	_scroll.scroll_vertical = 0
 
 
 func close_panel() -> void:
@@ -241,10 +250,20 @@ func open_runes() -> void:
 
 func open_heroes() -> void:
 	_clear_panel("Wer steigt hinab ins Nebelmoor?")
+	if not Save.run.is_empty():
+		var r := Save.run
+		var go := Button.new()
+		go.custom_minimum_size = Vector2(300, 25)
+		go.icon = load(GameData.CHARACTERS[r["character"]]["tex"])
+		go.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var at: int = int(r.get("visited", [0]).back())
+		go.text = "Lauf fortsetzen – %s\n%s, Stufe %d" % [GameData.CHARACTERS[r["character"]]["name"], GameData.REALMS[at]["name"], int(r.get("level", 1))]
+		go.pressed.connect(resume_run)
+		_panel_box.add_child(go)
 	for id in GameData.CHARACTER_ORDER:
 		var c: Dictionary = GameData.CHARACTERS[id]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(300, 28)
+		b.custom_minimum_size = Vector2(300, 25)
 		b.icon = load(c["tex"])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var lock := GameData.hero_lock(id, Save.memories)
@@ -256,6 +275,15 @@ func open_heroes() -> void:
 	(_panel_box.get_child(1) as Button).grab_focus()
 
 
+func resume_run() -> void:
+	Save.resume = true
+	Save.next_character = str(Save.run["character"])
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+## A new run replaces any saved one.
 func descend(id: String) -> void:
+	Save.run = {}
+	Save.save_game()
 	Save.next_character = id
 	get_tree().change_scene_to_file("res://scenes/main.tscn")

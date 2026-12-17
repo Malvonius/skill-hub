@@ -202,7 +202,32 @@ func _test_boss() -> void:
 	_check(arena.hud._end_label.text.contains("Kreis bricht"), "true ending shown")
 	arena.queue_free()
 	await process_frame
-	_test_paths()
+	await _test_paths()
+	await _test_autosave()
+
+
+## Autosave: a realm-entry snapshot survives JSON and rebuilds the same run.
+func _test_autosave() -> void:
+	var arena: Arena = await _new_arena("kassia")
+	for id in ["blitz", "blitz", "hast", "kraft"]:
+		arena.arsenal.apply(id)
+	arena.arsenal.apply("valhall")
+	arena.arsenal.blessings["valhall"] = 0
+	arena.arsenal.evolved["blitz"] = true
+	arena.level = 9
+	arena.kills = 321
+	arena.gods_beaten = 1
+	arena.enter_realm(2)
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(arena.snapshot()))
+	arena.queue_free()
+	await process_frame
+	var b: Arena = await _new_arena(str(snap["character"]))
+	b.restore(snap)
+	_check(b.player.def_id == "kassia" and b.realm == 2 and b.stage == 1 and b.visited == [0, 2], "autosave restores hero and realm")
+	_check(b.arsenal.weapons["blitz"] == 3 and b.arsenal.passives.has("hast") and b.arsenal.evolved.has("blitz"), "autosave restores build")
+	_check(b.arsenal.blessings["valhall"] == 0 and b.level == 9 and b.kills == 321 and b.gods_beaten == 1, "autosave restores progress")
+	b.queue_free()
+	await process_frame
 
 
 ## The route: two unvisited middle realms to choose from, Kronos after four realms.
