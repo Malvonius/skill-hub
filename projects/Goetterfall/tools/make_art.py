@@ -497,6 +497,20 @@ def gold(col: tuple) -> tuple:
     return int(r * 255), int(g * 255), int(b * 255)
 
 
+def ash(col: tuple) -> tuple:
+    """Aschegrau skin: burnt grey with a warm ember tint."""
+    h, l, sat = colorsys.rgb_to_hls(*(c / 255 for c in col))
+    r, g, b = colorsys.hls_to_rgb(0.06, l * 0.95, sat * 0.15)
+    return int(r * 255), int(g * 255), int(b * 255)
+
+
+def night(col: tuple) -> tuple:
+    """Nachtschatten skin: deep violet night."""
+    h, l, sat = colorsys.rgb_to_hls(*(c / 255 for c in col))
+    r, g, b = colorsys.hls_to_rgb(0.72, l * 0.8, min(1.0, sat + 0.25))
+    return int(r * 255), int(g * 255), int(b * 255)
+
+
 GLOW = {"e", "y", "m", "p", "P", "g"}  # emissive chars: never shaded
 
 
@@ -640,5 +654,7 @@ if __name__ == "__main__":
     for hero in HEROES:
         sprite(f"{hero}_blut", SPRITES[hero], blood, walk=True)
         sprite(f"{hero}_gold", SPRITES[hero], gold, walk=True)
+        sprite(f"{hero}_asche", SPRITES[hero], ash, walk=True)
+        sprite(f"{hero}_nacht", SPRITES[hero], night, walk=True)
     ground()
     print("art written:", sorted(p.name for p in OUT.glob("*.png")))
