@@ -9,6 +9,10 @@ const RING_LIFE := 0.3
 var _bolts: Array = []  # [from, to, life, seed]
 var _puffs: Array = []  # [at, life, color]
 var _rings: Array = []  # [at, radius, life, color]
+var _numbers: Array = []  # [at, text, life, color]
+var _sparks: Array = []  # [at, dir, life]
+const NUMBER_LIFE := 0.6
+const SPARK_LIFE := 0.12
 var log_events := false  # co-op host: keep every call for the next snapshot
 var events: Array = []  # [kind, a, b, c]
 
@@ -39,6 +43,19 @@ func ring(at: Vector2, radius: float, color: Color) -> void:
 	_rings.append([at, radius, RING_LIFE, color])
 
 
+## Floating damage number. Local only: too many for the co-op snapshot.
+func number(at: Vector2, amount: float, big: bool) -> void:
+	if _numbers.size() < 60:
+		_numbers.append([at + Vector2(randf_range(-4, 4), -8), str(roundi(amount)), NUMBER_LIFE,
+			Color(1.0, 0.85, 0.3) if big else Color(1, 1, 1)])
+
+
+## Short bright streaks at a hit, flying away from the attacker (dir).
+func spark(at: Vector2, dir: Vector2) -> void:
+	if _sparks.size() < 120:
+		_sparks.append([at, dir.normalized(), SPARK_LIFE])
+
+
 ## Co-op client: replays effects the host logged.
 func replay(list: Array) -> void:
 	for e: Variant in list:
@@ -64,12 +81,32 @@ func step(dt: float) -> void:
 		b[2] -= dt
 	for p in _puffs:
 		p[1] -= dt
+	for n in _numbers:
+		n[2] -= dt
+		n[0].y -= 22.0 * dt
+	for k in _sparks:
+		k[2] -= dt
+	_numbers = _numbers.filter(func(n): return n[2] > 0.0)
+	_sparks = _sparks.filter(func(k): return k[2] > 0.0)
 	_bolts = _bolts.filter(func(b): return b[2] > 0.0)
 	_puffs = _puffs.filter(func(p): return p[1] > 0.0)
 	queue_redraw()
 
 
 func _draw() -> void:
+	for k in _sparks:
+		var a: float = k[2] / SPARK_LIFE
+		var at: Vector2 = k[0]
+		var dir: Vector2 = k[1]
+		for j in 3:
+			var d := dir.rotated((j - 1) * 0.6)
+			draw_line(at + d * (2.0 + 6.0 * (1.0 - a)), at + d * (5.0 + 9.0 * (1.0 - a)), Color(1.0, 0.9, 0.6, a), 1.0)
+	var font := ThemeDB.fallback_font
+	for n in _numbers:
+		var c: Color = n[3]
+		c.a = minf(1.0, n[2] / NUMBER_LIFE * 2.0)
+		draw_string_outline(font, n[0], n[1], HORIZONTAL_ALIGNMENT_CENTER, -1, 8, 2, Color(0, 0, 0, c.a))
+		draw_string(font, n[0], n[1], HORIZONTAL_ALIGNMENT_CENTER, -1, 8, c)
 	for b in _bolts:
 		var r := RandomNumberGenerator.new()
 		r.seed = b[3]

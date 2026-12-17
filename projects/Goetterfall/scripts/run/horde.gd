@@ -11,6 +11,7 @@ const KNOCKBACK_DECAY := 8.0
 const SEPARATION := 9.0
 const MAX_RADIUS := 18.0  # largest enemy hit circle (Hel); query reach depends on it
 
+var fx: Fx  # damage numbers and sparks; null in bare tests
 var map: StageMap  # obstacles and walls of the stage; null in tests without an arena
 var capacity := 0
 var n := 0
@@ -155,6 +156,9 @@ func hit(i: int, amount: float, knock: Vector2) -> bool:
 	if hp[i] <= 0.0:
 		return false
 	hp[i] -= amount
+	if fx != null and flash[i] < 0.5:  # one number per enemy per flash keeps the screen readable
+		fx.number(pos[i], amount, amount > 40.0)
+		fx.spark(pos[i], knock if knock != Vector2.ZERO else Vector2.UP)
 	flash[i] = 1.0
 	push[i] += knock
 	if hp[i] <= 0.0:
