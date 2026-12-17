@@ -1,0 +1,56 @@
+class_name Fx
+extends Node2D
+## Short-lived effects drawn with _draw: lightning bolts and death puffs. Ignores the darkness.
+
+const BOLT_LIFE := 0.15
+const PUFF_LIFE := 0.35
+
+var _bolts: Array = []  # [from, to, life, seed]
+var _puffs: Array = []  # [at, life, color]
+
+
+func _ready() -> void:
+	var mat := CanvasItemMaterial.new()
+	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	material = mat
+	z_index = 20
+
+
+func bolt(from: Vector2, to: Vector2) -> void:
+	_bolts.append([from, to, BOLT_LIFE, randi()])
+
+
+func puff(at: Vector2, color: Color) -> void:
+	if _puffs.size() < 200:
+		_puffs.append([at, PUFF_LIFE, color])
+
+
+func step(dt: float) -> void:
+	for b in _bolts:
+		b[2] -= dt
+	for p in _puffs:
+		p[1] -= dt
+	_bolts = _bolts.filter(func(b): return b[2] > 0.0)
+	_puffs = _puffs.filter(func(p): return p[1] > 0.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	for b in _bolts:
+		var r := RandomNumberGenerator.new()
+		r.seed = b[3]
+		var from: Vector2 = b[0]
+		var to: Vector2 = b[1]
+		var pts := PackedVector2Array([from])
+		var side := (to - from).orthogonal().normalized()
+		for k in range(1, 5):
+			pts.append(from.lerp(to, k / 5.0) + side * r.randf_range(-6.0, 6.0))
+		pts.append(to)
+		var a: float = b[2] / BOLT_LIFE
+		draw_polyline(pts, Color(0.75, 0.9, 1.0, a), 2.0)
+		draw_polyline(pts, Color(1, 1, 1, a), 1.0)
+	for p in _puffs:
+		var t: float = 1.0 - p[1] / PUFF_LIFE
+		var c: Color = p[2]
+		c.a = 1.0 - t
+		draw_circle(p[0], 2.0 + 6.0 * t, c, false, 1.0)
