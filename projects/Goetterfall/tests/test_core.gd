@@ -87,7 +87,7 @@ func _test_run() -> void:
 	print("sim: t=%.1f kills=%d level=%d hp=%.0f alive=%d" % [arena.time, arena.kills, arena.level, arena.player.hp, arena.horde.n])
 	_check(arena.kills > 20, "run kills enemies")
 	_check(arena.level >= 3, "run levels up")
-	_check(arena.arsenal.weapons.size() + arena.arsenal.passives.size() >= 2, "offers applied")
+	_check(arena.arsenal.weapons.size() + arena.arsenal.passives.size() + arena.arsenal.blessings.size() >= 2, "offers applied")
 	arena.queue_free()
 
 
@@ -131,6 +131,7 @@ func _test_boss() -> void:
 	_check(arena.boss._bolt_pos.size() > 0 or arena.player.hp < hp_before, "Hel attacks")
 	_check(arena.boss.hp_frac < 1.0, "Hel takes damage")
 	var i: int = arena.boss._find()
+	arena.path_plan.assign([1, 2, 3, 4, 5])
 	arena.horde.hit(i, 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
 	_check(not arena.over and arena.realm == 1 and arena.horde.n < 10, "killing Hel leads to realm 2")
@@ -199,6 +200,21 @@ func _test_boss() -> void:
 	_check(arena.over and arena.won and arena.gods_beaten == 6, "Kronos ends the run in victory")
 	_check(Save.memories.size() == GameData.MEMORIES.size(), "all six memories collected")
 	_check(arena.hud._end_label.text.contains("Kreis bricht"), "true ending shown")
+	arena.queue_free()
+	await process_frame
+	_test_paths()
+
+
+## The route: two unvisited middle realms to choose from, Kronos after four realms.
+func _test_paths() -> void:
+	var arena: Arena = await _new_arena("sigrun")
+	var p := arena.next_paths()
+	_check(p.size() == 2 and not p.has(0) and not p.has(arena.final_realm()) and p[0] != p[1], "two fresh paths")
+	arena.enter_realm(p[0])
+	_check(arena.stage == 1 and arena.visited.size() == 2, "stage counts realms")
+	for k in 2:
+		arena.enter_realm(arena.next_paths()[0])
+	_check(arena.next_paths() == [arena.final_realm()], "Kronos after four realms")
 	arena.queue_free()
 	await process_frame
 
