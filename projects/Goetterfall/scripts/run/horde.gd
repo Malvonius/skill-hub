@@ -9,6 +9,7 @@ signal died(kind: int, at: Vector2)
 const CELL := 32.0
 const KNOCKBACK_DECAY := 8.0
 const SEPARATION := 9.0
+const MAX_RADIUS := 18.0  # largest enemy hit circle (Hel); query reach depends on it
 
 var capacity := 0
 var n := 0
@@ -115,7 +116,7 @@ static func _key(p: Vector2) -> int:
 ## Fills `out` with living enemies whose body touches the circle. Uses the grid built this frame.
 func query(center: Vector2, r: float, out: PackedInt32Array) -> PackedInt32Array:
 	out.clear()
-	var reach := r + 12.0  # largest enemy radius
+	var reach := r + MAX_RADIUS
 	var x0 := int(floor((center.x - reach) / CELL))
 	var x1 := int(floor((center.x + reach) / CELL))
 	var y0 := int(floor((center.y - reach) / CELL))

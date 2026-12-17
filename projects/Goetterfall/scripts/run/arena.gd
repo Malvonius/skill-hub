@@ -1,32 +1,45 @@
 extends Node2D
-## One run: builds the dark world in code and drives player, horde, weapons, souls and HUD.
-## step(dt) is public so tests can simulate a run frame by frame without rendering.
+## One run in realm 1 (Niflheim): builds the dark world in code and drives player, horde,
+## weapons, souls, boss and HUD. step(dt) is public so tests can simulate a run without rendering.
 
 const SPAWN_RING := 390.0
 const HORDE_CAP := 1500
-const WIN_TIME := 600.0  # M1 goal: survive 10 minutes
+const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
+const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
 const DARKNESS := Color(0.3, 0.25, 0.38)
+const PROP_CHUNK := 256.0
+const PROP_REACH := 2  # chunks kept around the player in each direction
+const SHAKE_TIME := 0.15
 
-## Tests set this before adding the arena: fixed seed, moves in a circle, takes the first offer.
+## Tests set these before adding the arena: fixed seed, bot movement, first offer taken.
 var autopilot := false
+var start_character := ""
 var rng := RandomNumberGenerator.new()
 var time := 0.0
 var kills := 0
 var level := 1
-var xp := 0
+var xp := 0.0
 var over := false
 var won := false
+var started := false
 
 var player: Player
 var horde: Horde
 var arsenal: Arsenal
 var souls: Souls
+var boss: Boss
 var fx: Fx
 var hud: Hud
+var _cam: Camera2D
 var _ground: Sprite2D
 var _spawn_acc := 0.0
 var _pending := 0
 var _contact := PackedInt32Array()
+var _shake := 0.0
+var _props := {}  # chunk key -> Node2D
+var _prop_t := 0.0
+var _rune_tex: Texture2D
+var _light_tex: GradientTexture2D
 
 
 func _ready() -> void:
@@ -37,6 +50,8 @@ func _ready() -> void:
 	var dark := CanvasModulate.new()
 	dark.color = DARKNESS
 	add_child(dark)
+	_light_tex = _make_light_texture()
+	_rune_tex = load("res://art/runestone.png")
 
 	_ground = Sprite2D.new()
 	_ground.texture = load("res://art/ground.png")
@@ -54,30 +69,43 @@ func _ready() -> void:
 	horde.setup(HORDE_CAP)
 	horde.died.connect(_on_enemy_died)
 	player = Player.new()
-	add_child(player)
-	player.setup(GameData.CHARACTERS["sigrun"])
 	player.z_index = 5
+	add_child(player)
 	fx = Fx.new()
 	add_child(fx)
 	arsenal = Arsenal.new()
-	add_child(arsenal)
 	arsenal.z_index = 10
-	arsenal.setup(player, horde, fx, rng)
-	arsenal.apply(player.def["weapon"])
-
-	var cam := Camera2D.new()
-	player.add_child(cam)
-	cam.position_smoothing_enabled = true
-	cam.position_smoothing_speed = 8.0
-	player.add_child(_make_light())
+	add_child(arsenal)
+	boss = Boss.new()
+	add_child(boss)
+	boss.defeated.connect(_on_boss_defeated)
 
 	hud = Hud.new()
 	add_child(hud)
 	hud.picked.connect(_on_pick)
 	hud.restart.connect(_on_restart)
+	hud.chosen.connect(start)
+	if autopilot or start_character != "":
+		start(start_character if start_character != "" else "sigrun")
+	else:
+		hud.show_select()
 
 
-func _make_light() -> PointLight2D:
+## Builds the chosen hero; the run clock starts now.
+func start(character_id: String) -> void:
+	player.setup(GameData.CHARACTERS[character_id])
+	arsenal.setup(player, horde, fx, rng)
+	arsenal.apply(player.def["weapon"])
+	boss.setup(horde, player, rng)
+	_cam = Camera2D.new()
+	_cam.position_smoothing_enabled = true
+	_cam.position_smoothing_speed = 8.0
+	player.add_child(_cam)
+	player.add_child(_make_light(Color(1.0, 0.86, 0.66), 2.4, 1.1))
+	started = true
+
+
+func _make_light_texture() -> GradientTexture2D:
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1, 1, 1, 1))
 	grad.set_color(1, Color(1, 1, 1, 0))
@@ -88,11 +116,15 @@ func _make_light() -> PointLight2D:
 	tex.fill_to = Vector2(1.0, 0.5)
 	tex.width = 256
 	tex.height = 256
+	return tex
+
+
+func _make_light(color: Color, scale_f: float, energy: float) -> PointLight2D:
 	var light := PointLight2D.new()
-	light.texture = tex
-	light.texture_scale = 2.4
-	light.energy = 1.1
-	light.color = Color(1.0, 0.86, 0.66)
+	light.texture = _light_tex
+	light.texture_scale = scale_f
+	light.energy = energy
+	light.color = color
 	return light
 
 
@@ -102,7 +134,7 @@ func _process(delta: float) -> void:
 
 
 func step(dt: float) -> void:
-	if over:
+	if over or not started:
 		return
 	time += dt
 	var move := _autopilot_move() if autopilot else PlayerInput.move_vector()
@@ -110,6 +142,9 @@ func step(dt: float) -> void:
 	_spawn(dt)
 	horde.step(dt, player.position)
 	arsenal.step(dt)
+	boss.step(dt)
+	if over:  # boss died this frame
+		return
 	_contact_damage()
 	horde.compact()
 	horde.render(player.position)
@@ -117,31 +152,43 @@ func step(dt: float) -> void:
 	souls.render()
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
+	_update_camera(dt)
+	_prop_t -= dt
+	if _prop_t <= 0.0:
+		_prop_t = 0.25
+		_update_props()
 	if gained > 0:
-		_gain_xp(gained)
+		_gain_xp(gained * float(player.stats["growth"]))
 	if player.is_dead():
 		_finish(false)
-	elif time >= WIN_TIME:
-		_finish(true)
-	hud.refresh(time, level, xp, GameData.xp_needed(level), player.hp, player.max_hp, kills)
+	hud.refresh(time, level, int(xp), GameData.xp_needed(level), player.hp, player.max_hp, kills)
+	if boss.active:
+		hud.boss_hp(boss.hp_frac)
 
 
-## Spawn rate and toughness grow with time; wolves from 1 min, trolls from 2 min.
+## Spawn rate and toughness grow with time; wolves from 1 min, trolls from 2 min. Hel at REALM_TIME.
 func _spawn(dt: float) -> void:
-	_spawn_acc += dt * (1.0 + time * 0.03)
-	var hp_mult := 1.0 + time / 120.0
+	if time >= REALM_TIME and not boss.active and boss.max_hp <= 1.0:
+		if boss.spawn(player.position + Vector2(0, -200), 1.0):
+			hud.show_boss(GameData.ENEMIES[GameData.HEL]["name"])
+			_shake = 0.6
+	var rate := 1.0 + time * 0.03
+	if boss.active:
+		rate *= 0.3
+	_spawn_acc += dt * rate
+	var hp_mult := 1.0 + time / 240.0
 	while _spawn_acc >= 1.0:
 		_spawn_acc -= 1.0
+		if horde.n >= HORDE_CAP - BOSS_RESERVE:
+			_spawn_acc = 0.0
+			break
 		var roll := rng.randf()
 		var k := GameData.DRAUGR
 		if time > 120.0 and roll < 0.07:
 			k = GameData.TROLL
 		elif time > 60.0 and roll < 0.35:
 			k = GameData.WOLF
-		var at := player.position + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING
-		if not horde.spawn(k, at, hp_mult):
-			_spawn_acc = 0.0
-			break
+		horde.spawn(k, player.position + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, hp_mult)
 
 
 ## Test bot: flee from nearby enemies, otherwise wander in a wide circle.
@@ -151,14 +198,65 @@ func _autopilot_move() -> Vector2:
 		away += (player.position - horde.pos[e]).normalized()
 	if away.length_squared() > 0.01:
 		return (away.normalized() + Vector2.from_angle(time * 0.3) * 0.5).normalized()
+	var best := Vector2.ZERO
+	var best_d := 160.0 * 160.0
+	for i in souls.n:
+		var d := souls.pos[i].distance_squared_to(player.position)
+		if d < best_d:
+			best_d = d
+			best = souls.pos[i] - player.position
+	if best != Vector2.ZERO:
+		return best.normalized()
 	return Vector2.from_angle(time * 0.3)
 
 
+## The strongest touching enemy hurts the player; thorns hit back everyone touching.
 func _contact_damage() -> void:
 	var worst := 0.0
-	for e in horde.query(player.position, 5.0, _contact):
+	var touching := horde.query(player.position, 5.0, _contact)
+	for e in touching:
 		worst = maxf(worst, horde.dmg[e])
-	player.hurt(worst)
+	if player.hurt(worst):
+		_shake = SHAKE_TIME
+		var thorns := float(player.stats["thorns"])
+		if thorns > 0.0:
+			for e in touching:
+				horde.hit(e, thorns, (horde.pos[e] - player.position).normalized() * 80.0)
+
+
+func _update_camera(dt: float) -> void:
+	_shake = maxf(0.0, _shake - dt)
+	_cam.offset = Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2)).round() if _shake > 0.0 else Vector2.ZERO
+
+
+## Rune stones with a cold glow, placed per chunk from a hash so the moor looks the same when you return.
+func _update_props() -> void:
+	var c := (player.position / PROP_CHUNK).floor()
+	var keep := {}
+	for dx in range(-PROP_REACH, PROP_REACH + 1):
+		for dy in range(-PROP_REACH, PROP_REACH + 1):
+			var cx := int(c.x) + dx
+			var cy := int(c.y) + dy
+			var key := (cx + 32768) * 65536 + (cy + 32768)
+			keep[key] = true
+			if _props.has(key):
+				continue
+			var h := hash(key)
+			var stone: Node2D = null
+			if h % 3 == 0:
+				var s := Sprite2D.new()
+				s.texture = _rune_tex
+				s.position = Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
+				s.z_index = -5
+				s.add_child(_make_light(Color(0.45, 0.65, 1.0), 0.7, 0.8))
+				add_child(s)
+				stone = s
+			_props[key] = stone
+	for key in _props.keys():
+		if not keep.has(key):
+			if _props[key] != null:
+				_props[key].queue_free()
+			_props.erase(key)
 
 
 func _on_enemy_died(k: int, at: Vector2) -> void:
@@ -167,7 +265,13 @@ func _on_enemy_died(k: int, at: Vector2) -> void:
 	fx.puff(at, Color(0.5, 0.8, 1.0))
 
 
-func _gain_xp(amount: int) -> void:
+func _on_boss_defeated(at: Vector2) -> void:
+	fx.ring(at, 80.0, Color(0.8, 0.6, 1.0))
+	hud.boss_hp(0.0)
+	_finish(true)
+
+
+func _gain_xp(amount: float) -> void:
 	xp += amount
 	while xp >= GameData.xp_needed(level):
 		xp -= GameData.xp_needed(level)
@@ -180,10 +284,26 @@ func _gain_xp(amount: int) -> void:
 func _offer() -> void:
 	var offers := arsenal.roll_offers(3)
 	if autopilot:
-		_on_pick(offers[0])
+		_on_pick(_bot_pick(offers))
 		return
 	get_tree().paused = true
 	hud.show_offers(offers, arsenal.weapons.merged(arsenal.passives))
+
+
+## Test bot taste: level owned weapons first, then new weapons, then passives.
+func _bot_pick(offers: Array[String]) -> String:
+	var best := offers[0]
+	var best_score := -1
+	for id in offers:
+		var score := 0
+		if GameData.is_weapon(id):
+			score = 3 if arsenal.weapons.has(id) else (2 if arsenal.weapons.size() < 3 else 0)
+		elif GameData.is_passive(id):
+			score = 1
+		if score > best_score:
+			best_score = score
+			best = id
+	return best
 
 
 func _on_pick(id: String) -> void:
@@ -200,6 +320,7 @@ func _finish(victory: bool) -> void:
 	over = true
 	won = victory
 	hud.hide_offers()
+	get_tree().paused = false
 	hud.show_end(victory, time, level, kills)
 
 

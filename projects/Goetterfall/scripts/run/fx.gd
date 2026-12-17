@@ -4,9 +4,11 @@ extends Node2D
 
 const BOLT_LIFE := 0.15
 const PUFF_LIFE := 0.35
+const RING_LIFE := 0.3
 
 var _bolts: Array = []  # [from, to, life, seed]
 var _puffs: Array = []  # [at, life, color]
+var _rings: Array = []  # [at, radius, life, color]
 
 
 func _ready() -> void:
@@ -25,7 +27,14 @@ func puff(at: Vector2, color: Color) -> void:
 		_puffs.append([at, PUFF_LIFE, color])
 
 
+func ring(at: Vector2, radius: float, color: Color) -> void:
+	_rings.append([at, radius, RING_LIFE, color])
+
+
 func step(dt: float) -> void:
+	for g in _rings:
+		g[2] -= dt
+	_rings = _rings.filter(func(g): return g[2] > 0.0)
 	for b in _bolts:
 		b[2] -= dt
 	for p in _puffs:
@@ -54,3 +63,8 @@ func _draw() -> void:
 		var c: Color = p[2]
 		c.a = 1.0 - t
 		draw_circle(p[0], 2.0 + 6.0 * t, c, false, 1.0)
+	for g in _rings:
+		var t: float = 1.0 - g[2] / RING_LIFE
+		var c: Color = g[3]
+		c.a = 1.0 - t
+		draw_circle(g[0], g[1] * (0.3 + 0.7 * t), c, false, 2.0)

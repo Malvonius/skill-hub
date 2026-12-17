@@ -2,31 +2,48 @@ class_name GameData
 ## All content as data: characters, enemies, weapons, passives and the XP curve.
 ## Pure static lookups so tests and future co-op code can use them without a scene.
 
+## bonus: Player.stats deltas applied on top of passives (the character's innate ability).
 const CHARACTERS := {
 	"sigrun": {
-		"name": "Walküre Sigrun",
-		"tex": "res://art/sigrun.png",
-		"hp": 100.0,
-		"speed_bonus": 0.10,
-		"weapon": "speer",
+		"name": "Walküre Sigrun", "tex": "res://art/sigrun.png", "hp": 100.0, "weapon": "speer",
+		"bonus": {"speed": 0.10}, "perk": "+10 % Tempo",
+	},
+	"ulf": {
+		"name": "Berserker Ulf", "tex": "res://art/ulf.png", "hp": 140.0, "weapon": "axt",
+		"bonus": {"might": 0.10, "speed": -0.05}, "perk": "+40 Leben, +10 % Schaden, langsamer",
+	},
+	"kassia": {
+		"name": "Seherin Kassia", "tex": "res://art/kassia.png", "hp": 80.0, "weapon": "blitz",
+		"bonus": {"cooldown": -0.10, "area": 0.10}, "perk": "-10 % Abklingzeit, +10 % Fläche",
+	},
+	"nikos": {
+		"name": "Fährmannssohn Nikos", "tex": "res://art/nikos.png", "hp": 100.0, "weapon": "obolos",
+		"bonus": {"luck": 0.10, "magnet": 0.30}, "perk": "+10 % Glück, +30 % Sammelradius",
 	},
 }
+const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos"]
 
 ## Enemy kinds by index (the horde stores ints). radius = hit circle in pixels.
 const ENEMIES := [
 	{"name": "Draugr", "tex": "res://art/draugr.png", "hp": 14.0, "speed": 30.0, "dmg": 8.0, "xp": 1, "radius": 6.0},
 	{"name": "Grabwolf", "tex": "res://art/grabwolf.png", "hp": 9.0, "speed": 56.0, "dmg": 6.0, "xp": 1, "radius": 6.0},
 	{"name": "Moortroll", "tex": "res://art/troll.png", "hp": 70.0, "speed": 22.0, "dmg": 16.0, "xp": 6, "radius": 11.0},
+	{"name": "Hel, die Verlassene", "tex": "res://art/hel.png", "hp": 12000.0, "speed": 18.0, "dmg": 25.0, "xp": 50, "radius": 18.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
 const TROLL := 2
+const HEL := 3
 
 const WEAPONS := {
 	"speer": {"name": "Seelenspeer", "desc": "Wirft Speere auf den nächsten Feind. Durchbohrt.", "max": 5},
 	"axt": {"name": "Wurfaxt", "desc": "Äxte fliegen im Bogen und treffen alles auf dem Weg.", "max": 5},
 	"blitz": {"name": "Runenblitz", "desc": "Blitz springt von Feind zu Feind.", "max": 5},
 	"kreis": {"name": "Seelenkreis", "desc": "Schädel kreisen um dich.", "max": 5},
+	"obolos": {"name": "Obolos", "desc": "Fächer aus Fährmünzen in Laufrichtung.", "max": 5},
+	"frost": {"name": "Niflheims Atem", "desc": "Eiswelle um dich, stößt Feinde weg.", "max": 5},
+	"raben": {"name": "Huginn & Muninn", "desc": "Raben suchen sich ihr Ziel.", "max": 5},
+	"hammer": {"name": "Donnerhammer", "desc": "Hammer fliegt hinaus und kehrt zurück.", "max": 5},
 }
 
 ## stat: key in Player.stats; per: added per level (multipliers are fractions).
@@ -37,6 +54,12 @@ const PASSIVES := {
 	"gier": {"name": "Seelengier", "desc": "+35 % Sammelradius", "max": 5, "stat": "magnet", "per": 0.35},
 	"leben": {"name": "Herz des Jötunn", "desc": "+20 max. Leben", "max": 5, "stat": "max_hp", "per": 20.0},
 	"tempo": {"name": "Sleipnirs Huf", "desc": "+8 % Tempo", "max": 5, "stat": "speed", "per": 0.08},
+	"menge": {"name": "Hydras Köpfe", "desc": "+1 Geschoss", "max": 2, "stat": "amount", "per": 1.0},
+	"glueck": {"name": "Faden der Nornen", "desc": "+8 % Glück (kritische Treffer)", "max": 5, "stat": "luck", "per": 0.08},
+	"panzer": {"name": "Schuppenpanzer", "desc": "-1 Schaden pro Treffer", "max": 5, "stat": "armor", "per": 1.0},
+	"apfel": {"name": "Iduns Apfel", "desc": "+0,4 Leben pro Sekunde", "max": 5, "stat": "regen", "per": 0.4},
+	"dornen": {"name": "Dornenhaut", "desc": "Angreifer erleiden 15 Schaden", "max": 5, "stat": "thorns", "per": 15.0},
+	"rausch": {"name": "Seelenrausch", "desc": "+10 % Seelen", "max": 5, "stat": "growth", "per": 0.10},
 }
 
 const HEAL_ID := "heal"
@@ -55,6 +78,14 @@ static func weapon_stats(id: String, level: int) -> Dictionary:
 			return {"dmg": 9.0 + 4.0 * lv, "cd": 1.4 - 0.1 * lv, "count": 1, "chains": 1 + lv, "range": 170.0}
 		"kreis":
 			return {"dmg": 5.0 + 3.0 * lv, "cd": 0.5, "count": mini(1 + lv, 5), "radius": 34.0 + 3.0 * lv}
+		"obolos":
+			return {"dmg": 7.0 + 3.0 * lv, "cd": 0.9 - 0.05 * lv, "count": 2 + lv, "pierce": 0, "speed": 230.0}
+		"frost":
+			return {"dmg": 6.0 + 4.0 * lv, "cd": 2.6 - 0.2 * lv, "count": 1, "radius": 52.0 + 6.0 * lv}
+		"raben":
+			return {"dmg": 8.0 + 4.0 * lv, "cd": 1.6 - 0.1 * lv, "count": 1 + lv / 2, "pierce": 0, "speed": 150.0}
+		"hammer":
+			return {"dmg": 20.0 + 7.0 * lv, "cd": 2.0 - 0.12 * lv, "count": 1 + int(lv >= 4), "pierce": 99, "speed": 220.0}
 	push_error("GameData.weapon_stats: unknown weapon %s" % id)
 	return {}
 
