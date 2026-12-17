@@ -18,7 +18,8 @@ var hp_frac := 1.0
 var active := false
 var fallen := false
 var fan := 3  # bolts per aimed volley (fallen hero)
-var pattern := "rings"  # "rings" (Hel), "dash" (Fenrir), "spear" (Odin) or "bloom" (Persephone)
+## "rings" (Hel), "dash" (Fenrir), "spear" (Odin), "bloom" (Persephone), "war" (Ares: dash + spear wall)
+var pattern := "rings"
 var summon_kind := GameData.DRAUGR
 var _dash_t := 0.0
 var _volleys := 0
@@ -79,7 +80,7 @@ func step(dt: float) -> void:
 		return
 	var enraged := hp_frac < 0.5
 	_ring_t -= dt
-	if pattern == "dash":
+	if pattern == "dash" or pattern == "war":
 		_step_dash(dt, enraged)
 	elif pattern == "spear":
 		_step_spear(enraged)
@@ -101,7 +102,10 @@ func _step_dash(dt: float, enraged: bool) -> void:
 		_dash_t -= dt
 		if _dash_t <= 0.0:
 			_horde.speed[_index] = _base_speed
-			_ring(_horde.pos[_index], 14 if enraged else 10)
+			if pattern == "war":  # Ares lands and throws a wall of spears at you
+				_aimed(_horde.pos[_index], 9 if enraged else 7, 2.0)
+			else:
+				_ring(_horde.pos[_index], 14 if enraged else 10)
 	elif _ring_t <= 0.0:
 		_ring_t = 2.2 if enraged else 3.5
 		_dash_t = 0.6

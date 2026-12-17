@@ -169,7 +169,20 @@ func _test_boss() -> void:
 	_check(arena.boss._volleys >= 2, "Persephone blooms")
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
-	_check(arena.over and arena.won and arena.gods_beaten == 4, "last god ends the run in victory")
+	_check(not arena.over and arena.realm == 4, "killing Persephone leads to realm 5")
+	arena.realm_time = arena.REALM_TIME
+	arena.step(1.0 / 60.0)
+	_check(arena.boss.active and arena.boss.kind == GameData.ARES, "Ares rises in realm 5")
+	var bolts := 0
+	for k in 60 * 6:
+		arena.player.invuln = 0.0
+		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.step(1.0 / 60.0)
+		bolts = maxi(bolts, arena.boss._bolt_pos.size())
+	_check(bolts >= 7, "Ares throws a spear wall after his charge")
+	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
+	arena.step(1.0 / 60.0)
+	_check(arena.over and arena.won and arena.gods_beaten == 5, "last god ends the run in victory")
 	arena.queue_free()
 	await process_frame
 
