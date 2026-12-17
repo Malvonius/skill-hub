@@ -27,19 +27,40 @@ const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos"]
 const ENEMIES := [
 	{"name": "Draugr", "tex": "res://art/draugr.png", "hp": 14.0, "speed": 30.0, "dmg": 8.0, "xp": 1, "radius": 6.0},
 	{"name": "Grabwolf", "tex": "res://art/grabwolf.png", "hp": 9.0, "speed": 56.0, "dmg": 6.0, "xp": 1, "radius": 6.0},
-	{"name": "Moortroll", "tex": "res://art/troll.png", "hp": 70.0, "speed": 22.0, "dmg": 16.0, "xp": 6, "radius": 11.0},
+	{"name": "Moortroll", "tex": "res://art/troll.png", "hp": 70.0, "speed": 22.0, "dmg": 16.0, "xp": 6, "radius": 11.0, "elite": true},
 	{"name": "Hel, die Verlassene", "tex": "res://art/hel.png", "hp": 12000.0, "speed": 18.0, "dmg": 25.0, "xp": 50, "radius": 18.0},
 	# Fallen heroes, one per character in CHARACTER_ORDER (index FALLEN_BASE + order index).
 	{"name": "Gefallene Sigrun", "tex": "res://art/sigrun.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 	{"name": "Gefallener Ulf", "tex": "res://art/ulf.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 	{"name": "Gefallene Kassia", "tex": "res://art/kassia.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 	{"name": "Gefallener Nikos", "tex": "res://art/nikos.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
+	# Realm 2: Járnviðr
+	{"name": "Wolfsbrut", "tex": "res://art/wolfsbrut.png", "hp": 16.0, "speed": 62.0, "dmg": 9.0, "xp": 2, "radius": 6.0},
+	{"name": "Aschetroll", "tex": "res://art/aschetroll.png", "hp": 140.0, "speed": 24.0, "dmg": 22.0, "xp": 10, "radius": 11.0, "elite": true},
+	{"name": "Fenrirs Schatten", "tex": "res://art/fenrir.png", "hp": 16000.0, "speed": 30.0, "dmg": 30.0, "xp": 80, "radius": 16.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
 const TROLL := 2
 const HEL := 3
 const FALLEN_BASE := 4
+const WOLFBROOD := 8
+const ASHTROLL := 9
+const FENRIR := 10
+
+## Realms in run order. waves: [unlock seconds, enemy kind, weight]. pattern: boss attack style.
+const REALMS := [
+	{
+		"name": "Nebelmoor von Niflheim", "dark": Color(0.3, 0.25, 0.38), "ground": Color(1, 1, 1), "light": Color(0.45, 0.65, 1.0),
+		"waves": [[0.0, DRAUGR, 0.65], [60.0, WOLF, 0.28], [120.0, TROLL, 0.07]],
+		"boss": HEL, "summon": DRAUGR, "pattern": "rings", "memory": "hel",
+	},
+	{
+		"name": "Aschewald von Járnviðr", "dark": Color(0.4, 0.25, 0.2), "ground": Color(1.0, 0.72, 0.6), "light": Color(1.0, 0.55, 0.3),
+		"waves": [[0.0, WOLFBROOD, 0.6], [0.0, WOLF, 0.3], [90.0, ASHTROLL, 0.1]],
+		"boss": FENRIR, "summon": WOLFBROOD, "pattern": "dash", "memory": "fenrir",
+	},
+]
 
 
 static func fallen_kind(character_id: String) -> int:
@@ -91,6 +112,7 @@ const RUNE_BRANCHES: Array[String] = ["Kraft", "Glück", "Überleben"]
 
 ## A memory per defeated god, shown on the steles in the hub (story in small pieces).
 const MEMORIES := {
+	"fenrir": "Fenrir: »Sie banden mich mit Lügen, dann fraß Kronos die Kette und mich. Ich jage noch immer – nur weiß ich nicht mehr, wen.«",
 	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",
 }
 

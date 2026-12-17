@@ -7,7 +7,7 @@ const SPAWN_RING := 390.0
 const HORDE_CAP := 1500
 const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
 const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
-const DARKNESS := Color(0.3, 0.25, 0.38)
+const REALM_STEP := 240.0  # each later realm starts as hard as minute 4 more of the last
 const PROP_CHUNK := 256.0
 const PROP_REACH := 2  # chunks kept around the player in each direction
 const SHAKE_TIME := 0.15
@@ -20,6 +20,9 @@ var autopilot := false
 var start_character := ""
 var rng := RandomNumberGenerator.new()
 var time := 0.0
+var realm := 0
+var realm_time := 0.0
+var gods_beaten := 0
 var kills := 0
 var level := 1
 var xp := 0.0
@@ -61,7 +64,6 @@ func _ready() -> void:
 	else:
 		rng.randomize()
 	_dark = CanvasModulate.new()
-	_dark.color = DARKNESS
 	add_child(_dark)
 	_light_tex = _make_light_texture()
 	_rune_tex = load("res://art/runestone.png")
@@ -75,6 +77,7 @@ func _ready() -> void:
 	_ground.region_rect = Rect2(0, 0, 1024, 1024)
 	_ground.z_index = -10
 	add_child(_ground)
+	_apply_realm()
 
 	souls = Souls.new()
 	add_child(souls)
@@ -131,6 +134,7 @@ func start(character_id: String) -> void:
 	boss.setup(horde, player, rng)
 	fallen.setup(horde, player, rng)
 	_fallen_def = Save.fallen.duplicate(true)
+	_apply_realm()
 	_cam = Camera2D.new()
 	_cam.position_smoothing_enabled = true
 	_cam.position_smoothing_speed = 8.0
@@ -171,6 +175,7 @@ func step(dt: float) -> void:
 	if over or not started:
 		return
 	time += dt
+	realm_time += dt
 	var move := _autopilot_move() if autopilot else PlayerInput.move_vector()
 	player.step(dt, move)
 	_spawn(dt)
@@ -188,7 +193,8 @@ func step(dt: float) -> void:
 	gamble.gold += coins.step(dt, player.position, player.magnet_radius())
 	coins.render()
 	gamble.step(dt)
-	_dark.color = DARKNESS.lerp(CURSE_TINT, 0.6) if gamble.curse_t > 0.0 else DARKNESS
+	var dark: Color = GameData.REALMS[realm]["dark"]
+	_dark.color = dark.lerp(CURSE_TINT, 0.6) if gamble.curse_t > 0.0 else dark
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
 	_update_camera(dt)
@@ -207,29 +213,41 @@ func step(dt: float) -> void:
 		hud.boss_hp(fallen.hp_frac)
 
 
-## Spawn rate and toughness grow with time; wolves from 1 min, trolls from 2 min. Hel at REALM_TIME.
+## Spawn rate and toughness grow with realm time (later realms start harder). The realm's god at REALM_TIME.
 func _spawn(dt: float) -> void:
 	_spawn_fallen()
-	if time >= REALM_TIME and not boss.active and boss.max_hp <= 1.0:
+	var def: Dictionary = GameData.REALMS[realm]
+	if realm_time >= REALM_TIME and not boss.active and boss.max_hp <= 1.0:
+		boss.kind = def["boss"]
+		boss.summon_kind = def["summon"]
+		boss.pattern = def["pattern"]
 		if boss.spawn(player.position + Vector2(0, -200), 1.0):
-			hud.show_boss(GameData.ENEMIES[GameData.HEL]["name"])
+			hud.show_boss(GameData.ENEMIES[boss.kind]["name"])
 			_shake = 0.6
-	var rate := (1.0 + time * 0.03) * gamble.spawn_mult()
+	var t := realm_time + realm * REALM_STEP
+	var rate := (1.0 + t * 0.03) * gamble.spawn_mult()
 	if boss.active:
 		rate *= 0.3
 	_spawn_acc += dt * rate
-	var hp_mult := (1.0 + time / 240.0) * gamble.hp_mult()
+	var hp_mult := (1.0 + t / 240.0) * gamble.hp_mult()
+	var waves: Array = def["waves"]
+	var total := 0.0
+	for w: Array in waves:
+		if realm_time >= float(w[0]):
+			total += float(w[2])
 	while _spawn_acc >= 1.0:
 		_spawn_acc -= 1.0
 		if horde.n >= HORDE_CAP - BOSS_RESERVE:
 			_spawn_acc = 0.0
 			break
-		var roll := rng.randf()
-		var k := GameData.DRAUGR
-		if time > 120.0 and roll < 0.07:
-			k = GameData.TROLL
-		elif time > 60.0 and roll < 0.35:
-			k = GameData.WOLF
+		var roll := rng.randf() * total
+		var k: int = waves[0][1]
+		for w: Array in waves:
+			if realm_time >= float(w[0]):
+				roll -= float(w[2])
+				if roll < 0.0:
+					k = w[1]
+					break
 		horde.spawn(k, player.position + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, hp_mult)
 
 
@@ -290,7 +308,7 @@ func _update_props() -> void:
 				prop = _make_prop(_shrine_tex, at, Color(1.0, 0.3, 0.25), 0.9)
 				gamble.add_spot("shrine", at, prop, key)
 			elif h % 3 == 0:
-				prop = _make_prop(_rune_tex, at, Color(0.45, 0.65, 1.0), 0.7)
+				prop = _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
 			_props[key] = prop
 	for key in _props.keys():
 		if not keep.has(key):
@@ -313,7 +331,7 @@ func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -
 func _on_enemy_died(k: int, at: Vector2) -> void:
 	kills += 1
 	souls.drop(at, int(GameData.ENEMIES[k]["xp"]))
-	if k == GameData.TROLL:
+	if GameData.ENEMIES[k].get("elite", false):
 		coins.drop(at + Vector2(4, 0), 5)
 		if rng.randf() < CHEST_CHANCE:
 			gamble.add_spot("chest", at, _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6))
@@ -326,7 +344,7 @@ func _on_enemy_died(k: int, at: Vector2) -> void:
 func _spawn_fallen() -> void:
 	if _fallen_def.is_empty() or fallen.max_hp > 1.0:
 		return
-	if time < clampf(float(_fallen_def.get("time", 60.0)), 45.0, REALM_TIME - 60.0):
+	if realm_time < clampf(float(_fallen_def.get("time", 60.0)), 45.0, REALM_TIME - 60.0):
 		return
 	var id: String = _fallen_def["character"]
 	fallen.kind = GameData.fallen_kind(id)
@@ -351,10 +369,56 @@ func _on_fallen_defeated(at: Vector2) -> void:
 	gamble._say("Dein altes Ich ruht. Beute zurück!")
 
 
+## A god falls: keep its memory, then go deeper or go home with the ash (last realm ends the run).
 func _on_boss_defeated(at: Vector2) -> void:
 	fx.ring(at, 80.0, Color(0.8, 0.6, 1.0))
 	hud.boss_hp(0.0)
-	_finish(true)
+	gods_beaten += 1
+	var memory: String = GameData.REALMS[realm]["memory"]
+	if not Save.memories.has(memory):
+		Save.memories.append(memory)
+	if realm + 1 >= GameData.REALMS.size():
+		_finish(true)
+		return
+	var next: String = GameData.REALMS[realm + 1]["name"]
+	var choice := 0
+	if not autopilot:
+		get_tree().paused = true
+		hud.show_prompt("%s ist gefallen" % GameData.ENEMIES[boss.kind]["name"],
+			"Tiefer hinab: härtere Feinde, mehr Asche.\nHeimkehren: Asche sicher, Lauf endet.",
+			["Weiter nach %s" % next, "Heimkehren"] as Array[String])
+		choice = await hud.answered
+		hud.hide_prompt()
+		get_tree().paused = false
+	if choice == 1:
+		_finish(true)
+	else:
+		enter_realm(realm + 1)
+
+
+## Next realm: clear the field, keep hero and build; the fallen hero follows you down.
+func enter_realm(index: int) -> void:
+	realm = index
+	realm_time = 0.0
+	_spawn_acc = 0.0
+	horde.n = 0
+	boss.reset()
+	fallen.reset()
+	souls.vacuum()
+	for key in _props.keys():
+		gamble.remove_chunk(key)
+		if _props[key] != null:
+			_props[key].queue_free()
+	_props.clear()
+	_apply_realm()
+
+
+func _apply_realm() -> void:
+	var def: Dictionary = GameData.REALMS[realm]
+	_dark.color = def["dark"]
+	_ground.self_modulate = def["ground"]
+	if hud != null:
+		hud.banner("Reich %d: %s" % [realm + 1, def["name"]])
 
 
 ## Free level-up choices from gambling; queued like normal level-ups.
@@ -415,10 +479,8 @@ func _finish(victory: bool) -> void:
 	won = victory
 	hud.hide_offers()
 	get_tree().paused = false
-	ash_earned = Save.ash_for_run(kills, level, victory) + _ash_bonus
+	ash_earned = Save.ash_for_run(kills, level, gods_beaten) + _ash_bonus
 	Save.ash += ash_earned
-	if victory and not Save.memories.has("hel"):
-		Save.memories.append("hel")
 	if not victory:
 		Save.fallen = {"character": player.def_id, "weapons": arsenal.weapons.duplicate(),
 			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}

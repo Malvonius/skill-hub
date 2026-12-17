@@ -74,6 +74,6 @@ static func rune_bonus() -> Dictionary:
 	return out
 
 
-## Ash for a finished run: kills, levels, and a big share for beating the god.
-static func ash_for_run(kills: int, level: int, won: bool) -> int:
-	return kills / 25 + level * 2 + (60 if won else 0)
+## Ash for a finished run: kills, levels, and a big share per god beaten.
+static func ash_for_run(kills: int, level: int, gods_beaten: int) -> int:
+	return kills / 25 + level * 2 + 60 * gods_beaten
