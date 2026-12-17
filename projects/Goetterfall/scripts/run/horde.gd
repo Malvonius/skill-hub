@@ -1,0 +1,189 @@
+class_name Horde
+extends Node2D
+## All enemies as parallel arrays (no node per enemy). A uniform grid (linked lists per cell)
+## answers "who is near this point" for weapons and contact damage.
+## Dead enemies keep hp <= 0 until compact() at the end of the frame, so indices stay valid while weapons hit.
+
+signal died(kind: int, at: Vector2)
+
+const CELL := 32.0
+const KNOCKBACK_DECAY := 8.0
+const SEPARATION := 9.0
+
+var capacity := 0
+var n := 0
+var pos := PackedVector2Array()
+var push := PackedVector2Array()   # knockback velocity
+var hp := PackedFloat32Array()
+var speed := PackedFloat32Array()
+var dmg := PackedFloat32Array()
+var radius := PackedFloat32Array()
+var kind := PackedInt32Array()
+var uid := PackedInt32Array()
+var flash := PackedFloat32Array()
+
+var _next := PackedInt32Array()
+var _head := {}
+var _uid_counter := 0
+var _pools: Array[SpritePool] = []
+var _pool_fill := PackedInt32Array()
+
+
+func setup(cap: int) -> void:
+	capacity = cap
+	# Packed arrays are values in GDScript: resize each member directly, not through a loop copy.
+	pos.resize(cap)
+	push.resize(cap)
+	hp.resize(cap)
+	speed.resize(cap)
+	dmg.resize(cap)
+	radius.resize(cap)
+	flash.resize(cap)
+	kind.resize(cap)
+	uid.resize(cap)
+	_next.resize(cap)
+	_pool_fill.resize(GameData.ENEMIES.size())
+	for def in GameData.ENEMIES:
+		var pool := SpritePool.new()
+		add_child(pool)
+		pool.setup(load(def["tex"]), cap, false)
+		_pools.append(pool)
+
+
+func spawn(k: int, at: Vector2, hp_mult: float) -> bool:
+	if n >= capacity:
+		return false
+	var def: Dictionary = GameData.ENEMIES[k]
+	pos[n] = at
+	push[n] = Vector2.ZERO
+	hp[n] = def["hp"] * hp_mult
+	speed[n] = def["speed"] * randf_range(0.9, 1.1)
+	dmg[n] = def["dmg"]
+	radius[n] = def["radius"]
+	kind[n] = k
+	_uid_counter += 1
+	uid[n] = _uid_counter
+	flash[n] = 0.0
+	n += 1
+	return true
+
+
+## Moves everyone toward the target, applies knockback, then rebuilds the grid and pushes overlapping neighbours apart.
+func step(dt: float, target: Vector2) -> void:
+	var decay := maxf(0.0, 1.0 - KNOCKBACK_DECAY * dt)
+	for i in n:
+		var p := pos[i]
+		var to := target - p
+		var d := to.length()
+		var v := push[i]
+		if d > 1.0:
+			v += to * (speed[i] / d)
+		pos[i] = p + v * dt
+		push[i] = push[i] * decay
+		if flash[i] > 0.0:
+			flash[i] = maxf(0.0, flash[i] - dt * 7.0)
+	rebuild_grid()
+	_separate()
+
+
+func rebuild_grid() -> void:
+	_head.clear()
+	for i in n:
+		var key := _key(pos[i])
+		_next[i] = _head.get(key, -1)
+		_head[key] = i
+
+
+func _separate() -> void:
+	for i in n:
+		var j: int = _head.get(_key(pos[i]), -1)
+		var checks := 0
+		while j != -1 and checks < 6:
+			if j != i:
+				var off := pos[i] - pos[j]
+				var d2 := off.length_squared()
+				if d2 < SEPARATION * SEPARATION and d2 > 0.0001:
+					pos[i] += off * ((SEPARATION - sqrt(d2)) * 0.25 / sqrt(d2))
+				checks += 1
+			j = _next[j]
+
+
+static func _key(p: Vector2) -> int:
+	return (int(floor(p.x / CELL)) + 32768) * 65536 + (int(floor(p.y / CELL)) + 32768)
+
+
+## Fills `out` with living enemies whose body touches the circle. Uses the grid built this frame.
+func query(center: Vector2, r: float, out: PackedInt32Array) -> PackedInt32Array:
+	out.clear()
+	var reach := r + 12.0  # largest enemy radius
+	var x0 := int(floor((center.x - reach) / CELL))
+	var x1 := int(floor((center.x + reach) / CELL))
+	var y0 := int(floor((center.y - reach) / CELL))
+	var y1 := int(floor((center.y + reach) / CELL))
+	for cx in range(x0, x1 + 1):
+		for cy in range(y0, y1 + 1):
+			var j: int = _head.get((cx + 32768) * 65536 + (cy + 32768), -1)
+			while j != -1:
+				if hp[j] > 0.0:
+					var rr := r + radius[j]
+					if pos[j].distance_squared_to(center) <= rr * rr:
+						out.append(j)
+				j = _next[j]
+	return out
+
+
+## Nearest living enemy within max_dist (or -1). Linear scan: called a few times per second.
+func nearest(center: Vector2, max_dist: float, skip: Dictionary = {}) -> int:
+	var best := -1
+	var best_d := max_dist * max_dist
+	for i in n:
+		if hp[i] <= 0.0 or skip.has(uid[i]):
+			continue
+		var d := pos[i].distance_squared_to(center)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Returns true when this hit killed the enemy.
+func hit(i: int, amount: float, knock: Vector2) -> bool:
+	if hp[i] <= 0.0:
+		return false
+	hp[i] -= amount
+	flash[i] = 1.0
+	push[i] += knock
+	if hp[i] <= 0.0:
+		died.emit(kind[i], pos[i])
+		return true
+	return false
+
+
+## Swap-removes the dead. Call once per frame after all weapons ran.
+func compact() -> void:
+	var i := 0
+	while i < n:
+		if hp[i] <= 0.0:
+			n -= 1
+			pos[i] = pos[n]
+			push[i] = push[n]
+			hp[i] = hp[n]
+			speed[i] = speed[n]
+			dmg[i] = dmg[n]
+			radius[i] = radius[n]
+			kind[i] = kind[n]
+			uid[i] = uid[n]
+			flash[i] = flash[n]
+		else:
+			i += 1
+
+
+func render(target: Vector2) -> void:
+	_pool_fill.fill(0)
+	for i in n:
+		var k := kind[i]
+		var slot := _pool_fill[k]
+		_pools[k].put(slot, pos[i].round(), 0.0, target.x < pos[i].x, flash[i])
+		_pool_fill[k] = slot + 1
+	for k in _pools.size():
+		_pools[k].finish(_pool_fill[k])

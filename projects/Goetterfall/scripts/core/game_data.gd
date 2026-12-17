@@ -1,0 +1,110 @@
+class_name GameData
+## All content as data: characters, enemies, weapons, passives and the XP curve.
+## Pure static lookups so tests and future co-op code can use them without a scene.
+
+const CHARACTERS := {
+	"sigrun": {
+		"name": "Walküre Sigrun",
+		"tex": "res://art/sigrun.png",
+		"hp": 100.0,
+		"speed_bonus": 0.10,
+		"weapon": "speer",
+	},
+}
+
+## Enemy kinds by index (the horde stores ints). radius = hit circle in pixels.
+const ENEMIES := [
+	{"name": "Draugr", "tex": "res://art/draugr.png", "hp": 14.0, "speed": 30.0, "dmg": 8.0, "xp": 1, "radius": 6.0},
+	{"name": "Grabwolf", "tex": "res://art/grabwolf.png", "hp": 9.0, "speed": 56.0, "dmg": 6.0, "xp": 1, "radius": 6.0},
+	{"name": "Moortroll", "tex": "res://art/troll.png", "hp": 70.0, "speed": 22.0, "dmg": 16.0, "xp": 6, "radius": 11.0},
+]
+const DRAUGR := 0
+const WOLF := 1
+const TROLL := 2
+
+const WEAPONS := {
+	"speer": {"name": "Seelenspeer", "desc": "Wirft Speere auf den nächsten Feind. Durchbohrt.", "max": 5},
+	"axt": {"name": "Wurfaxt", "desc": "Äxte fliegen im Bogen und treffen alles auf dem Weg.", "max": 5},
+	"blitz": {"name": "Runenblitz", "desc": "Blitz springt von Feind zu Feind.", "max": 5},
+	"kreis": {"name": "Seelenkreis", "desc": "Schädel kreisen um dich.", "max": 5},
+}
+
+## stat: key in Player.stats; per: added per level (multipliers are fractions).
+const PASSIVES := {
+	"kraft": {"name": "Kraft", "desc": "+12 % Schaden", "max": 5, "stat": "might", "per": 0.12},
+	"hast": {"name": "Hast", "desc": "-8 % Abklingzeit", "max": 5, "stat": "cooldown", "per": -0.08},
+	"weite": {"name": "Weite", "desc": "+12 % Fläche", "max": 5, "stat": "area", "per": 0.12},
+	"gier": {"name": "Seelengier", "desc": "+35 % Sammelradius", "max": 5, "stat": "magnet", "per": 0.35},
+	"leben": {"name": "Herz des Jötunn", "desc": "+20 max. Leben", "max": 5, "stat": "max_hp", "per": 20.0},
+	"tempo": {"name": "Sleipnirs Huf", "desc": "+8 % Tempo", "max": 5, "stat": "speed", "per": 0.08},
+}
+
+const HEAL_ID := "heal"
+const HEAL_AMOUNT := 30.0
+
+
+## Weapon numbers for a level (1..max). Keys: dmg, cd, count, pierce, speed, range, chains, radius.
+static func weapon_stats(id: String, level: int) -> Dictionary:
+	var lv := clampi(level, 1, int(WEAPONS[id]["max"]))
+	match id:
+		"speer":
+			return {"dmg": 10.0 + 4.0 * lv, "cd": 1.1 - 0.08 * lv, "count": 1 + int(lv >= 3) + int(lv >= 5), "pierce": 1 + lv, "speed": 260.0}
+		"axt":
+			return {"dmg": 16.0 + 6.0 * lv, "cd": 1.5 - 0.08 * lv, "count": 1 + lv / 2, "pierce": 99, "speed": 0.0}
+		"blitz":
+			return {"dmg": 9.0 + 4.0 * lv, "cd": 1.4 - 0.1 * lv, "count": 1, "chains": 1 + lv, "range": 170.0}
+		"kreis":
+			return {"dmg": 5.0 + 3.0 * lv, "cd": 0.5, "count": mini(1 + lv, 5), "radius": 34.0 + 3.0 * lv}
+	push_error("GameData.weapon_stats: unknown weapon %s" % id)
+	return {}
+
+
+static func is_weapon(id: String) -> bool:
+	return WEAPONS.has(id)
+
+
+static func is_passive(id: String) -> bool:
+	return PASSIVES.has(id)
+
+
+static func max_level(id: String) -> int:
+	if is_weapon(id):
+		return int(WEAPONS[id]["max"])
+	if is_passive(id):
+		return int(PASSIVES[id]["max"])
+	return 1
+
+
+static func display_name(id: String) -> String:
+	if is_weapon(id):
+		return WEAPONS[id]["name"]
+	if is_passive(id):
+		return PASSIVES[id]["name"]
+	return "Met des Lebens"
+
+
+static func describe(id: String, next_level: int) -> String:
+	if id == HEAL_ID:
+		return "+%d Leben" % int(HEAL_AMOUNT)
+	if is_passive(id):
+		return PASSIVES[id]["desc"]
+	if next_level <= 1:
+		return WEAPONS[id]["desc"]
+	var a := weapon_stats(id, next_level - 1)
+	var b := weapon_stats(id, next_level)
+	var parts: PackedStringArray = []
+	if b["dmg"] > a["dmg"]:
+		parts.append("Schaden %d → %d" % [int(a["dmg"]), int(b["dmg"])])
+	if b["count"] > a["count"]:
+		parts.append("Anzahl +%d" % (b["count"] - a["count"]))
+	if b.get("chains", 0) > a.get("chains", 0):
+		parts.append("Sprünge +1")
+	if b["cd"] < a["cd"]:
+		parts.append("schneller")
+	return ", ".join(parts)
+
+
+## Souls needed to go from `level` to level + 1.
+static func xp_needed(level: int) -> int:
+	var l := maxi(level, 1) - 1
+	return 5 + l * 6 + int(pow(l, 1.5))

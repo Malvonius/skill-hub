@@ -1,0 +1,73 @@
+class_name Player
+extends Node2D
+## The diver of souls: moves, takes hits, carries the stats that passives change.
+
+const BASE_SPEED := 70.0
+const BASE_MAGNET := 40.0
+const HIT_INVULN := 0.5
+
+var def: Dictionary = {}
+var stats := {}
+var hp := 100.0
+var max_hp := 100.0
+var invuln := 0.0
+var facing := 1.0
+var sprite: Sprite2D
+var _bob := 0.0
+
+
+func setup(character: Dictionary) -> void:
+	def = character
+	reset_stats()
+	max_hp = def["hp"]
+	hp = max_hp
+	sprite = Sprite2D.new()
+	sprite.texture = load(def["tex"])
+	add_child(sprite)
+
+
+func reset_stats() -> void:
+	stats = {"might": 1.0, "cooldown": 1.0, "area": 1.0, "magnet": 1.0, "max_hp": 0.0, "speed": 1.0}
+
+
+func move_speed() -> float:
+	return BASE_SPEED * (1.0 + float(def["speed_bonus"])) * float(stats["speed"])
+
+
+func magnet_radius() -> float:
+	return BASE_MAGNET * float(stats["magnet"])
+
+
+## Max HP from passives; growing max HP also heals by the same amount.
+func refresh_max_hp() -> void:
+	var new_max := float(def["hp"]) + float(stats["max_hp"])
+	hp = minf(new_max, hp + maxf(0.0, new_max - max_hp))
+	max_hp = new_max
+
+
+func step(dt: float, move: Vector2) -> void:
+	position += move.limit_length(1.0) * move_speed() * dt
+	if absf(move.x) > 0.1:
+		facing = signf(move.x)
+	sprite.flip_h = facing < 0.0
+	_bob += dt * (10.0 if move.length_squared() > 0.01 else 2.0)
+	sprite.position.y = -roundf(absf(sin(_bob)) * 1.5)
+	invuln = maxf(0.0, invuln - dt)
+	sprite.modulate = Color(1.0, 0.35, 0.35) if invuln > HIT_INVULN * 0.6 else Color.WHITE
+
+
+## Returns true when the hit landed (not invulnerable).
+func hurt(amount: float) -> bool:
+	if invuln > 0.0 or amount <= 0.0:
+		return false
+	hp = maxf(0.0, hp - amount)
+	invuln = HIT_INVULN
+	return true
+
+
+func heal(amount: float) -> void:
+	hp = minf(max_hp, hp + maxf(0.0, amount))
+
+
+func is_dead() -> bool:
+	return hp <= 0.0

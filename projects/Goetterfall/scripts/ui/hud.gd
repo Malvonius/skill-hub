@@ -1,0 +1,153 @@
+class_name Hud
+extends CanvasLayer
+## Run HUD: XP bar, HP bar, timer, level, kills; the level-up choice (1 of 3) and the death screen.
+## Runs while the tree is paused so the choice can be made.
+
+signal picked(id: String)
+signal restart
+
+var choosing := false
+var _offers: Array[String] = []
+var _xp: ProgressBar
+var _hp: ProgressBar
+var _time: Label
+var _info: Label
+var _choice: PanelContainer
+var _buttons: Array[Button] = []
+var _end: PanelContainer
+var _end_label: Label
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var theme := Theme.new()
+	theme.default_font_size = 10
+	root.theme = theme
+	add_child(root)
+
+	_xp = _bar(Color(0.45, 0.75, 1.0))
+	_xp.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_xp.offset_bottom = 5
+	root.add_child(_xp)
+	_hp = _bar(Color(0.8, 0.15, 0.2))
+	_hp.position = Vector2(6, 10)
+	_hp.size = Vector2(90, 6)
+	root.add_child(_hp)
+	_time = Label.new()
+	_time.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_time.position.y = 8
+	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_time.add_theme_font_size_override("font_size", 14)
+	root.add_child(_time)
+	_info = Label.new()
+	_info.position = Vector2(6, 18)
+	root.add_child(_info)
+
+	_choice = _panel(root)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	_choice.add_child(box)
+	var title := Label.new()
+	title.text = "Die Nornen bieten dir an:"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	for k in 3:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(260, 38)
+		b.focus_mode = Control.FOCUS_ALL
+		b.pressed.connect(_choose.bind(k))
+		box.add_child(b)
+		_buttons.append(b)
+
+	_end = _panel(root)
+	var end_box := VBoxContainer.new()
+	_end.add_child(end_box)
+	_end_label = Label.new()
+	_end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_box.add_child(_end_label)
+	var again := Button.new()
+	again.text = "Erneut erheben (Enter)"
+	again.pressed.connect(func(): restart.emit())
+	end_box.add_child(again)
+
+
+func _bar(color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.05, 0.04, 0.07, 0.85)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", bg)
+	return bar
+
+
+func _panel(root: Control) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.04, 0.08, 0.94)
+	sb.border_color = Color(0.55, 0.42, 0.2)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(8)
+	p.add_theme_stylebox_override("panel", sb)
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	p.visible = false
+	root.add_child(p)
+	return p
+
+
+func refresh(time_s: float, level: int, xp: int, xp_need: int, hp: float, max_hp: float, kills: int) -> void:
+	_xp.max_value = xp_need
+	_xp.value = xp
+	_hp.max_value = max_hp
+	_hp.value = hp
+	_time.text = "%02d:%02d" % [int(time_s) / 60, int(time_s) % 60]
+	_info.text = "Stufe %d   Seelen geerntet: %d" % [level, kills]
+
+
+func show_offers(offers: Array[String], levels: Dictionary) -> void:
+	_offers = offers
+	choosing = true
+	for k in _buttons.size():
+		var b := _buttons[k]
+		b.visible = k < offers.size()
+		if b.visible:
+			var id := offers[k]
+			var next := int(levels.get(id, 0)) + 1
+			var tag := "NEU" if next == 1 else "Stufe %d" % next
+			b.text = "%d) %s  [%s]\n%s" % [k + 1, GameData.display_name(id), tag, GameData.describe(id, next)]
+	_choice.visible = true
+	_buttons[0].grab_focus()
+
+
+func hide_offers() -> void:
+	choosing = false
+	_choice.visible = false
+
+
+func show_end(won: bool, time_s: float, level: int, kills: int) -> void:
+	_end_label.text = "%s\n\nZeit %02d:%02d  ·  Stufe %d  ·  %d Seelen" % [
+		"Die Götter weichen. Du hast überlebt!" if won else "Du bist gefallen.", int(time_s) / 60, int(time_s) % 60, level, kills]
+	_end.visible = true
+
+
+func _choose(k: int) -> void:
+	if choosing and k < _offers.size():
+		picked.emit(_offers[k])
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if choosing and key.keycode >= KEY_1 and key.keycode <= KEY_3:
+		_choose(key.keycode - KEY_1)
+	elif _end.visible and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
+		restart.emit()

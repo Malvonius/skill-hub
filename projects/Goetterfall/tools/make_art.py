@@ -1,0 +1,167 @@
+"""Placeholder pixel art for Götterfall (dark fantasy, <=16 colours per sprite).
+
+Run: python3 tools/make_art.py  -> writes PNGs into art/.
+Real art (itch.io packs) replaces these files later under the same names.
+"""
+from pathlib import Path
+import random
+
+from PIL import Image
+
+OUT = Path(__file__).resolve().parent.parent / "art"
+
+PAL = {
+    ".": None,
+    "k": (20, 16, 24), "d": (58, 58, 74), "s": (110, 112, 132), "l": (170, 174, 190),
+    "c": (120, 28, 36), "C": (72, 16, 24), "f": (196, 150, 120), "g": (210, 168, 64),
+    "w": (226, 226, 236), "e": (120, 255, 170), "z": (92, 112, 82), "Z": (56, 70, 52),
+    "r": (74, 62, 52), "b": (206, 196, 172), "o": (66, 66, 78), "O": (42, 42, 52),
+    "y": (255, 70, 40), "p": (110, 190, 255), "P": (225, 245, 255), "t": (84, 96, 104),
+    "T": (52, 60, 68), "h": (112, 72, 42),
+}
+
+SPRITES = {
+    "sigrun": [  # valkyrie with spear, facing right
+        ".....kkkk.......",
+        "....kllllk.w....",
+        "...kslllslkww...",
+        "...kssssskw.....",
+        "...kfkfffk......",
+        "....kffffk......",
+        "...kcsssskk.....",
+        "..kccslllsk.ll..",
+        "..kccsssssklll..",
+        "..kcckdddkk.ll..",
+        "..kCcksssk..h...",
+        "..kCckssskh.....",
+        "..kCCkdkdkh.....",
+        "...kkkd.dk......",
+        "....kss.ssk.....",
+        "....kkk.kkk.....",
+    ],
+    "draugr": [
+        "................",
+        ".....kkkk.......",
+        "....kzzzzk......",
+        "....kzezek......",
+        "....kzzzzk......",
+        ".....kZZk.......",
+        "...kkrrrrkk.....",
+        "..kzkrrrrkzk....",
+        "..kzkrrrrk.zk...",
+        "..kz.krrrk..k...",
+        ".....krkrk......",
+        ".....krkrk......",
+        "....kzk.kzk.....",
+        "....kkk.kkk.....",
+        "................",
+        "................",
+    ],
+    "grabwolf": [
+        "................",
+        "................",
+        "................",
+        ".kk.............",
+        "kook.......kkk..",
+        "kooOkkkkkkkoook.",
+        ".kyoooooooooOok.",
+        "..koooooooooook.",
+        "...kOooooooOOk..",
+        "...kOkkkkkkOk...",
+        "...ko.....kok...",
+        "..kk......kk....",
+        "................",
+        "................",
+        "................",
+        "................",
+    ],
+    "troll": [  # drawn at 12x12, scaled x2
+        "...kkkkkk...",
+        "..kttttttk..",
+        ".kttyttyttk.",
+        ".kttttttttk.",
+        "kTkttbbttkTk",
+        "kTTkttttkTTk",
+        "kTttTTTTttTk",
+        ".kttTTTTttk.",
+        "..ktttttttk.",
+        "..kTTk.kTTk.",
+        "..kttk.kttk.",
+        "..kkkk.kkkk.",
+    ],
+    "soul": [
+        "..PP..",
+        ".PppP.",
+        "PppppP",
+        "PppppP",
+        ".PppP.",
+        "..PP..",
+    ],
+    "spear": [
+        "..........kk..",
+        "hhhhhhhhhhllPP",
+        "..........kk..",
+    ],
+    "axe": [
+        "...kkk...",
+        "..klllk..",
+        ".klllllk.",
+        ".kllhllk.",
+        "..kkhkk..",
+        "....h....",
+        "....h....",
+        "....h....",
+        "....k....",
+    ],
+    "skull": [
+        ".kbbbbk.",
+        "kbbbbbbk",
+        "kbebbebk",
+        "kbbbbbbk",
+        ".kbkbkb.",
+        "..kbbk..",
+    ],
+}
+SCALE = {"troll": 2}
+
+
+def sprite(name: str, rows: list[str]) -> None:
+    h, w = len(rows), len(rows[0])
+    assert all(len(r) == w for r in rows), name
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            col = PAL[ch]
+            if col:
+                img.putpixel((x, y), (*col, 255))
+    s = SCALE.get(name, 1)
+    if s > 1:
+        img = img.resize((w * s, h * s), Image.NEAREST)
+    img.save(OUT / f"{name}.png")
+
+
+def ground() -> None:
+    """32x32 seamless dark stone with cracks and moss."""
+    rnd = random.Random(7)
+    img = Image.new("RGBA", (32, 32))
+    base = [(24, 22, 30), (27, 25, 33), (22, 20, 27)]
+    for y in range(32):
+        for x in range(32):
+            img.putpixel((x, y), (*rnd.choice(base), 255))
+    for _ in range(5):  # cracks
+        x, y = rnd.randrange(32), rnd.randrange(32)
+        for _ in range(rnd.randint(3, 7)):
+            img.putpixel((x % 32, y % 32), (14, 12, 18, 255))
+            x += rnd.choice((-1, 0, 1))
+            y += 1
+    for _ in range(6):  # moss
+        img.putpixel((rnd.randrange(32), rnd.randrange(32)), (34, 44, 32, 255))
+    img.save(OUT / "ground.png")
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    for key, rows in SPRITES.items():
+        sprite(key, rows)
+    ground()
+    print("art written:", sorted(p.name for p in OUT.glob("*.png")))
