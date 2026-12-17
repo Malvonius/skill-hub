@@ -1,3 +1,4 @@
+class_name Arena
 extends Node2D
 ## One run in realm 1 (Niflheim): builds the dark world in code and drives player, horde,
 ## weapons, souls, boss and HUD. step(dt) is public so tests can simulate a run without rendering.
@@ -10,6 +11,9 @@ const DARKNESS := Color(0.3, 0.25, 0.38)
 const PROP_CHUNK := 256.0
 const PROP_REACH := 2  # chunks kept around the player in each direction
 const SHAKE_TIME := 0.15
+const CURSE_TINT := Color(0.42, 0.16, 0.2)
+const CHEST_CHANCE := 0.12  # per troll
+const COIN_CHANCE := 0.04  # per small enemy
 
 ## Tests set these before adding the arena: fixed seed, bot movement, first offer taken.
 var autopilot := false
@@ -27,10 +31,13 @@ var player: Player
 var horde: Horde
 var arsenal: Arsenal
 var souls: Souls
+var coins: Souls
+var gamble: Gamble
 var boss: Boss
 var fx: Fx
 var hud: Hud
 var _cam: Camera2D
+var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
 var _pending := 0
@@ -39,6 +46,8 @@ var _shake := 0.0
 var _props := {}  # chunk key -> Node2D
 var _prop_t := 0.0
 var _rune_tex: Texture2D
+var _shrine_tex: Texture2D
+var _chest_tex: Texture2D
 var _light_tex: GradientTexture2D
 
 
@@ -47,11 +56,13 @@ func _ready() -> void:
 		rng.seed = 1
 	else:
 		rng.randomize()
-	var dark := CanvasModulate.new()
-	dark.color = DARKNESS
-	add_child(dark)
+	_dark = CanvasModulate.new()
+	_dark.color = DARKNESS
+	add_child(_dark)
 	_light_tex = _make_light_texture()
 	_rune_tex = load("res://art/runestone.png")
+	_shrine_tex = load("res://art/shrine.png")
+	_chest_tex = load("res://art/chest.png")
 
 	_ground = Sprite2D.new()
 	_ground.texture = load("res://art/ground.png")
@@ -64,6 +75,12 @@ func _ready() -> void:
 	souls = Souls.new()
 	add_child(souls)
 	souls.setup()
+	coins = Souls.new()
+	add_child(coins)
+	coins.setup("res://art/coin.png", 300)
+	gamble = Gamble.new()
+	add_child(gamble)
+	gamble.setup(self)
 	horde = Horde.new()
 	add_child(horde)
 	horde.setup(HORDE_CAP)
@@ -150,6 +167,10 @@ func step(dt: float) -> void:
 	horde.render(player.position)
 	var gained := souls.step(dt, player.position, player.magnet_radius())
 	souls.render()
+	gamble.gold += coins.step(dt, player.position, player.magnet_radius())
+	coins.render()
+	gamble.step(dt)
+	_dark.color = DARKNESS.lerp(CURSE_TINT, 0.6) if gamble.curse_t > 0.0 else DARKNESS
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
 	_update_camera(dt)
@@ -172,11 +193,11 @@ func _spawn(dt: float) -> void:
 		if boss.spawn(player.position + Vector2(0, -200), 1.0):
 			hud.show_boss(GameData.ENEMIES[GameData.HEL]["name"])
 			_shake = 0.6
-	var rate := 1.0 + time * 0.03
+	var rate := (1.0 + time * 0.03) * gamble.spawn_mult()
 	if boss.active:
 		rate *= 0.3
 	_spawn_acc += dt * rate
-	var hp_mult := 1.0 + time / 240.0
+	var hp_mult := (1.0 + time / 240.0) * gamble.hp_mult()
 	while _spawn_acc >= 1.0:
 		_spawn_acc -= 1.0
 		if horde.n >= HORDE_CAP - BOSS_RESERVE:
@@ -242,26 +263,41 @@ func _update_props() -> void:
 			if _props.has(key):
 				continue
 			var h := hash(key)
-			var stone: Node2D = null
-			if h % 3 == 0:
-				var s := Sprite2D.new()
-				s.texture = _rune_tex
-				s.position = Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
-				s.z_index = -5
-				s.add_child(_make_light(Color(0.45, 0.65, 1.0), 0.7, 0.8))
-				add_child(s)
-				stone = s
-			_props[key] = stone
+			var at := Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
+			var prop: Node2D = null
+			if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
+				prop = _make_prop(_shrine_tex, at, Color(1.0, 0.3, 0.25), 0.9)
+				gamble.add_spot("shrine", at, prop, key)
+			elif h % 3 == 0:
+				prop = _make_prop(_rune_tex, at, Color(0.45, 0.65, 1.0), 0.7)
+			_props[key] = prop
 	for key in _props.keys():
 		if not keep.has(key):
+			gamble.remove_chunk(key)
 			if _props[key] != null:
 				_props[key].queue_free()
 			_props.erase(key)
 
 
+func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.position = at
+	s.z_index = -5
+	s.add_child(_make_light(light, light_scale, 0.8))
+	add_child(s)
+	return s
+
+
 func _on_enemy_died(k: int, at: Vector2) -> void:
 	kills += 1
 	souls.drop(at, int(GameData.ENEMIES[k]["xp"]))
+	if k == GameData.TROLL:
+		coins.drop(at + Vector2(4, 0), 5)
+		if rng.randf() < CHEST_CHANCE:
+			gamble.add_spot("chest", at, _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6))
+	elif rng.randf() < COIN_CHANCE:
+		coins.drop(at, 1)
 	fx.puff(at, Color(0.5, 0.8, 1.0))
 
 
@@ -271,13 +307,21 @@ func _on_boss_defeated(at: Vector2) -> void:
 	_finish(true)
 
 
+## Free level-up choices from gambling; queued like normal level-ups.
+## Also flushes level-ups that waited while a gambling dialog was open (count 0).
+func grant_levelups(count: int) -> void:
+	_pending += count
+	if _pending > 0 and not hud.choosing and not gamble.busy:
+		_offer()
+
+
 func _gain_xp(amount: float) -> void:
 	xp += amount
 	while xp >= GameData.xp_needed(level):
 		xp -= GameData.xp_needed(level)
 		level += 1
 		_pending += 1
-	if _pending > 0 and not hud.choosing:
+	if _pending > 0 and not hud.choosing and not gamble.busy:
 		_offer()
 
 
