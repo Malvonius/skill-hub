@@ -15,7 +15,7 @@ var hazards: Array[Vector3] = []  # x, y, radius
 var springs: Array[Vector3] = []  # healing pools: x, y, radius
 var _flames: Array[PointLight2D] = []
 var _t := 0.0
-var hazard: Dictionary = {}
+var hazard_defs: Array[Dictionary] = []  # per pool, parallel to hazards
 var landmarks: Array[Dictionary] = []  # {"kind", "pos", "node", "used"}
 var _cells := {}  # cell key -> PackedInt32Array of obstacle indices touching that cell (+PAD)
 var _glow_tex: GradientTexture2D
@@ -29,7 +29,6 @@ static func bounds() -> Rect2:
 func build(realm: int) -> void:
 	clear()
 	var def: Dictionary = GameData.REALMS[realm]["map"]
-	hazard = GameData.HAZARDS[def["hazard"]]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7919 * (realm + 1)
 	var kinds: Array = def["obstacles"]
@@ -51,6 +50,7 @@ func build(realm: int) -> void:
 	for i in 10:
 		var c := _free_point(rng, 120.0)
 		hazards.append(Vector3(c.x, c.y, rng.randf_range(40.0, 90.0)))
+		hazard_defs.append(GameData.HAZARDS[def["hazard2" if i % 3 == 2 else "hazard"]])  # every third pool is the realm's second hazard
 	for i in 3:
 		var c := _free_point(rng, 100.0)
 		springs.append(Vector3(c.x, c.y, 30.0))
@@ -67,6 +67,7 @@ func clear() -> void:
 		c.queue_free()
 	obstacles.clear()
 	hazards.clear()
+	hazard_defs.clear()
 	springs.clear()
 	_flames.clear()
 	landmarks.clear()
@@ -92,9 +93,10 @@ func blocked(p: Vector2, r: float) -> bool:
 
 ## The hazard pool under p, or an empty dictionary.
 func hazard_at(p: Vector2) -> Dictionary:
-	for h in hazards:
+	for i in hazards.size():
+		var h := hazards[i]
 		if p.distance_squared_to(Vector2(h.x, h.y)) < h.z * h.z:
-			return hazard
+			return hazard_defs[i]
 	return {}
 
 
@@ -179,7 +181,9 @@ static func _key_xy(cx: int, cy: int) -> int:
 
 
 func _build_visuals(edge_kind: String) -> void:
-	for h in hazards:
+	for hi in hazards.size():
+		var h := hazards[hi]
+		var hazard := hazard_defs[hi]
 		var c := Vector2(h.x, h.y)
 		var poly := Polygon2D.new()
 		var pts := PackedVector2Array()

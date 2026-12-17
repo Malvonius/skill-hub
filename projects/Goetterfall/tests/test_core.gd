@@ -141,6 +141,7 @@ func _test_stage_map() -> void:
 	_check(out.distance_to(Vector2(o.x, o.y)) >= o.z + 4.9, "obstacle pushes out")
 	var h := m.hazards[0]
 	_check(not m.hazard_at(Vector2(h.x, h.y)).is_empty(), "hazard found")
+	_check(m.hazard_at(Vector2(m.hazards[2].x, m.hazards[2].y)) == GameData.HAZARDS[GameData.REALMS[arena.realm]["map"]["hazard2"]], "second hazard placed")
 	var well: Dictionary = m.landmarks.filter(func(l: Dictionary) -> bool: return l["kind"] == "well")[0]
 	arena.player.hp = 10.0
 	arena.player.position = well["pos"]
