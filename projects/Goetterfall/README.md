@@ -34,3 +34,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - M5 (part 1): realms are data (`GameData.REALMS`). Realm 2 Aschewald von Járnviðr: Wolfsbrut, Aschetroll, boss Fenrirs Schatten (lunges, then a ring of bolts). After a god falls: go deeper or go home with the ash. Each god gives 60 ash and a memory.
 - M5 (part 2): realm 3 Gefrorenes Asgard: Einherjar-Hüllen, Totenraben, boss Odin, der Einäugige Hohle (fast Gungnir volleys, every 4th a spiral ring).
 - M5 (part 3): realm 4 Asphodeloswiese: Schatten, Harpyien, boss Persephone, die Welke (flower rings of fast and slow petals; thorn fans below 50 %).
+- M5 (part 4): realm 5 Ruinen des Olymp: Gorgonen-Statuen, Harpyien, Minotauren (elite), boss Ares, Zerbrochener Krieg (charges, then a wall of 7–9 spears).

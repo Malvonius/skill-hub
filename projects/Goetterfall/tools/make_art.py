@@ -298,7 +298,7 @@ SPRITES = {
         "kkkkkkkkkkkkkkkkkkkk",
     ],
 }
-SCALE = {"troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3}
+SCALE = {"troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
@@ -309,6 +309,9 @@ RECOLOR = {
     "schatten": ("draugr", {"z": "V", "Z": "k", "r": "V", "e": "w"}),
     "harpyie": ("raven", {"O": "a", "y": "g"}),
     "persephone": ("kassia", {"V": "Z", "v": "z", "m": "c", "u": "c", "g": "c"}),
+    "minotaur": ("troll", {"t": "h", "T": "r", "b": "l"}),
+    "gorgone": ("draugr", {"z": "s", "Z": "d", "r": "s"}),
+    "ares": ("ulf", {"a": "c", "d": "T", "r": "c", "s": "l"}),
     "odin": ("hel", {"V": "T", "v": "t", "n": "P", "b": "l", "c": "p", "e": "p"}),
 }
 for _name, (_base, _swap) in RECOLOR.items():

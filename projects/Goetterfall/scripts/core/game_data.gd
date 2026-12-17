@@ -46,6 +46,10 @@ const ENEMIES := [
 	{"name": "Schatten", "tex": "res://art/schatten.png", "hp": 40.0, "speed": 40.0, "dmg": 12.0, "xp": 2, "radius": 6.0},
 	{"name": "Harpyie", "tex": "res://art/harpyie.png", "hp": 28.0, "speed": 70.0, "dmg": 12.0, "xp": 2, "radius": 7.0},
 	{"name": "Persephone, die Welke", "tex": "res://art/persephone.png", "hp": 28000.0, "speed": 16.0, "dmg": 32.0, "xp": 120, "radius": 18.0},
+	# Realm 5: Olympus
+	{"name": "Minotaurus", "tex": "res://art/minotaur.png", "hp": 260.0, "speed": 40.0, "dmg": 26.0, "xp": 12, "radius": 11.0, "elite": true},
+	{"name": "Gorgonen-Statue", "tex": "res://art/gorgone.png", "hp": 110.0, "speed": 14.0, "dmg": 20.0, "xp": 4, "radius": 6.0},
+	{"name": "Ares, Zerbrochener Krieg", "tex": "res://art/ares.png", "hp": 34000.0, "speed": 26.0, "dmg": 36.0, "xp": 140, "radius": 18.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
@@ -61,6 +65,9 @@ const ODIN := 13
 const SHADE := 14
 const HARPY := 15
 const PERSEPHONE := 16
+const MINOTAUR := 17
+const GORGON := 18
+const ARES := 19
 
 ## Realms in run order. waves: [unlock seconds, enemy kind, weight]. pattern: boss attack style.
 const REALMS := [
@@ -83,6 +90,11 @@ const REALMS := [
 		"name": "Asphodeloswiese", "dark": Color(0.3, 0.32, 0.26), "ground": Color(0.85, 0.95, 0.8), "light": Color(0.85, 1.0, 0.7),
 		"waves": [[0.0, SHADE, 0.6], [45.0, HARPY, 0.3], [150.0, EINHERJAR, 0.1]],
 		"boss": PERSEPHONE, "summon": SHADE, "pattern": "bloom", "memory": "persephone",
+	},
+	{
+		"name": "Ruinen des Olymp", "dark": Color(0.36, 0.3, 0.26), "ground": Color(1.0, 0.92, 0.8), "light": Color(1.0, 0.85, 0.5),
+		"waves": [[0.0, GORGON, 0.5], [0.0, HARPY, 0.35], [60.0, MINOTAUR, 0.15]],
+		"boss": ARES, "summon": MINOTAUR, "pattern": "war", "memory": "ares",
 	},
 ]
 
@@ -137,6 +149,7 @@ const RUNE_BRANCHES: Array[String] = ["Kraft", "Glück", "Überleben"]
 ## A memory per defeated god, shown on the steles in the hub (story in small pieces).
 const MEMORIES := {
 	"persephone": "Persephone: »Sechs Kerne aß ich, sechs Monde blieb ich. Kronos aß die Jahreszeiten selbst. Seitdem blüht hier nur noch, was schon tot ist.«",
+	"ares": "Ares: »Ich war der Krieg, den niemand gewinnt. Kronos hat ihn gewonnen. Wer siegt, frisst – merk dir das, wenn du vor ihm stehst.«",
 	"odin": "Odin: »Ich gab ein Auge für Weisheit und Kronos nahm mir den Rest. Nur eines weiß ich noch: Die Nornen lügen nie – sie verschweigen.«",
 	"fenrir": "Fenrir: »Sie banden mich mit Lügen, dann fraß Kronos die Kette und mich. Ich jage noch immer – nur weiß ich nicht mehr, wen.«",
 	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",
