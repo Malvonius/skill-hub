@@ -6,6 +6,7 @@ const BASE_SPEED := 70.0
 const BASE_MAGNET := 55.0
 const HIT_INVULN := 0.5
 
+const AEGIS_COOLDOWN := 15.0
 var def: Dictionary = {}
 var _meta: Dictionary = {}
 var def_id := ""
@@ -13,6 +14,7 @@ var stats := {}
 var hp := 100.0
 var max_hp := 100.0
 var invuln := 0.0
+var aegis_t := -1.0  # Athene's Aegis: <0 not owned, 0 ready, >0 recharging
 var hits_taken := 0
 var facing := 1.0
 var aim := Vector2.RIGHT  # last move direction, for weapons fired "forward"
@@ -68,6 +70,8 @@ func step(dt: float, move: Vector2) -> void:
 	_bob += dt * (10.0 if move.length_squared() > 0.01 else 2.0)
 	sprite.position.y = -roundf(absf(sin(_bob)) * 1.5)
 	invuln = maxf(0.0, invuln - dt)
+	if aegis_t > 0.0:
+		aegis_t = maxf(0.0, aegis_t - dt)
 	if stats["regen"] > 0.0 and hp > 0.0:
 		heal(float(stats["regen"]) * dt)
 	sprite.modulate = Color(1.0, 0.35, 0.35) if invuln > HIT_INVULN * 0.6 else Color.WHITE
@@ -76,6 +80,10 @@ func step(dt: float, move: Vector2) -> void:
 ## Returns true when the hit landed (not invulnerable).
 func hurt(amount: float) -> bool:
 	if invuln > 0.0 or amount <= 0.0:
+		return false
+	if aegis_t == 0.0:
+		aegis_t = AEGIS_COOLDOWN
+		invuln = HIT_INVULN
 		return false
 	hp = maxf(0.0, hp - maxf(1.0, amount - float(stats["armor"])))
 	invuln = HIT_INVULN

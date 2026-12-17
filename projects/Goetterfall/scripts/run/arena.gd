@@ -49,6 +49,7 @@ var _ground: Sprite2D
 var _spawn_acc := 0.0
 var _pending := 0
 var _contact := PackedInt32Array()
+var _bursts := PackedVector2Array()
 var _shake := 0.0
 var _props := {}  # chunk key -> Node2D
 var _prop_t := 0.0
@@ -190,7 +191,7 @@ func step(dt: float) -> void:
 	horde.render(player.position)
 	var gained := souls.step(dt, player.position, player.magnet_radius())
 	souls.render()
-	gamble.gold += coins.step(dt, player.position, player.magnet_radius())
+	gamble.gold += coins.step(dt, player.position, player.magnet_radius()) * (2 if arsenal.blessings.has("goldrausch") else 1)
 	coins.render()
 	gamble.step(dt)
 	var dark: Color = GameData.REALMS[realm]["dark"]
@@ -204,6 +205,12 @@ func step(dt: float) -> void:
 		_update_props()
 	if gained > 0:
 		_gain_xp(gained * float(player.stats["growth"]))
+	_burst_souls()
+	if player.is_dead() and arsenal.blessings.get("valhall", 0) == 1:
+		arsenal.blessings["valhall"] = 0  # spent, and never offered again
+		player.hp = player.max_hp * 0.5
+		player.invuln = 2.0
+		hud.banner("Walhall ruft dich zurück!")
 	if player.is_dead():
 		_finish(false)
 	hud.refresh(time, level, int(xp), GameData.xp_needed(level), player.hp, player.max_hp, kills)
@@ -341,6 +348,10 @@ func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -
 
 func _on_enemy_died(k: int, at: Vector2) -> void:
 	kills += 1
+	if arsenal.blessings.has("blutdurst") and kills % 20 == 0:
+		player.heal(4.0)
+	if arsenal.blessings.has("seelenbrand") and _bursts.size() < 64 and rng.randf() < 0.15:
+		_bursts.append(at)  # exploded next frame: hitting inside this signal would recurse
 	souls.drop(at, int(GameData.ENEMIES[k]["xp"]))
 	if GameData.ENEMIES[k].get("elite", false):
 		coins.drop(at + Vector2(4, 0), 5)
@@ -450,6 +461,16 @@ func _gain_xp(amount: float) -> void:
 		_offer()
 
 
+## Seelenbrand: queued death bursts hurt enemies around them.
+func _burst_souls() -> void:
+	var pending := _bursts
+	_bursts = PackedVector2Array()
+	for at in pending:
+		for e in horde.query(at, 28.0, _contact):
+			horde.hit(e, 15.0 * float(player.stats["might"]) * (1.0 + realm), Vector2.ZERO)
+		fx.ring(at, 28.0, Color(0.5, 0.9, 1.0))
+
+
 func _offer() -> void:
 	var offers := arsenal.roll_offers(3)
 	if autopilot:
@@ -469,6 +490,8 @@ func _bot_pick(offers: Array[String]) -> String:
 			score = 3 if arsenal.weapons.has(id) else (2 if arsenal.weapons.size() < 3 else 0)
 		elif GameData.is_passive(id):
 			score = 1
+		elif GameData.is_blessing(id):
+			score = 2
 		if score > best_score:
 			best_score = score
 			best = id

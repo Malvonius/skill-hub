@@ -150,7 +150,7 @@ func open_shrine(spot: Dictionary) -> void:
 			levels = 1
 			result = "Segen: eine Gabe."
 		Fortune.Slot.CURSE:
-			curse_t = Fortune.CURSE_TIME
+			curse_t = _curse_time()
 			result = "FLUCH! Die Toten erwachen in Scharen."
 		Fortune.Slot.REFUND:
 			gold += REFUND_GOLD
@@ -176,9 +176,11 @@ func open_chest(spot: Dictionary) -> void:
 	var n := Fortune.chest(arena.rng, doubled)
 	var result := ""
 	if n < 0:
-		curse_t = Fortune.CURSE_TIME
+		curse_t = _curse_time()
 		result = "FLUCH! Die Truhe beißt zurück."
 	else:
+		if arena.arsenal.blessings.has("midas"):
+			n += 1
 		result = "%d Gaben:\n%s" % [n, ", ".join(gift(n))]
 		var evo := arena.arsenal.ready_evolution()
 		if evo != "":
@@ -231,9 +233,13 @@ func _step_bet(dt: float) -> void:
 		_say("Wette gewonnen! +%d Gaben, +%d Gold" % [BET_GIFTS, BET_GOLD])
 		bet = {}
 	elif lost:
-		curse_t = Fortune.CURSE_TIME
+		curse_t = _curse_time()
 		_say("Wette verloren. Fluch!")
 		bet = {}
+
+
+func _curse_time() -> float:
+	return Fortune.CURSE_TIME * (0.5 if arena.arsenal.blessings.has("fluchbrecher") else 1.0)
 
 
 func _say(text: String) -> void:
