@@ -33,3 +33,4 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - M4: walkable hub (Halle der Gefallenen) with rune tree (12 nodes, 3 branches, god ash), memory stele, grave and gate. Save file `user://save.json`. Fallen hero: your last dead hero returns at its death minute with its build; beat it for its first weapon and half its ash.
 - M5 (part 1): realms are data (`GameData.REALMS`). Realm 2 Aschewald von Járnviðr: Wolfsbrut, Aschetroll, boss Fenrirs Schatten (lunges, then a ring of bolts). After a god falls: go deeper or go home with the ash. Each god gives 60 ash and a memory.
 - M5 (part 2): realm 3 Gefrorenes Asgard: Einherjar-Hüllen, Totenraben, boss Odin, der Einäugige Hohle (fast Gungnir volleys, every 4th a spiral ring).
+- M5 (part 3): realm 4 Asphodeloswiese: Schatten, Harpyien, boss Persephone, die Welke (flower rings of fast and slow petals; thorn fans below 50 %).

@@ -18,7 +18,7 @@ var hp_frac := 1.0
 var active := false
 var fallen := false
 var fan := 3  # bolts per aimed volley (fallen hero)
-var pattern := "rings"  # "rings" (Hel), "dash" (Fenrir) or "spear" (Odin)
+var pattern := "rings"  # "rings" (Hel), "dash" (Fenrir), "spear" (Odin) or "bloom" (Persephone)
 var summon_kind := GameData.DRAUGR
 var _dash_t := 0.0
 var _volleys := 0
@@ -83,6 +83,8 @@ func step(dt: float) -> void:
 		_step_dash(dt, enraged)
 	elif pattern == "spear":
 		_step_spear(enraged)
+	elif pattern == "bloom":
+		_step_bloom(enraged)
 	elif _ring_t <= 0.0:
 		_ring_t = 1.8 if enraged else 3.0
 		_ring(_horde.pos[_index], 24 if enraged else 16)
@@ -151,6 +153,24 @@ func _step_spear(enraged: bool) -> void:
 		_ring(_horde.pos[_index], 28 if enraged else 20)
 	else:
 		_aimed(_horde.pos[_index], 3 if enraged else 1, 3.0)
+
+
+## Persephone: a flower of bolts, petals alternating fast and slow so two rings open up;
+## below half HP she also throws a fan of thorns at the player.
+func _step_bloom(enraged: bool) -> void:
+	if _ring_t > 0.0:
+		return
+	_ring_t = 3.0
+	_volleys += 1
+	var at := _horde.pos[_index]
+	for k in 12:
+		if _bolt_pos.size() >= BOLT_CAP:
+			break
+		_bolt_pos.append(at)
+		_bolt_vel.append(Vector2.from_angle(_volleys * 0.26 + TAU * k / 12.0) * BOLT_SPEED * (1.6 if k % 2 == 0 else 0.8))
+		_bolt_life.append(BOLT_LIFE)
+	if enraged:
+		_aimed(at, 5)
 
 
 func _aimed(at: Vector2, count: int, speed_mult: float = 1.4) -> void:

@@ -158,7 +158,18 @@ func _test_boss() -> void:
 	_check(arena.boss._volleys >= 4, "Odin throws volleys and spirals")
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
-	_check(arena.over and arena.won and arena.gods_beaten == 3, "last god ends the run in victory")
+	_check(not arena.over and arena.realm == 3, "killing Odin leads to realm 4")
+	arena.realm_time = arena.REALM_TIME
+	arena.step(1.0 / 60.0)
+	_check(arena.boss.active and arena.boss.kind == GameData.PERSEPHONE, "Persephone rises in realm 4")
+	for k in 60 * 7:
+		arena.player.invuln = 0.0
+		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.step(1.0 / 60.0)
+	_check(arena.boss._volleys >= 2, "Persephone blooms")
+	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
+	arena.step(1.0 / 60.0)
+	_check(arena.over and arena.won and arena.gods_beaten == 4, "last god ends the run in victory")
 	arena.queue_free()
 	await process_frame
 
