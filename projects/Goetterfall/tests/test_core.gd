@@ -25,6 +25,7 @@ func _initialize() -> void:
 	_test_hero_locks()
 	await _test_loadout()
 	await _test_stage_map()
+	await _test_events()
 	_test_save()
 	await _test_fallen()
 	await _test_hub()
@@ -145,6 +146,32 @@ func _test_stage_map() -> void:
 	again.build(arena.realm)
 	_check(again.obstacles == m.obstacles, "map is the same on every peer")
 	again.free()
+	arena.queue_free()
+	await process_frame
+
+
+func _test_events() -> void:
+	var arena: Arena = await _new_arena("sigrun")
+	var h := arena.horde
+	h.spawn(0, arena.player.position + Vector2(100, 0), 1.0)
+	h.spawn(0, arena.player.position + Vector2(130, 0), 1.0)
+	var base := h.hp[0]
+	h.make_champion(0)
+	_check(h.hp[0] == base * Horde.CHAMP_HP and h.champions().size() == 1, "champion made")
+	_check(h._aura_mult(h.pos[1], h.champions()) == Horde.AURA_SPEED, "aura speeds neighbours")
+	var chests := arena.gamble.spot_count("chest")
+	h.hit(0, 1e6, Vector2.ZERO)
+	h.compact()
+	_check(h.champions().is_empty() and arena.gamble.spot_count("chest") > chests, "champion drops chest")
+	var before := h.n
+	arena._horde_wave(1.0)
+	_check(h.n - before == Arena.WAVE_SIZE, "horde wave spawns ring")
+	arena.circle = {"at": arena.player.position, "hold": 0.0, "t": 0.0}
+	for i in 110:
+		if arena.circle.is_empty():
+			break
+		arena._step_circle(0.1)
+	_check(arena.circle.is_empty() and arena.gamble.spot_count("chest") > chests + 1, "cursed circle breaks")
 	arena.queue_free()
 	await process_frame
 

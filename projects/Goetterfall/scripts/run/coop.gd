@@ -404,6 +404,8 @@ func _event(kind: String, args: Array) -> void:
 			_show_prompt(args)
 		"hide_prompt":
 			arena.hud.hide_prompt()
+		"banner":
+			arena.hud.banner(str(args[0]))
 		"offers":
 			_show_offers(args)
 		"finish":

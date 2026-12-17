@@ -5,11 +5,17 @@ extends Node2D
 ## Dead enemies keep hp <= 0 until compact() at the end of the frame, so indices stay valid while weapons hit.
 
 signal died(kind: int, at: Vector2)
+signal champion_died(at: Vector2)
 
 const CELL := 32.0
 const KNOCKBACK_DECAY := 8.0
 const SEPARATION := 9.0
 const MAX_RADIUS := 18.0  # largest enemy hit circle (Hel); query reach depends on it
+const CHAMP_HP := 8.0
+const CHAMP_DMG := 1.5
+const CHAMP_SCALE := 1.5
+const AURA_RADIUS := 70.0
+const AURA_SPEED := 1.35  # neighbours of a champion run this much faster
 
 var fx: Fx  # damage numbers and sparks; null in bare tests
 var map: StageMap  # obstacles and walls of the stage; null in tests without an arena
@@ -24,6 +30,7 @@ var radius := PackedFloat32Array()
 var kind := PackedInt32Array()
 var uid := PackedInt32Array()
 var flash := PackedFloat32Array()
+var champ := PackedByteArray()  # 1: champion elite, bigger and tougher, speeds up its neighbours
 
 var _next := PackedInt32Array()
 var _head := {}
@@ -42,6 +49,7 @@ func setup(cap: int) -> void:
 	dmg.resize(cap)
 	radius.resize(cap)
 	flash.resize(cap)
+	champ.resize(cap)
 	kind.resize(cap)
 	uid.resize(cap)
 	_next.resize(cap)
@@ -67,6 +75,7 @@ func spawn(k: int, at: Vector2, hp_mult: float) -> bool:
 	_uid_counter += 1
 	uid[n] = _uid_counter
 	flash[n] = 0.0
+	champ[n] = 0
 	n += 1
 	return true
 
@@ -76,13 +85,14 @@ func spawn(k: int, at: Vector2, hp_mult: float) -> bool:
 func step(dt: float, targets: PackedVector2Array) -> void:
 	var decay := maxf(0.0, 1.0 - KNOCKBACK_DECAY * dt)
 	var many := targets.size() > 1
+	var auras := champions()
 	for i in n:
 		var p := pos[i]
 		var to := (_nearest_target(p, targets) if many else targets[0]) - p
 		var d := to.length()
 		var v := push[i]
 		if d > 1.0:
-			v += to * (speed[i] / d)
+			v += to * (speed[i] * _aura_mult(p, auras) / d)
 		pos[i] = p + v * dt if map == null else map.resolve(p + v * dt, minf(radius[i], StageMap.PAD))
 		push[i] = push[i] * decay
 		if flash[i] > 0.0:
@@ -162,9 +172,36 @@ func hit(i: int, amount: float, knock: Vector2) -> bool:
 	flash[i] = 1.0
 	push[i] += knock
 	if hp[i] <= 0.0:
+		if champ[i] == 1:
+			champion_died.emit(pos[i])
 		died.emit(kind[i], pos[i])
 		return true
 	return false
+
+
+## Turns enemy i into a champion: many times the life, harder hits, drawn bigger.
+func make_champion(i: int) -> void:
+	if i < 0 or i >= n or champ[i] == 1:
+		return
+	champ[i] = 1
+	hp[i] *= CHAMP_HP
+	dmg[i] *= CHAMP_DMG
+
+
+## Indices of living champions.
+func champions() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in n:
+		if champ[i] == 1:
+			out.append(i)
+	return out
+
+
+func _aura_mult(p: Vector2, auras: PackedInt32Array) -> float:
+	for c in auras:
+		if p.distance_squared_to(pos[c]) < AURA_RADIUS * AURA_RADIUS:
+			return AURA_SPEED
+	return 1.0
 
 
 ## Swap-removes the dead. Call once per frame after all weapons ran.
@@ -182,6 +219,7 @@ func compact() -> void:
 			kind[i] = kind[n]
 			uid[i] = uid[n]
 			flash[i] = flash[n]
+			champ[i] = champ[n]
 		else:
 			i += 1
 
@@ -204,7 +242,7 @@ func render(targets: PackedVector2Array) -> void:
 		var k := kind[i]
 		var slot := _pool_fill[k]
 		var tx := (_nearest_target(pos[i], targets) if many else targets[0]).x
-		_pools[k].put(slot, pos[i].round(), 0.0, tx < pos[i].x, flash[i])
+		_pools[k].put(slot, pos[i].round(), 0.0, tx < pos[i].x, flash[i], CHAMP_SCALE if champ[i] == 1 else 1.0)
 		_pool_fill[k] = slot + 1
 	for k in _pools.size():
 		_pools[k].finish(_pool_fill[k])

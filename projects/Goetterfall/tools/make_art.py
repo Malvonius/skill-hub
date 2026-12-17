@@ -442,7 +442,7 @@ SPRITES.update({  # ground decals, tinted per realm in game
         ".bkb..bkb.",
     ],
 })
-SCALE = {"ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
+SCALE = {"frostriese": 2, "zyklop": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
@@ -468,6 +468,12 @@ RECOLOR = {
     "furie": ("raven", {"O": "c", "y": "g"}),
     "kronos": ("hel", {"V": "k", "v": "O", "n": "g", "b": "g", "c": "y", "e": "y"}),
     "odin": ("hel", {"V": "T", "v": "t", "n": "P", "b": "l", "c": "p", "e": "p"}),
+    "moorgeist": ("schatten", {"V": "z", "k": "Z", "w": "e"}),
+    "glutwolf": ("grabwolf", {"o": "y", "O": "a"}),
+    "frostriese": ("troll", {"t": "p", "T": "u", "y": "P"}),
+    "seelenfresser": ("raven", {"O": "v", "y": "m"}),
+    "zyklop": ("troll", {"t": "b", "T": "s", "y": "c"}),
+    "lavageist": ("schatten", {"V": "y", "k": "c", "w": "g"}),
 }
 for _name, (_base, _swap) in RECOLOR.items():
     SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
