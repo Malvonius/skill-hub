@@ -249,6 +249,7 @@ func show_end(won: bool, time_s: float, level: int, kills: int, ash: int = 0, ti
 		title, int(time_s) / 60, int(time_s) % 60, level, kills,
 		ash, "" if won else "\nDein Schatten wird im nächsten Lauf auf dich warten."]
 	_end.visible = true
+	(_end_label.get_parent().get_child(1) as Button).grab_focus()  # gamepad: A goes on
 
 
 ## Generic gambling dialog; emits answered(i). Empty options = body only (animation frames).

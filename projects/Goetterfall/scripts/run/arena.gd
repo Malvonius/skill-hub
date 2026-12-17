@@ -44,6 +44,15 @@ const CIRCLE_RADIUS := 70.0
 const CIRCLE_HOLD := 10.0  # seconds inside to break the curse
 const CIRCLE_TIME := 40.0
 const GOLD := Color(1.0, 0.8, 0.3)
+## First run only: [realm second, hint]. %s are filled with the bound keys.
+const TUTORIAL := [
+	[4.0, "Bewege dich mit %s%s%s%s oder dem Stick"],
+	[10.0, "Deine Waffen feuern von selbst – weiche der Horde aus"],
+	[17.0, "Sammle blaue Seelen: jede Stufe bringt eine neue Gabe"],
+	[25.0, "Lauf zu Truhen und Schreinen – Glück oder Fluch, wähle mit 1–3 / %s"],
+	[33.0, "Gift, Lava und Eis schaden dir – Altäre und Brunnen helfen"],
+	[42.0, "Nach 8 Minuten erhebt sich der Gott des Reiches"],
+]
 const CURSE := Color(0.8, 0.2, 0.9)
 
 ## Tests set these before adding the arena: fixed seed, bot movement, first offer taken.
@@ -102,6 +111,7 @@ var _spawn_acc := 0.0
 var _event_t := EVENT_EVERY
 var _event_n := 0
 var _aura_t := 0.0
+var _tut_i := 0
 var circle := {}  # cursed circle event: at, hold (0..1), t; empty when none
 var _pending := PackedInt32Array([0])  # level-ups waiting, per hero
 var _choosing := PackedByteArray([0])  # hero has an open level-up choice
@@ -353,6 +363,7 @@ func step(dt: float) -> void:
 	coins.render()
 	gamble.step(dt)
 	_check_landmarks()
+	_tutorial()
 	tint_realm()
 	follow(dt)
 	if gained:
@@ -522,6 +533,21 @@ func _step_circle(dt: float) -> void:
 	elif float(circle["t"]) >= CIRCLE_TIME:
 		circle = {}
 		_banner_all("Der Kreis erlischt")
+
+
+func _tutorial() -> void:
+	if autopilot or Save.tutorial_seen or stage > 0 or _tut_i >= TUTORIAL.size() or realm_time < float(TUTORIAL[_tut_i][0]):
+		return
+	var text: String = TUTORIAL[_tut_i][1]
+	if _tut_i == 0:
+		text = text % ["/".join(["move_up", "move_left", "move_down", "move_right"].map(PlayerInput.key_name)), "", "", ""]
+	elif _tut_i == 3:
+		text = text % PlayerInput.key_name("use")
+	hud.banner(text)
+	_tut_i += 1
+	if _tut_i == TUTORIAL.size():
+		Save.tutorial_seen = true
+		Save.save_game()
 
 
 func _banner_all(text: String) -> void:
@@ -1093,8 +1119,7 @@ func _finish(victory: bool) -> void:
 
 ## Esc pauses the run with the options menu, unless a choice or dialog is already open.
 func _unhandled_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
+	if not event.is_action_pressed("menu"):
 		return
 	if started and not over and not hud.choosing and not gamble.busy and not get_tree().paused and not options.is_open():
 		if coop == null:  # online the world does not stop for one player

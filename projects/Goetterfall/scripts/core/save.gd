@@ -14,6 +14,8 @@ static var options := DEFAULT_OPTIONS.duplicate()
 static var run := {}  # autosave of the run at its last realm entry, or empty
 static var loadout := {}  # hero -> {"weapon": 0|1, "skin": int}
 static var hero_stats := {}  # hero -> {stat: int} for GameData.HERO_STATS; skins and achievements
+static var keys := {}  # action -> physical keycode, see PlayerInput.ACTIONS
+static var tutorial_seen := false
 static var next_character := ""  # hub -> run hand-over, not saved
 static var resume := false  # hub -> run: continue `run` instead of a new one
 
@@ -26,6 +28,8 @@ static func reset() -> void:
 	run = {}
 	loadout = {}
 	hero_stats = {}
+	keys = {}
+	tutorial_seen = false
 	options = DEFAULT_OPTIONS.duplicate()
 
 
@@ -53,6 +57,12 @@ static func load_game() -> void:
 		for k: String in DEFAULT_OPTIONS:
 			if o.has(k) and typeof(o[k]) == typeof(DEFAULT_OPTIONS[k]):
 				options[k] = clampf(o[k], 0.0, 1.0) if o[k] is float else o[k]
+	var kb: Variant = data.get("keys", {})
+	if typeof(kb) == TYPE_DICTIONARY:
+		for a: String in PlayerInput.ACTIONS:
+			if kb.has(a) and int(kb[a]) > 0:
+				keys[a] = int(kb[a])
+	tutorial_seen = bool(data.get("tutorial_seen", false))
 	var lo: Variant = data.get("loadout", {})
 	var hs: Variant = data.get("hero_stats", {})
 	for id: String in GameData.CHARACTERS:
@@ -74,11 +84,12 @@ static func save_game() -> void:
 		push_error("Save: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return
 	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run, "options": options,
-		"loadout": loadout, "hero_stats": hero_stats}))
+		"loadout": loadout, "hero_stats": hero_stats, "keys": keys, "tutorial_seen": tutorial_seen}))
 
 
 ## Pushes options to the engine: "Music"/"SFX" bus volumes and the window mode.
 static func apply_options() -> void:
+	PlayerInput.setup()
 	for bus: String in ["Music", "SFX"]:
 		var i := AudioServer.get_bus_index(bus)
 		if i < 0:
