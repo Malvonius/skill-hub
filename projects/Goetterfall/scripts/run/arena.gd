@@ -34,6 +34,17 @@ const SHAKE_TIME := 0.15
 const CURSE_TINT := Color(0.42, 0.16, 0.2)
 const CHEST_CHANCE := 0.12  # per troll
 const COIN_CHANCE := 0.04  # per small enemy
+const CHAMP_CHANCE := 0.006  # per spawn after CHAMP_AFTER seconds
+const CHAMP_AFTER := 60.0
+const CHAMP_MAX := 3
+const EVENT_EVERY := 75.0
+const WAVE_SIZE := 36
+const WAVE_RING := 260.0
+const CIRCLE_RADIUS := 70.0
+const CIRCLE_HOLD := 10.0  # seconds inside to break the curse
+const CIRCLE_TIME := 40.0
+const GOLD := Color(1.0, 0.8, 0.3)
+const CURSE := Color(0.8, 0.2, 0.9)
 
 ## Tests set these before adding the arena: fixed seed, bot movement, first offer taken.
 var autopilot := false
@@ -87,6 +98,10 @@ var _fog: ColorRect
 var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
+var _event_t := EVENT_EVERY
+var _event_n := 0
+var _aura_t := 0.0
+var circle := {}  # cursed circle event: at, hold (0..1), t; empty when none
 var _pending := PackedInt32Array([0])  # level-ups waiting, per hero
 var _choosing := PackedByteArray([0])  # hero has an open level-up choice
 var _offers: Array = [[]]  # last offers per hero, a pick must be one of them
@@ -161,6 +176,7 @@ func _ready() -> void:
 	add_child(horde)
 	horde.setup(HORDE_CAP)
 	horde.died.connect(_on_enemy_died)
+	horde.champion_died.connect(_on_champion_died)
 	var heroes := 1 if coop == null else coop.peers.size()
 	for i in heroes:
 		var p := Player.new()
@@ -437,7 +453,88 @@ func _spawn(dt: float) -> void:
 				if roll < 0.0:
 					k = w[1]
 					break
-		horde.spawn(k, map.resolve(_anchor() + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, 8.0), hp_mult)
+		if horde.spawn(k, map.resolve(_anchor() + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, 8.0), hp_mult) \
+				and realm_time > CHAMP_AFTER and rng.randf() < CHAMP_CHANCE and horde.champions().size() < CHAMP_MAX:
+			horde.make_champion(horde.n - 1)
+	_events(dt, hp_mult)
+
+
+## Arena events between the waves: a sudden ring of enemies or a cursed circle to hold.
+func _events(dt: float, hp_mult: float) -> void:
+	_aura_t -= dt
+	if _aura_t <= 0.0:
+		_aura_t = 1.0
+		for c in horde.champions():
+			fx.ring(horde.pos[c], Horde.AURA_RADIUS, GOLD)
+	if not circle.is_empty():
+		_step_circle(dt)
+	if boss.active or realm_time >= REALM_TIME - 30.0:
+		return
+	_event_t -= dt
+	if _event_t > 0.0:
+		return
+	_event_t = EVENT_EVERY
+	_event_n += 1
+	if _event_n % 2 == 1:
+		_horde_wave(hp_mult)
+	elif circle.is_empty():
+		circle = {"at": map.resolve(_anchor() + Vector2.from_angle(rng.randf() * TAU) * 160.0, CIRCLE_RADIUS * 0.5), "hold": 0.0, "t": 0.0}
+		_banner_all("Verfluchter Kreis! Halte stand darin")
+
+
+func _horde_wave(hp_mult: float) -> void:
+	var waves: Array = GameData.REALMS[realm]["waves"]
+	var center := _anchor()
+	for j in WAVE_SIZE:
+		if horde.n >= HORDE_CAP - BOSS_RESERVE:
+			break
+		var w: Array = waves[j % waves.size()]
+		var k: int = w[1] if realm_time >= float(w[0]) else waves[0][1]
+		horde.spawn(k, map.resolve(center + Vector2.from_angle(TAU * j / WAVE_SIZE) * WAVE_RING, 8.0), hp_mult)
+	_shake = 0.3
+	sound.play("roar", 0.0)
+	_banner_all("Hordenwelle!")
+
+
+## Progress grows while a hero stands inside and slowly fades outside. Holding it draws more enemies.
+func _step_circle(dt: float) -> void:
+	var at: Vector2 = circle["at"]
+	var inside := false
+	for p in players:
+		if not p.is_dead() and p.position.distance_squared_to(at) < CIRCLE_RADIUS * CIRCLE_RADIUS:
+			inside = true
+	circle["t"] = float(circle["t"]) + dt
+	circle["hold"] = clampf(float(circle["hold"]) + (dt / CIRCLE_HOLD if inside else -dt * 0.03), 0.0, 1.0)
+	if inside:
+		_spawn_acc += dt * 2.0
+	var hold: float = circle["hold"]
+	if fmod(float(circle["t"]), 0.5) < dt:
+		fx.ring(at, CIRCLE_RADIUS, CURSE)
+		if hold > 0.0:
+			fx.ring(at, CIRCLE_RADIUS * hold, GOLD)
+	if hold >= 1.0:
+		circle = {}
+		gamble.add_spot("chest", at, make_spot(true, at))
+		coins.drop(at, 8)
+		fx.puff(at, GOLD)
+		_banner_all("Der Fluch ist gebrochen!")
+	elif float(circle["t"]) >= CIRCLE_TIME:
+		circle = {}
+		_banner_all("Der Kreis erlischt")
+
+
+func _banner_all(text: String) -> void:
+	hud.banner(text)
+	if coop != null and coop.is_host:
+		coop.event_all("banner", [text])
+
+
+func _on_champion_died(at: Vector2) -> void:
+	coins.drop(at + Vector2(-4, 0), 10)
+	gamble.add_spot("chest", at, make_spot(true, at))
+	fx.ring(at, 40.0, GOLD)
+	_shake = 0.3
+	_banner_all("Champion besiegt!")
 
 
 ## Test bot: a fair stand-in for a player. Pushed away from close enemies and boss bolts,
@@ -680,6 +777,8 @@ func enter_realm(index: int) -> void:
 	visited.append(index)
 	realm_time = 0.0
 	_spawn_acc = 0.0
+	_event_t = EVENT_EVERY
+	circle = {}
 	horde.n = 0
 	boss.reset()
 	fallen.reset()
