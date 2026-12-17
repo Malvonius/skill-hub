@@ -190,18 +190,18 @@ func _ready() -> void:
 
 ## Builds the chosen hero (co-op: every hero of the roster); the run clock starts now.
 func start(character_id: String) -> void:
-	var meta := Save.rune_bonus()
 	for i in players.size():
 		var p := players[i]
 		var hero := character_id if coop == null else coop.hero(i)
-		p.setup(GameData.CHARACTERS[hero], meta if coop == null else coop.meta(i))
+		var meta := Save.hero_meta(hero) if coop == null else coop.meta(i)
 		p.def_id = hero
+		p.setup(GameData.CHARACTERS[hero], meta)
 		p.position = Vector2(i * 24 - (players.size() - 1) * 12, 0)
 		arsenals[i].setup(p, horde, fx, rng)
-		arsenals[i].apply(p.def["weapon"])
+		arsenals[i].apply(GameData.start_weapon(hero, int(meta.get("weapon_pick", 0))))
 		p.add_child(_make_light(Color(1.0, 0.86, 0.66), 2.4, 1.1))
 	for i in players.size():
-		gamble.golds[i] = int((meta if coop == null else coop.meta(i)).get("gold", 0.0))
+		gamble.golds[i] = int((Save.hero_meta(character_id) if coop == null else coop.meta(i)).get("gold", 0.0))
 	boss.setup(horde, players, rng)
 	fallen.setup(horde, players, rng)
 	if coop == null or coop.is_host:
@@ -665,6 +665,8 @@ func restore(d: Dictionary) -> void:
 		if arsenal.weapons.has(str(id)):
 			arsenal.evolved[str(id)] = true
 	level = int(d.get("level", 1))
+	player.level = level
+	arsenal.recompute_stats()
 	xp = float(d.get("xp", 0.0))
 	time = float(d.get("time", 0.0))
 	kills = int(d.get("kills", 0))
@@ -705,6 +707,8 @@ func _gain_xp(slot: int, amount: float) -> void:
 		xps[slot] -= GameData.xp_needed(levels[slot])
 		levels[slot] += 1
 		_pending[slot] += 1
+		players[slot].level = levels[slot]
+		arsenals[slot].recompute_stats()
 	_flush_offers()
 
 
@@ -830,6 +834,7 @@ func _finish(victory: bool) -> void:
 	ash_earned = Save.ash_for_run(kills, level, gods_beaten) + _ash_bonus
 	Save.ash += ash_earned
 	Save.run = {}
+	Save.record_run(player.def_id, kills, victory)
 	if not victory:
 		Save.fallen = {"character": player.def_id, "weapons": arsenal.weapons.duplicate(),
 			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}

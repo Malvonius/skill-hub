@@ -6,41 +6,81 @@ class_name GameData
 ## Art is drawn at 2x detail and shown at half size, so world sizes stay in old pixels.
 const ART_SCALE := 0.5
 
+## weapon / alt: the two start weapons (picked in the hub's hero hall). grow: [stat, per level, cap],
+## the hero's passive that grows with every level. bonus: innate stat spread.
 const CHARACTERS := {
 	"sigrun": {
-		"name": "Walküre Sigrun", "tex": "res://art/sigrun.png", "hp": 100.0, "weapon": "speer",
-		"bonus": {"speed": 0.10}, "perk": "+10 % Tempo",
+		"name": "Walküre Sigrun", "tex": "res://art/sigrun.png", "hp": 100.0, "weapon": "speer", "alt": "raben",
+		"bonus": {"speed": 0.10, "luck": 0.05, "armor": 0.5}, "grow": ["speed", 0.01, 0.25],
+		"perk": "+10 % Tempo, +5 % Glück, +0,5 Rüstung · Flügelschlag: +1 % Tempo je Stufe",
 	},
 	"ulf": {
-		"name": "Berserker Ulf", "tex": "res://art/ulf.png", "hp": 140.0, "weapon": "axt",
-		"bonus": {"might": 0.10, "speed": -0.05}, "perk": "+40 Leben, +10 % Schaden, langsamer",
+		"name": "Berserker Ulf", "tex": "res://art/ulf.png", "hp": 140.0, "weapon": "axt", "alt": "hammer",
+		"bonus": {"might": 0.10, "speed": -0.05, "armor": 1.0, "thorns": 2.0}, "grow": ["might", 0.015, 0.4],
+		"perk": "+10 % Schaden, +1 Rüstung, Dornen, langsamer · Raserei: +1,5 % Schaden je Stufe",
 	},
 	"kassia": {
-		"name": "Seherin Kassia", "tex": "res://art/kassia.png", "hp": 80.0, "weapon": "blitz",
-		"bonus": {"cooldown": -0.10, "area": 0.10}, "perk": "-10 % Abklingzeit, +10 % Fläche",
+		"name": "Seherin Kassia", "tex": "res://art/kassia.png", "hp": 80.0, "weapon": "blitz", "alt": "frost",
+		"bonus": {"cooldown": -0.10, "area": 0.10, "growth": 0.05}, "grow": ["cooldown", -0.008, -0.25],
+		"perk": "-10 % Abklingzeit, +10 % Fläche, +5 % Seelen · Weitsicht: -0,8 % Abklingzeit je Stufe",
 	},
 	"nikos": {
-		"name": "Fährmannssohn Nikos", "tex": "res://art/nikos.png", "hp": 100.0, "weapon": "obolos",
-		"bonus": {"luck": 0.10, "magnet": 0.30}, "perk": "+10 % Glück, +30 % Sammelradius",
+		"name": "Fährmannssohn Nikos", "tex": "res://art/nikos.png", "hp": 100.0, "weapon": "obolos", "alt": "kreis",
+		"bonus": {"luck": 0.10, "magnet": 0.30, "regen": 0.2}, "grow": ["luck", 0.01, 0.3],
+		"perk": "+10 % Glück, +30 % Sammelradius, +0,2 Leben/s · Fährgeld: +1 % Glück je Stufe",
 	},
 	# Heroes 5-8 wake when the hub holds the memory of the named god.
 	"ragna": {
-		"name": "Diebin Ragna", "tex": "res://art/ragna.png", "hp": 90.0, "weapon": "dolch", "unlock": "hel",
-		"bonus": {"speed": 0.15, "luck": 0.05}, "perk": "+15 % Tempo, +5 % Glück",
+		"name": "Diebin Ragna", "tex": "res://art/ragna.png", "hp": 90.0, "weapon": "dolch", "alt": "raben", "unlock": "hel",
+		"bonus": {"speed": 0.15, "luck": 0.05, "amount": 1.0, "max_hp": -10.0}, "grow": ["magnet", 0.03, 0.8],
+		"perk": "+15 % Tempo, +5 % Glück, +1 Geschoss, -10 Leben · Langfinger: +3 % Sammelradius je Stufe",
 	},
 	"brokk": {
-		"name": "Schmied Brokk", "tex": "res://art/brokk.png", "hp": 120.0, "weapon": "feuer", "unlock": "fenrir",
-		"bonus": {"area": 0.15, "armor": 1.0}, "perk": "+20 Leben, +15 % Fläche, +1 Rüstung",
+		"name": "Schmied Brokk", "tex": "res://art/brokk.png", "hp": 120.0, "weapon": "feuer", "alt": "hammer", "unlock": "fenrir",
+		"bonus": {"area": 0.15, "armor": 1.0, "speed": -0.05}, "grow": ["armor", 0.1, 3.0],
+		"perk": "+15 % Fläche, +1 Rüstung, langsamer · Esse: +0,1 Rüstung je Stufe",
 	},
 	"mara": {
-		"name": "Totengräberin Mara", "tex": "res://art/mara.png", "hp": 100.0, "weapon": "sense", "unlock": "odin",
-		"bonus": {"regen": 0.5, "growth": 0.10}, "perk": "+0,5 Leben/s, +10 % Seelen",
+		"name": "Totengräberin Mara", "tex": "res://art/mara.png", "hp": 100.0, "weapon": "sense", "alt": "kreis", "unlock": "odin",
+		"bonus": {"regen": 0.5, "growth": 0.10, "might": 0.05}, "grow": ["regen", 0.04, 1.5],
+		"perk": "+0,5 Leben/s, +10 % Seelen, +5 % Schaden · Grabruhe: +0,04 Leben/s je Stufe",
 	},
 	"theron": {
-		"name": "Fischer Theron", "tex": "res://art/theron.png", "hp": 110.0, "weapon": "dreizack", "unlock": "persephone",
-		"bonus": {"might": 0.10, "magnet": 0.20}, "perk": "+10 Leben, +10 % Schaden, +20 % Sammelradius",
+		"name": "Fischer Theron", "tex": "res://art/theron.png", "hp": 110.0, "weapon": "dreizack", "alt": "frost", "unlock": "persephone",
+		"bonus": {"might": 0.10, "magnet": 0.20, "area": 0.05}, "grow": ["area", 0.012, 0.35],
+		"perk": "+10 % Schaden, +20 % Sammelradius, +5 % Fläche · Flut: +1,2 % Fläche je Stufe",
 	},
 }
+
+## Skins per hero, earned with that hero. need: Save.hero_stats key and amount ("" = always).
+const SKINS := [
+	{"name": "Standard", "suffix": "", "need": "", "n": 0},
+	{"name": "Blutmond", "suffix": "_blut", "need": "kills", "n": 1000},
+	{"name": "Götterglanz", "suffix": "_gold", "need": "wins", "n": 1},
+]
+
+
+static func skin_tex(id: String, skin: int) -> String:
+	return "res://art/%s%s.png" % [id, SKINS[clampi(skin, 0, SKINS.size() - 1)]["suffix"]]
+
+
+## "" when the skin is earned, else what is still missing.
+static func skin_lock(id: String, skin: int, hero_stats: Dictionary) -> String:
+	var s: Dictionary = SKINS[skin]
+	if s["need"] == "":
+		return ""
+	var have := int(hero_stats.get(id, {}).get(s["need"], 0))
+	if have >= int(s["n"]):
+		return ""
+	return ("%d/%d Feinde mit diesem Helden" if s["need"] == "kills" else "Gewinne einen Lauf mit diesem Helden (%d/%d)") % [have, int(s["n"])]
+
+
+## The start weapon for a hero and pick (0 main, 1 alt).
+static func start_weapon(id: String, pick: int) -> String:
+	var c: Dictionary = CHARACTERS[id]
+	return c["alt"] if pick == 1 else c["weapon"]
+
+
 const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron"]
 
 

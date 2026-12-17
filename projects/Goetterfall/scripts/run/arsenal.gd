@@ -115,10 +115,10 @@ func apply(id: String) -> void:
 			_timers[id] = 0.3
 	elif GameData.is_passive(id):
 		passives[id] = mini(level_of(id) + 1, GameData.max_level(id))
-		_recompute_stats()
+		recompute_stats()
 	elif GameData.is_blessing(id):
 		blessings[id] = 1
-		_recompute_stats()
+		recompute_stats()
 		if id == "aegis":
 			player.aegis_t = 0.0
 	elif id == GameData.HEAL_ID:
@@ -127,7 +127,7 @@ func apply(id: String) -> void:
 		push_error("Arsenal.apply: unknown upgrade %s" % id)
 
 
-func _recompute_stats() -> void:
+func recompute_stats() -> void:
 	player.reset_stats()
 	for id: String in passives:
 		var def: Dictionary = GameData.PASSIVES[id]

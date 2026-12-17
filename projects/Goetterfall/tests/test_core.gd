@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_fortune()
 	await _test_gamble()
 	_test_hero_locks()
+	await _test_loadout()
 	_test_save()
 	await _test_fallen()
 	await _test_hub()
@@ -40,6 +41,12 @@ func _test_data() -> void:
 	for c in GameData.CHARACTERS.values():
 		_check(GameData.is_weapon(c["weapon"]), "start weapon " + str(c["weapon"]))
 		_check(ResourceLoader.exists(c["tex"]), "character art " + str(c["tex"]))
+		_check(GameData.is_weapon(c["alt"]) and c["alt"] != c["weapon"], "alt weapon " + str(c["alt"]))
+		var grow: Array = c["grow"]
+		_check(grow.size() == 3 and signf(float(grow[1])) == signf(float(grow[2])), "grow " + str(c["name"]))
+	for id: String in GameData.CHARACTERS:
+		for k in GameData.SKINS.size():
+			_check(ResourceLoader.exists(GameData.skin_tex(id, k)), "skin art %s %d" % [id, k])
 	_check(GameData.CHARACTER_ORDER.size() == GameData.CHARACTERS.size(), "character order complete")
 	_check(GameData.WEAPONS.size() + GameData.PASSIVES.size() >= 20, "20 abilities")
 	var probe := Player.new()
@@ -89,6 +96,32 @@ func _test_run() -> void:
 	_check(arena.level >= 3, "run levels up")
 	_check(arena.arsenal.weapons.size() + arena.arsenal.passives.size() + arena.arsenal.blessings.size() >= 2, "offers applied")
 	arena.queue_free()
+
+
+## Alt weapon, skins earned by kills/wins, growing passive with level.
+func _test_loadout() -> void:
+	Save.reset()
+	_check(GameData.skin_lock("ulf", 1, Save.hero_stats) != "", "blood skin locked at start")
+	Save.set_loadout("ulf", 1, 2)
+	_check(int(Save.hero_meta("ulf")["skin"]) == 0, "locked skin falls back")
+	Save.record_run("ulf", 1200, true)
+	Save.set_loadout("ulf", 1, 2)
+	_check(int(Save.hero_meta("ulf")["skin"]) == 2 and int(Save.hero_meta("ulf")["weapon_pick"]) == 1, "earned skin + alt weapon kept")
+	Save.save_game()
+	Save.load_game()
+	_check(int(Save.hero_meta("ulf")["skin"]) == 2 and int(Save.hero_stats["ulf"]["kills"]) == 1200, "loadout saved")
+	var arena: Node2D = load("res://scripts/run/arena.gd").new()
+	arena.autopilot = true
+	arena.start_character = "ulf"
+	root.add_child(arena)
+	await process_frame
+	_check(arena.arsenal.weapons.has("hammer") and not arena.arsenal.weapons.has("axt"), "alt start weapon")
+	var might := float(arena.player.stats["might"])
+	arena._gain_xp(0, 500.0)
+	_check(float(arena.player.stats["might"]) > might, "hero passive grows with level")
+	arena.queue_free()
+	await process_frame
+	Save.reset()
 
 
 func _new_arena(character: String) -> Node2D:
