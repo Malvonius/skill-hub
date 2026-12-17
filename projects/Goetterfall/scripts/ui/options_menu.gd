@@ -15,12 +15,7 @@ func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.04, 0.08, 0.96)
-	sb.border_color = Color(0.55, 0.42, 0.2)
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(10)
-	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.theme = Hud.make_theme()
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH

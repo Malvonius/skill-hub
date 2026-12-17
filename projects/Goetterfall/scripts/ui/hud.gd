@@ -35,9 +35,7 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var theme := Theme.new()
-	theme.default_font_size = 10
-	root.theme = theme
+	root.theme = make_theme()
 	add_child(root)
 
 	_xp = _bar(Color(0.45, 0.75, 1.0))
@@ -157,6 +155,41 @@ func _ready() -> void:
 	end_box.add_child(again)
 
 
+## Shared look: dark panels with a gold double frame, buttons that light up gold, outlined text.
+static func make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 10
+	var panel := _box(Color(0.06, 0.04, 0.08, 0.95), Color(0.62, 0.47, 0.22), 1, 8)
+	panel.shadow_color = Color(0, 0, 0, 0.6)
+	panel.shadow_size = 4
+	panel.expand_margin_left = 2
+	panel.expand_margin_right = 2
+	panel.expand_margin_top = 2
+	panel.expand_margin_bottom = 2
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_stylebox("normal", "Button", _box(Color(0.1, 0.08, 0.12, 0.95), Color(0.25, 0.2, 0.28), 1, 4))
+	t.set_stylebox("hover", "Button", _box(Color(0.18, 0.12, 0.1, 0.95), Color(0.85, 0.65, 0.3), 1, 4))
+	t.set_stylebox("pressed", "Button", _box(Color(0.28, 0.18, 0.08, 0.95), Color(1.0, 0.8, 0.4), 1, 4))
+	t.set_stylebox("focus", "Button", _box(Color(0, 0, 0, 0), Color(1.0, 0.78, 0.35), 1, 4))
+	t.set_stylebox("disabled", "Button", _box(Color(0.06, 0.05, 0.07, 0.8), Color(0.15, 0.13, 0.16), 1, 4))
+	t.set_color("font_hover_color", "Button", Color(1.0, 0.88, 0.6))
+	t.set_color("font_focus_color", "Button", Color(1.0, 0.88, 0.6))
+	for type in ["Label", "Button"]:
+		t.set_color("font_outline_color", type, Color(0, 0, 0, 0.85))
+		t.set_constant("outline_size", type, 2)
+	return t
+
+
+static func _box(bg: Color, border: Color, width: int, margin: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(width)
+	sb.set_corner_radius_all(2)
+	sb.set_content_margin_all(margin)
+	return sb
+
+
 func _bar(color: Color) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
@@ -171,12 +204,6 @@ func _bar(color: Color) -> ProgressBar:
 
 func _panel(root: Control) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.04, 0.08, 0.94)
-	sb.border_color = Color(0.55, 0.42, 0.2)
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(8)
-	p.add_theme_stylebox_override("panel", sb)
 	p.set_anchors_preset(Control.PRESET_CENTER)
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BOTH

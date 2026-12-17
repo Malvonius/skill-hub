@@ -10,6 +10,24 @@ const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min ru
 const PATH_REALMS := 4  # realms before Kronos; one of the middle four is skipped each run
 const REALM_STEP := 160.0  # each later realm starts as hard as ~2.7 minutes more of the last
 const PROP_CHUNK := 256.0
+## Drifting ground fog in world space (fbm value noise), tinted per realm, ignores the darkness.
+const FOG_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform vec4 tint : source_color = vec4(0.6, 0.7, 0.9, 0.16);
+varying vec2 world;
+void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; }
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = world / 140.0 + vec2(TIME * 0.05, TIME * 0.02);
+	float v = n(p) * 0.55 + n(p * 2.1 - TIME * 0.03) * 0.3 + n(p * 4.3) * 0.15;
+	COLOR = vec4(tint.rgb, tint.a * smoothstep(0.35, 0.85, v));
+}
+"""
 const ALTAR_KEY := -2  # gamble spot key of the landmark chest, removed on realm change
 const PROP_REACH := 2  # chunks kept around the player in each direction
 const SHAKE_TIME := 0.15
@@ -64,6 +82,8 @@ var fx: Fx
 var hud: Hud
 var _cam: Camera2D
 var map: StageMap
+var _decal_tex: Array[Texture2D] = []
+var _fog: ColorRect
 var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
@@ -101,6 +121,8 @@ func _ready() -> void:
 	add_child(_dark)
 	_light_tex = _make_light_texture()
 	_rune_tex = load("res://art/runestone.png")
+	for n in ["grass", "bones", "pebbles", "skulls"]:
+		_decal_tex.append(load("res://art/%s.png" % n))
 	_shrine_tex = load("res://art/shrine.png")
 	_chest_tex = load("res://art/chest.png")
 
@@ -112,6 +134,15 @@ func _ready() -> void:
 	_ground.scale = Vector2.ONE * GameData.ART_SCALE
 	_ground.z_index = -10
 	add_child(_ground)
+	_fog = ColorRect.new()
+	_fog.size = Vector2(720, 440)
+	_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fog.z_index = 15
+	var fog_mat := ShaderMaterial.new()
+	fog_mat.shader = Shader.new()
+	fog_mat.shader.code = FOG_SHADER
+	_fog.material = fog_mat
+	add_child(_fog)
 
 	souls = Souls.new()
 	add_child(souls)
@@ -352,6 +383,7 @@ func follow(dt: float) -> void:
 	_last_hp = player.hp
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
+	_fog.position = _cam.get_screen_center_position() - _fog.size * 0.5
 	_update_camera(dt)
 	_prop_t -= dt
 	if _prop_t <= 0.0:
@@ -479,17 +511,30 @@ func _update_props() -> void:
 func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 	var h := hash(key)
 	var at := Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
-	if map.blocked(at, 14.0):
-		return null  # outside the walls or inside rubble
-	if mirror and h % 7 == 3:
-		return null
+	var holder := Node2D.new()
+	add_child(holder)
+	var tint: Color = GameData.REALMS[realm]["ground"] * 0.75
+	for k in 7:  # ground decals: grass, bones, pebbles, skulls
+		var dh := hash(key * 31 + k)
+		var d := Sprite2D.new()
+		d.texture = _decal_tex[dh % _decal_tex.size()]
+		d.position = Vector2(cx, cy) * PROP_CHUNK + Vector2(dh % 251, (dh / 251) % 251)
+		d.scale = Vector2.ONE * GameData.ART_SCALE
+		d.flip_h = dh % 2 == 0
+		d.modulate = Color(tint, 1.0)
+		d.z_index = -9
+		holder.add_child(d)
+	if map.blocked(at, 14.0) or (mirror and h % 7 == 3):
+		return holder  # outside the walls, inside rubble, or a shrine the host owns
+	var prop: Node2D = null
 	if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
-		var shrine := make_spot(false, at)
-		gamble.add_spot("shrine", at, shrine, key)
-		return shrine
-	if h % 3 == 0:
-		return _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
-	return null
+		prop = make_spot(false, at)
+		gamble.add_spot("shrine", at, prop, key)
+	elif h % 3 == 0:
+		prop = _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
+	if prop != null:
+		prop.reparent(holder)
+	return holder
 
 
 func make_spot(chest: bool, at: Vector2) -> Sprite2D:
@@ -714,6 +759,8 @@ func _apply_realm() -> void:
 		chest.reparent(map)
 		gamble.add_spot("chest", altar + Vector2(0, 14), chest, ALTAR_KEY)
 	_dark.color = def["dark"]
+	if _fog != null:
+		(_fog.material as ShaderMaterial).set_shader_parameter("tint", Color(def["light"], 0.16))
 	_ground.self_modulate = def["ground"]
 	if hud != null:
 		hud.banner("Reich %d: %s" % [stage + 1, def["name"]])

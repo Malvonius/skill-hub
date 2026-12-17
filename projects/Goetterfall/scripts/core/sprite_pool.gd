@@ -5,11 +5,13 @@ extends MultiMeshInstance2D
 
 const FLASH_SHADER := """
 shader_type canvas_item;
+uniform float frames = 1.0;
 varying float flash;
 void vertex() {
 	flash = INSTANCE_CUSTOM.x;
-	// walk cycle: waddle and bob, phase per instance so the horde is not in step
+	// walk cycle: strip frame, waddle and bob, phase per instance so the horde is not in step
 	float ph = TIME * 9.0 + float(INSTANCE_ID) * 1.7;
+	UV.x = (UV.x + floor(mod(ph * 0.45, frames))) / frames;
 	VERTEX.x -= sin(ph) * 0.1 * VERTEX.y;
 	VERTEX.y -= abs(cos(ph)) * 1.2;
 }
@@ -35,11 +37,12 @@ var _mm: MultiMesh
 
 
 ## glow: ignores the darkness (souls, projectiles). Otherwise lit by 2D lights and able to flash.
-func setup(tex: Texture2D, cap: int, glow: bool) -> void:
+## frames: tex is a horizontal strip of that many walk frames (not glow pools).
+func setup(tex: Texture2D, cap: int, glow: bool, frames: int = 1) -> void:
 	assert(tex != null and cap > 0)
 	capacity = cap
 	texture = tex
-	var half := tex.get_size() * 0.5 * GameData.ART_SCALE
+	var half := Vector2(tex.get_width() / float(frames), tex.get_height()) * 0.5 * GameData.ART_SCALE
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)])
@@ -58,6 +61,8 @@ func setup(tex: Texture2D, cap: int, glow: bool) -> void:
 	shader.code = GLOW_SHADER if glow else FLASH_SHADER
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
+	if not glow:
+		mat.set_shader_parameter("frames", float(frames))
 	material = mat
 
 

@@ -48,7 +48,7 @@ func setup(cap: int) -> void:
 	for def in GameData.ENEMIES:
 		var pool := SpritePool.new()
 		add_child(pool)
-		pool.setup(load(def["tex"]), cap, false)
+		pool.setup(load(String(def["tex"]).replace(".png", "_walk.png")), cap, false, 4)
 		_pools.append(pool)
 
 
