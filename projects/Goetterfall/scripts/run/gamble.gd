@@ -180,6 +180,11 @@ func open_chest(spot: Dictionary) -> void:
 		result = "FLUCH! Die Truhe beißt zurück."
 	else:
 		result = "%d Gaben:\n%s" % [n, ", ".join(gift(n))]
+		var evo := arena.arsenal.ready_evolution()
+		if evo != "":
+			arena.arsenal.evolve(evo)
+			var def: Dictionary = GameData.EVOLUTIONS[evo]
+			result = "GÖTTLICHE FORM: %s!\n%s\n\n%s" % [def["name"], def["desc"], result]
 	await _ask(title, result, ["Weiter"] as Array[String])
 	_pause(false)
 

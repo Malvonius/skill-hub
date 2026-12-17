@@ -176,8 +176,33 @@ const HEAL_ID := "heal"
 const HEAL_AMOUNT := 30.0
 
 
-## Weapon numbers for a level (1..max). Keys: dmg, cd, count, pierce, speed, range, chains, radius.
-static func weapon_stats(id: String, level: int) -> Dictionary:
+## Divine forms. A maxed weapon plus its passive evolves when a cursed chest pays out.
+## add: added to the level-5 stats; mult: multiplies them.
+const EVOLUTIONS := {
+	"speer": {"passive": "kraft", "name": "Gungnir", "desc": "Odins Speer. Mehr Speere, durchbohrt alles.", "add": {"count": 2, "pierce": 6}, "mult": {"dmg": 1.5}},
+	"axt": {"passive": "rausch", "name": "Blutaxt", "desc": "Mehr Äxte, viel mehr Schaden.", "add": {"count": 2}, "mult": {"dmg": 1.6}},
+	"blitz": {"passive": "hast", "name": "Thors Zorn", "desc": "Blitze springen viel weiter und öfter.", "add": {"chains": 5}, "mult": {"cd": 0.6, "range": 1.3}},
+	"kreis": {"passive": "leben", "name": "Totenreigen", "desc": "Mehr Schädel, weiter Kreis.", "add": {"count": 2, "radius": 14.0}, "mult": {"dmg": 1.6}},
+	"obolos": {"passive": "gier", "name": "Charons Lohn", "desc": "Ein Regen aus Münzen, der durchschlägt.", "add": {"count": 4, "pierce": 2}, "mult": {"dmg": 1.3}},
+	"frost": {"passive": "panzer", "name": "Fimbulwinter", "desc": "Der ewige Winter. Riesige, starke Eiswelle.", "add": {}, "mult": {"radius": 1.5, "dmg": 1.7, "cd": 0.8}},
+	"raben": {"passive": "glueck", "name": "Odins Augen", "desc": "Ein Schwarm Raben jagt alles.", "add": {"count": 3}, "mult": {"dmg": 1.4, "speed": 1.3}},
+	"hammer": {"passive": "weite", "name": "Mjölnir", "desc": "Zwei Hämmer, schneller, Donnerschlag.", "add": {"count": 1}, "mult": {"dmg": 1.6, "speed": 1.3}},
+}
+
+
+## Weapon numbers for a level (1..max), boosted when evolved. Keys: dmg, cd, count, pierce, speed, range, chains, radius.
+static func weapon_stats(id: String, level: int, evolved: bool = false) -> Dictionary:
+	var s := _base_stats(id, level)
+	if evolved and not s.is_empty():
+		var evo: Dictionary = EVOLUTIONS[id]
+		for k: String in evo["add"]:
+			s[k] += evo["add"][k]
+		for k: String in evo["mult"]:
+			s[k] *= evo["mult"][k]
+	return s
+
+
+static func _base_stats(id: String, level: int) -> Dictionary:
 	var lv := clampi(level, 1, int(WEAPONS[id]["max"]))
 	match id:
 		"speer":
@@ -230,7 +255,7 @@ static func describe(id: String, next_level: int) -> String:
 	if is_passive(id):
 		return PASSIVES[id]["desc"]
 	if next_level <= 1:
-		return WEAPONS[id]["desc"]
+		return "%s Max + %s → %s" % [WEAPONS[id]["desc"], PASSIVES[EVOLUTIONS[id]["passive"]]["name"], EVOLUTIONS[id]["name"]]
 	var a := weapon_stats(id, next_level - 1)
 	var b := weapon_stats(id, next_level)
 	var parts: PackedStringArray = []

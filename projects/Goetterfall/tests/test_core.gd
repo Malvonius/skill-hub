@@ -248,6 +248,7 @@ func _test_gamble() -> void:
 		g.add_spot("chest", arena.player.position, null)
 		g.step(0.0)
 	_check(g.spot_count("chest") == 0, "chests consumed")
+	_test_evolutions(arena)
 	var n1 := 0
 	for id in arena.arsenal.weapons:
 		n1 += arena.arsenal.weapons[id]
@@ -266,6 +267,39 @@ func _test_gamble() -> void:
 	print("gamble: gold=%d level=%d curse=%.0f" % [g.gold, arena.level, g.curse_t])
 	arena.queue_free()
 	await process_frame
+
+
+## Every weapon evolves through a paying chest, and its divine form fires without errors.
+func _test_evolutions(arena: Arena) -> void:
+	var a := arena.arsenal
+	for id: String in GameData.WEAPONS:
+		var evo: Dictionary = GameData.EVOLUTIONS[id]
+		_check(GameData.PASSIVES.has(evo["passive"]), "evolution passive exists: " + id)
+		var base := GameData.weapon_stats(id, 5)
+		for k: String in evo["add"].keys() + evo["mult"].keys():
+			_check(base.has(k), "evolution stat exists: %s.%s" % [id, k])
+		_check(GameData.weapon_stats(id, 5, true) != base, "evolution changes stats: " + id)
+	a.weapons = {"obolos": 4}
+	a.passives = {"gier": 1}
+	a.evolved = {}
+	_check(a.ready_evolution() == "", "no evolution before max level")
+	a.weapons["obolos"] = 5
+	_check(a.ready_evolution() == "obolos", "evolution ready when maxed with passive")
+	for i in 30:
+		if a.evolved.has("obolos"):
+			break
+		arena.gamble.curse_t = 0.0
+		arena.gamble.add_spot("chest", arena.player.position, null)
+		arena.gamble.step(0.0)
+	_check(a.evolved.has("obolos"), "paying chest evolves the weapon")
+	a.weapons = {}
+	for id: String in GameData.WEAPONS:
+		for lv in 5:
+			a.apply(id)
+		a.evolved[id] = true
+	for i in 120:
+		arena.step(1.0 / 30.0)
+	_check(a.ready_evolution() == "", "nothing left to evolve")
 
 
 func _test_save() -> void:
