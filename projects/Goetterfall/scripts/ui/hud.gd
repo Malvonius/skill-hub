@@ -118,9 +118,11 @@ func _ready() -> void:
 		var id := GameData.CHARACTER_ORDER[k]
 		var c: Dictionary = GameData.CHARACTERS[id]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(300, 34)
+		b.custom_minimum_size = Vector2(300, 28)
 		b.icon = load(c["tex"])
-		b.text = "%d) %s – %s\n%s" % [k + 1, c["name"], GameData.display_name(c["weapon"]), c["perk"]]
+		var lock := GameData.hero_lock(id, Save.memories)
+		b.disabled = lock != ""
+		b.text = "%d) %s – %s\n%s" % [k + 1, c["name"], GameData.display_name(c["weapon"]), c["perk"] if lock == "" else lock]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func(): _pick_character(id))
 		sel.add_child(b)
@@ -290,7 +292,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	if _select.visible and key.keycode >= KEY_1 and key.keycode < KEY_1 + GameData.CHARACTER_ORDER.size():
-		_pick_character(GameData.CHARACTER_ORDER[key.keycode - KEY_1])
+		var id := GameData.CHARACTER_ORDER[key.keycode - KEY_1]
+		if GameData.hero_lock(id, Save.memories) == "":
+			_pick_character(id)
 	elif _prompt.visible and key.keycode >= KEY_1 and key.keycode <= KEY_3:
 		_answer(key.keycode - KEY_1)
 	elif choosing and key.keycode >= KEY_1 and key.keycode <= KEY_3:

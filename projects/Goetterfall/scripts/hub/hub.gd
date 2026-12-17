@@ -244,10 +244,12 @@ func open_heroes() -> void:
 	for id in GameData.CHARACTER_ORDER:
 		var c: Dictionary = GameData.CHARACTERS[id]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(300, 32)
+		b.custom_minimum_size = Vector2(300, 28)
 		b.icon = load(c["tex"])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text = "%s – %s\n%s" % [c["name"], GameData.display_name(c["weapon"]), c["perk"]]
+		var lock := GameData.hero_lock(id, Save.memories)
+		b.disabled = lock != ""
+		b.text = "%s – %s\n%s" % [c["name"], GameData.display_name(c["weapon"]), c["perk"] if lock == "" else lock]
 		b.pressed.connect(func() -> void: descend(id))
 		_panel_box.add_child(b)
 	_close_button()
