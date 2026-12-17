@@ -33,7 +33,8 @@ func setup(character: Dictionary, meta: Dictionary = {}) -> void:
 	max_hp = float(def["hp"]) + float(stats["max_hp"])
 	hp = max_hp
 	sprite = Sprite2D.new()
-	sprite.texture = load(GameData.skin_tex(def_id, int(meta.get("skin", 0))) if def_id != "" else def["tex"])
+	sprite.texture = load((GameData.skin_tex(def_id, int(meta.get("skin", 0))) if def_id != "" else String(def["tex"])).replace(".png", "_walk.png"))
+	sprite.hframes = 4
 	sprite.scale = Vector2.ONE * GameData.ART_SCALE
 	add_child(sprite)
 
@@ -79,6 +80,7 @@ func step(dt: float, move: Vector2) -> void:
 	sprite.flip_h = facing < 0.0
 	_bob += dt * (10.0 if move.length_squared() > 0.01 else 2.0)
 	sprite.position.y = -roundf(absf(sin(_bob)) * 1.5)
+	sprite.frame = int(_bob * 0.6) % 4 if move.length_squared() > 0.01 else 0
 	invuln = maxf(0.0, invuln - dt)
 	if aegis_t > 0.0:
 		aegis_t = maxf(0.0, aegis_t - dt)

@@ -7,6 +7,7 @@ top left (rim light, core shadow), material dither. The game draws them at half 
 """
 from pathlib import Path
 import colorsys
+import re
 import random
 
 from PIL import Image
@@ -410,6 +411,37 @@ SPRITES.update({
         "kkkkkkkkkkkkkkkk",
     ],
 })
+SPRITES.update({  # ground decals, tinted per realm in game
+    "grass": [
+        "..z.....",
+        "z.zZ..z.",
+        ".zZz.zZ.",
+        ".ZzZzZz.",
+        "ZZZZZZZZ",
+    ],
+    "bones": [
+        "...bb.....",
+        "..bnnb..bb",
+        "...bb..bnb",
+        ".bb...bnb.",
+        "bnbbbbnb..",
+        ".bb..bb...",
+    ],
+    "pebbles": [
+        ".ss.....",
+        "sdds..s.",
+        ".dd..sdd",
+        "...s.dd.",
+        "..sdd...",
+    ],
+    "skulls": [
+        ".bbb..bbb.",
+        "bnnnbbnnnb",
+        "bkbkbbkbkb",
+        "bnnnbbnnnb",
+        ".bkb..bkb.",
+    ],
+})
 SCALE = {"ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
@@ -488,13 +520,23 @@ def tone(col: tuple, f: float) -> tuple:
     return tuple(int(c + (t - c) * f) for c, t in zip(col, tgt))
 
 
-def sprite(name: str, rows: list[str], recolor=None) -> None:
-    w = len(rows[0])
-    assert all(len(r) == w for r in rows), name
-    grid = [list(r) for r in rows]
-    s = SCALE.get(name, 1)
-    if s > 1:
-        grid = [[ch for ch in row for _ in range(s)] for row in grid for _ in range(s)]
+WALK_FRAMES = 4
+
+
+def step_frame(grid: list[list[str]], f: int, s: int) -> list[list[str]]:
+    """Walk frame f: frames 1 and 3 lift the left or right leg (bottom 30 %) by s rows."""
+    if f % 2 == 0:
+        return grid
+    h, w = len(grid), len(grid[0])
+    out = [row[:] for row in grid]
+    cols = range(0, w // 2) if f == 1 else range(w // 2, w)
+    for y in range(int(h * 0.7), h):
+        for x in cols:
+            out[y][x] = grid[y + s][x] if y + s < h else "."
+    return out
+
+
+def render(grid: list[list[str]], recolor=None) -> Image.Image:
     g = scale2x(grid)
     h, w = len(g), len(g[0])
     at = lambda x, y: g[y][x] if 0 <= x < w and 0 <= y < h else "."
@@ -518,7 +560,24 @@ def sprite(name: str, rows: list[str], recolor=None) -> None:
             elif ch == "k" and any(at(x + dx, y + dy) in GLOW for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 col = (60, 30, 40)  # glow bleeds into the outline
             img.putpixel((x, y), (*col, 255))
+    return img
+
+
+def sprite(name: str, rows: list[str], recolor=None, walk: bool = False) -> None:
+    """Writes name.png; walk also writes name_walk.png, a strip of WALK_FRAMES frames."""
+    w = len(rows[0])
+    assert all(len(r) == w for r in rows), name
+    grid = [list(r) for r in rows]
+    s = SCALE.get(name, 1)
+    if s > 1:
+        grid = [[ch for ch in row for _ in range(s)] for row in grid for _ in range(s)]
+    img = render(grid, recolor)
     img.save(OUT / f"{name}.png")
+    if walk:
+        sheet = Image.new("RGBA", (img.width * WALK_FRAMES, img.height))
+        for f in range(WALK_FRAMES):
+            sheet.paste(render(step_frame(grid, f, s), recolor), (f * img.width, 0))
+        sheet.save(OUT / f"{name}_walk.png")
 
 
 def ground() -> None:
@@ -567,10 +626,13 @@ def ground() -> None:
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
+    data = (OUT.parent / "scripts/core/game_data.gd").read_text()
+    enemy_block = data[data.index("const ENEMIES"):data.index("]", data.index("const ENEMIES"))]
+    walkers = set(HEROES) | set(re.findall(r"res://art/(\w+)\.png", enemy_block))
     for key, rows in SPRITES.items():
-        sprite(key, rows)
+        sprite(key, rows, walk=key in walkers)
     for hero in HEROES:
-        sprite(f"{hero}_blut", SPRITES[hero], blood)
-        sprite(f"{hero}_gold", SPRITES[hero], gold)
+        sprite(f"{hero}_blut", SPRITES[hero], blood, walk=True)
+        sprite(f"{hero}_gold", SPRITES[hero], gold, walk=True)
     ground()
     print("art written:", sorted(p.name for p in OUT.glob("*.png")))

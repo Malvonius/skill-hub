@@ -81,15 +81,25 @@ func _draw() -> void:
 			pts.append(from.lerp(to, k / 5.0) + side * r.randf_range(-6.0, 6.0))
 		pts.append(to)
 		var a: float = b[2] / BOLT_LIFE
+		draw_polyline(pts, Color(0.5, 0.7, 1.0, a * 0.3), 5.0)
 		draw_polyline(pts, Color(0.75, 0.9, 1.0, a), 2.0)
 		draw_polyline(pts, Color(1, 1, 1, a), 1.0)
 	for p in _puffs:
 		var t: float = 1.0 - p[1] / PUFF_LIFE
 		var c: Color = p[2]
+		var at: Vector2 = p[0]
+		c.a = (1.0 - t) * 0.35
+		draw_circle(at, 3.0 + 4.0 * t, c)  # soft core
 		c.a = 1.0 - t
-		draw_circle(p[0], 2.0 + 6.0 * t, c, false, 1.0)
+		draw_circle(at, 2.0 + 6.0 * t, c, false, 1.0)
+		var spin := fmod(at.x * 0.37 + at.y * 0.11, TAU)
+		for k in 6:  # shards flung out, falling
+			var q := at + Vector2.from_angle(spin + k * TAU / 6.0) * (4.0 + 16.0 * t) + Vector2(0.0, 12.0 * t * t)
+			draw_rect(Rect2(q - Vector2(0.75, 0.75), Vector2(1.5, 1.5)), c)
 	for g in _rings:
 		var t: float = 1.0 - g[2] / RING_LIFE
 		var c: Color = g[3]
 		c.a = 1.0 - t
 		draw_circle(g[0], g[1] * (0.3 + 0.7 * t), c, false, 2.0)
+		c.a *= 0.4
+		draw_circle(g[0], g[1] * (0.2 + 0.6 * t), c, false, 4.0)

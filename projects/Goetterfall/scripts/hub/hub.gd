@@ -121,8 +121,7 @@ func _build_ui() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = Theme.new()
-	root.theme.default_font_size = 10
+	root.theme = Hud.make_theme()
 	_ui.add_child(root)
 	_ash = Label.new()
 	_ash.position = Vector2(8, 6)
@@ -135,12 +134,6 @@ func _build_ui() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_hint)
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.04, 0.08, 0.95)
-	sb.border_color = Color(0.55, 0.42, 0.2)
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(8)
-	_panel.add_theme_stylebox_override("panel", sb)
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
