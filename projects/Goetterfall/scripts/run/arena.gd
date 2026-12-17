@@ -169,6 +169,7 @@ func _ready() -> void:
 		players.append(p)
 	fx = Fx.new()
 	add_child(fx)
+	horde.fx = fx
 	for i in heroes:
 		var a := Arsenal.new()
 		a.z_index = 10
@@ -276,6 +277,10 @@ func _make_light(color: Color, scale_f: float, energy: float) -> PointLight2D:
 	light.energy = energy
 	light.color = color
 	return light
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0  # a hitstop cut short by a scene change
 
 
 func _process(delta: float) -> void:
@@ -474,6 +479,8 @@ func _contact_damage() -> void:
 		for e in touching:
 			worst = maxf(worst, horde.dmg[e])
 		if p.hurt(worst):
+			if p == player:
+				hitstop(0.05)
 			var thorns := float(p.stats["thorns"])
 			if thorns > 0.0:
 				for e in touching:
@@ -608,6 +615,7 @@ func _on_boss_defeated(at: Vector2) -> void:
 	fx.ring(at, 80.0, Color(0.8, 0.6, 1.0))
 	hud.boss_hp(0.0)
 	gods_beaten += 1
+	hitstop(0.3)
 	var memory: String = GameData.REALMS[realm]["memory"]
 	if not Save.memories.has(memory):
 		Save.memories.append(memory)
@@ -901,8 +909,44 @@ func set_paused(on: bool) -> void:
 		coop.event_all("pause", [on])
 
 
+## Freezes the action for a beat so a hit lands. Solo only: online the world keeps going.
+func hitstop(sec: float) -> void:
+	if coop != null or autopilot or not is_inside_tree():
+		return
+	Engine.time_scale = 0.05
+	await get_tree().create_timer(sec, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
+## Solo: the world holds while the camera glides to the god and back, the name in big letters.
+func _boss_intro(boss_name: String) -> void:
+	if coop != null or autopilot or not boss.active:
+		return
+	hud.banner(boss_name)
+	get_tree().paused = true
+	_cam.process_mode = Node.PROCESS_MODE_ALWAYS
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var to := horde.pos[boss._index] - player.position
+	tw.tween_method(_set_pan, Vector2.ZERO, to, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(0.9)
+	tw.tween_method(_set_pan, to, Vector2.ZERO, 0.5).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	_cam.process_mode = Node.PROCESS_MODE_INHERIT
+	if not gamble.busy and not hud.choosing:
+		get_tree().paused = false
+
+
+## Camera pan while paused: follow() is not running, so the fog moves along here.
+func _set_pan(v: Vector2) -> void:
+	_cam.offset = v
+	_fog.position = player.position + v - _fog.size * 0.5
+
+
 func show_boss(boss_name: String, music: bool) -> void:
 	hud.show_boss(boss_name)
+	if music:
+		_boss_intro(boss_name)
 	_shake = 0.6 if music else 0.4
 	if music:
 		sound.music("boss")
@@ -921,6 +965,7 @@ func _finish(victory: bool) -> void:
 		return
 	sound.play("win" if victory else "curse", 0.0)
 	over = true
+	Engine.time_scale = 1.0
 	if coop != null and coop.is_host:
 		coop.send_finish(victory)
 	won = victory
