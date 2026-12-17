@@ -27,7 +27,7 @@ func _initialize() -> void:
 				boss_t = arena.time
 			if arena.boss.active and int(arena.time) % 30 == 0 and absf(arena.time - roundf(arena.time)) < 0.02 and int(arena.time) % 60 == 0:
 				print("   boss %.0f%%  t+%ds alive=%d" % [arena.boss.hp_frac * 100.0, int(arena.time - boss_t), arena.horde.n])
-		print("%s END %s won=%s gods=%d lv=%d kills=%d hp=%.0f\n  w=%s\n  p=%s" % [id, _t(arena.time), arena.won, arena.gods_beaten, arena.level, arena.kills, arena.player.hp, arena.arsenal.weapons, arena.arsenal.passives])
+		print("%s END %s won=%s gods=%d lv=%d kills=%d hp=%.0f\n  w=%s\n  p=%s\n  evo=%s" % [id, _t(arena.time), arena.won, arena.gods_beaten, arena.level, arena.kills, arena.player.hp, arena.arsenal.weapons, arena.arsenal.passives, arena.arsenal.evolved.keys()])
 		arena.queue_free()
 		await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))

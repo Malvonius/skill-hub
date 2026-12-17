@@ -6,6 +6,7 @@ const MAX_WEAPONS := 6
 const MAX_PASSIVES := 6
 const MIN_COOLDOWN := 0.15
 const ORBIT_HIT_COOLDOWN := 0.5
+const ORB_CAP := 12
 const PROJ_CAP := 400
 const GRAVITY := 380.0
 
@@ -34,6 +35,7 @@ var fx: Fx
 var rng: RandomNumberGenerator
 var weapons := {}   # id -> level
 var passives := {}  # id -> level
+var evolved := {}   # weapon id -> true once it took its divine form
 var _timers := {}
 var _projs: Array[Proj] = []
 var _pools: Array[SpritePool] = []
@@ -56,7 +58,22 @@ func setup(p: Player, h: Horde, effects: Fx, random: RandomNumberGenerator) -> v
 		_pools.append(pool)
 	_orb_pool = SpritePool.new()
 	add_child(_orb_pool)
-	_orb_pool.setup(load("res://art/skull.png"), 8, true)
+	_orb_pool.setup(load("res://art/skull.png"), ORB_CAP, true)
+
+
+## A weapon that may evolve now: maxed, with its passive owned, not yet evolved. "" if none.
+func ready_evolution() -> String:
+	for id: String in weapons:
+		if not evolved.has(id) and weapons[id] >= GameData.max_level(id) and passives.has(GameData.EVOLUTIONS[id]["passive"]):
+			return id
+	return ""
+
+
+func evolve(id: String) -> void:
+	if not weapons.has(id) or evolved.has(id):
+		push_error("Arsenal.evolve: cannot evolve %s" % id)
+		return
+	evolved[id] = true
 
 
 func level_of(id: String) -> int:
@@ -110,9 +127,9 @@ func _recompute_stats() -> void:
 func step(dt: float) -> void:
 	_time += dt
 	for id: String in weapons:
-		var s := GameData.weapon_stats(id, weapons[id])
+		var s := GameData.weapon_stats(id, weapons[id], evolved.has(id))
 		if id == "kreis":
-			_orbit(dt, s, int(s["count"]) + int(player.stats["amount"]))
+			_orbit(dt, s, mini(int(s["count"]) + int(player.stats["amount"]), ORB_CAP))
 			continue
 		_timers[id] -= dt
 		if _timers[id] <= 0.0:
