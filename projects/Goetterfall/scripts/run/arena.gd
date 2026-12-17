@@ -28,8 +28,18 @@ var path_plan: Array[int] = []  # tests: a fixed route instead of the choice
 var realm_time := 0.0
 var gods_beaten := 0
 var kills := 0
-var level := 1
-var xp := 0.0
+var levels := PackedInt32Array([1])  # per hero: co-op heroes level on their own
+var xps := PackedFloat32Array([0.0])
+var level: int:  # this machine's hero
+	get:
+		return levels[local_slot]
+	set(v):
+		levels[local_slot] = v
+var xp: float:
+	get:
+		return xps[local_slot]
+	set(v):
+		xps[local_slot] = v
 var over := false
 var won := false
 var started := false
@@ -130,6 +140,12 @@ func _ready() -> void:
 	local_slot = 0 if coop == null else coop.local_slot()
 	player = players[local_slot]
 	arsenal = arsenals[local_slot]
+	levels.resize(heroes)
+	levels.fill(1)
+	xps.resize(heroes)
+	xps.fill(0.0)
+	gamble.golds.resize(heroes)
+	gamble.golds.fill(0)
 	_pending.resize(heroes)
 	_pending.fill(0)
 	_choosing.resize(heroes)
@@ -183,7 +199,8 @@ func start(character_id: String) -> void:
 		arsenals[i].setup(p, horde, fx, rng)
 		arsenals[i].apply(p.def["weapon"])
 		p.add_child(_make_light(Color(1.0, 0.86, 0.66), 2.4, 1.1))
-	gamble.gold = int(meta.get("gold", 0.0))
+	for i in players.size():
+		gamble.golds[i] = int((meta if coop == null else coop.meta(i)).get("gold", 0.0))
 	boss.setup(horde, players, rng)
 	fallen.setup(horde, players, rng)
 	if coop == null or coop.is_host:
@@ -253,23 +270,24 @@ func step(dt: float) -> void:
 	_contact_damage()
 	horde.compact()
 	horde.render(targets)
-	var gained := 0.0
+	var gained := false
 	for i in players.size():
 		var p := players[i]
 		var got := souls.step(dt, p.position, p.magnet_radius(), i + 1)
-		gained += got * float(p.stats["growth"])
+		if got > 0:
+			gained = true
+			_gain_xp(i, got * float(p.stats["growth"]))
 		var coin := coins.step(dt, p.position, p.magnet_radius(), i + 1)
 		if coin > 0:
 			sound.play("coin")
-		gamble.gold += coin * (2 if arsenals[i].blessings.has("goldrausch") else 1)
+		gamble.golds[i] += coin * (2 if arsenals[i].blessings.has("goldrausch") else 1)
 	souls.render()
 	coins.render()
 	gamble.step(dt)
 	tint_realm()
 	follow(dt)
-	if gained > 0.0:
+	if gained:
 		sound.play("soul")
-		_gain_xp(gained)
 	_burst_souls()
 	for i in players.size():
 		var p := players[i]
@@ -678,14 +696,13 @@ func grant_levelups(count: int, slot: int = 0) -> void:
 	_flush_offers()
 
 
-## XP is shared: every level gives every hero a choice.
-func _gain_xp(amount: float) -> void:
-	xp += amount
-	while xp >= GameData.xp_needed(level):
-		xp -= GameData.xp_needed(level)
-		level += 1
-		for i in _pending.size():
-			_pending[i] += 1
+## Each hero collects its own souls and levels on its own.
+func _gain_xp(slot: int, amount: float) -> void:
+	xps[slot] += amount
+	while xps[slot] >= GameData.xp_needed(levels[slot]):
+		xps[slot] -= GameData.xp_needed(levels[slot])
+		levels[slot] += 1
+		_pending[slot] += 1
 	_flush_offers()
 
 

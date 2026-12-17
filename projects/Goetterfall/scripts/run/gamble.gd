@@ -13,7 +13,12 @@ const REFUND_GOLD := 60
 const SPIN_FRAMES := 10
 const SPIN_FRAME_TIME := 0.08
 
-var gold := 0
+var golds := PackedInt32Array([0])  # per hero
+var gold: int:  # the actor's purse
+	get:
+		return golds[actor]
+	set(v):
+		golds[actor] = v
 var curse_t := 0.0
 var busy := false
 var bet := {}
@@ -258,10 +263,10 @@ func _step_bet(dt: float) -> void:
 		won = arena.kills - _bet_kills0 >= int(bet["goal"])
 		lost = not won and bet_t <= 0.0
 	if won:
-		gold += BET_GOLD
 		arena.sound.play("win", 0.0)
 		for i in arena.players.size():  # a won bet pays every hero
 			actor = i
+			gold += BET_GOLD
 			gift(BET_GIFTS)
 		_say("Wette gewonnen! +%d Gaben, +%d Gold" % [BET_GIFTS, BET_GOLD])
 		bet = {}
@@ -298,7 +303,7 @@ func _reel_text(reels: Array) -> String:
 
 
 func _refresh_status() -> void:
-	var parts := PackedStringArray(["Gold %d" % gold])
+	var parts := PackedStringArray()
 	if curse_t > 0.0:
 		parts.append("Fluch %d s" % int(ceil(curse_t)))
 	if not bet.is_empty():
@@ -307,4 +312,9 @@ func _refresh_status() -> void:
 	if _flash_t > 0.0:
 		parts.append(_flash)
 	status = "   ".join(parts)
-	arena.hud.set_status(status)
+	arena.hud.set_status(status_for(golds[arena.local_slot]))
+
+
+## The status line with one hero's gold in front (co-op clients build theirs from the snapshot).
+func status_for(purse: int) -> String:
+	return "Gold %d" % purse + ("   " + status if status != "" else "")
