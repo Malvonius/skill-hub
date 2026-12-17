@@ -70,11 +70,13 @@ func spawn(k: int, at: Vector2, hp_mult: float) -> bool:
 
 
 ## Moves everyone toward the target, applies knockback, then rebuilds the grid and pushes overlapping neighbours apart.
-func step(dt: float, target: Vector2) -> void:
+## targets: the living heroes; each enemy walks to the nearest one.
+func step(dt: float, targets: PackedVector2Array) -> void:
 	var decay := maxf(0.0, 1.0 - KNOCKBACK_DECAY * dt)
+	var many := targets.size() > 1
 	for i in n:
 		var p := pos[i]
-		var to := target - p
+		var to := (_nearest_target(p, targets) if many else targets[0]) - p
 		var d := to.length()
 		var v := push[i]
 		if d > 1.0:
@@ -179,12 +181,25 @@ func compact() -> void:
 			i += 1
 
 
-func render(target: Vector2) -> void:
+static func _nearest_target(p: Vector2, targets: PackedVector2Array) -> Vector2:
+	var best := targets[0]
+	var best_d := p.distance_squared_to(best)
+	for t in targets:
+		var d := p.distance_squared_to(t)
+		if d < best_d:
+			best_d = d
+			best = t
+	return best
+
+
+func render(targets: PackedVector2Array) -> void:
 	_pool_fill.fill(0)
+	var many := targets.size() > 1
 	for i in n:
 		var k := kind[i]
 		var slot := _pool_fill[k]
-		_pools[k].put(slot, pos[i].round(), 0.0, target.x < pos[i].x, flash[i])
+		var tx := (_nearest_target(pos[i], targets) if many else targets[0]).x
+		_pools[k].put(slot, pos[i].round(), 0.0, tx < pos[i].x, flash[i])
 		_pool_fill[k] = slot + 1
 	for k in _pools.size():
 		_pools[k].finish(_pool_fill[k])

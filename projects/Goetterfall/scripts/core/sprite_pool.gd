@@ -18,7 +18,13 @@ shader_type canvas_item;
 render_mode unshaded;
 """
 
+## Online co-op: while record is on, every put() is also packed into rec (2 ints per instance,
+## positions relative to origin) so the host can send what it drew. See Coop.
+static var record := false
+static var origin := Vector2.ZERO
+
 var capacity := 0
+var rec := PackedInt32Array()
 var _mm: MultiMesh
 
 
@@ -53,6 +59,25 @@ func put(i: int, at: Vector2, rot: float, flip: bool, flash: float = 0.0, scale_
 	_mm.set_instance_transform_2d(i, Transform2D(rot, Vector2(-scale_f if flip else scale_f, scale_f), 0.0, at))
 	if _mm.use_custom_data:
 		_mm.set_instance_custom_data(i, Color(flash, 0.0, 0.0, 0.0))
+	if record:
+		var x := roundi(at.x - origin.x)
+		var y := roundi(at.y - origin.y)
+		if absi(x) < 32000 and absi(y) < 32000:  # farther away nobody can see it
+			rec.append((x << 16) | (y & 0xFFFF))
+			rec.append(int(fposmod(rot, TAU) * 40.0) | (int(flip) << 8) | (int(clampf(flash, 0.0, 1.0) * 255.0) << 9) | (clampi(roundi(scale_f * 32.0), 0, 255) << 17))
+
+
+## Draws instances packed by put() on another machine (co-op client).
+func put_packed(data: PackedInt32Array, at: Vector2) -> void:
+	var count := mini(data.size() / 2, capacity)
+	for j in count:
+		var a := data[j * 2]
+		var b := data[j * 2 + 1]
+		var y := a & 0xFFFF
+		if y >= 32768:
+			y -= 65536
+		put(j, at + Vector2(a >> 16, y), float(b & 0xFF) / 40.0, (b >> 8) & 1 == 1, float((b >> 9) & 0xFF) / 255.0, float((b >> 17) & 0xFF) / 32.0)
+	finish(count)
 
 
 func finish(count: int) -> void:

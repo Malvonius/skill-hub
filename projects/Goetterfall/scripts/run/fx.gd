@@ -9,6 +9,8 @@ const RING_LIFE := 0.3
 var _bolts: Array = []  # [from, to, life, seed]
 var _puffs: Array = []  # [at, life, color]
 var _rings: Array = []  # [at, radius, life, color]
+var log_events := false  # co-op host: keep every call for the next snapshot
+var events: Array = []  # [kind, a, b, c]
 
 
 func _ready() -> void:
@@ -19,16 +21,39 @@ func _ready() -> void:
 
 
 func bolt(from: Vector2, to: Vector2) -> void:
+	if log_events:
+		events.append([0, from, to, 0])
 	_bolts.append([from, to, BOLT_LIFE, randi()])
 
 
 func puff(at: Vector2, color: Color) -> void:
+	if log_events:
+		events.append([1, at, color, 0])
 	if _puffs.size() < 200:
 		_puffs.append([at, PUFF_LIFE, color])
 
 
 func ring(at: Vector2, radius: float, color: Color) -> void:
+	if log_events:
+		events.append([2, at, color, radius])
 	_rings.append([at, radius, RING_LIFE, color])
+
+
+## Co-op client: replays effects the host logged.
+func replay(list: Array) -> void:
+	for e: Variant in list:
+		if not (e is Array and e.size() == 4 and e[1] is Vector2):
+			continue
+		match int(e[0]):
+			0:
+				if e[2] is Vector2:
+					bolt(e[1], e[2])
+			1:
+				if e[2] is Color:
+					puff(e[1], e[2])
+			2:
+				if e[2] is Color:
+					ring(e[1], clampf(float(e[3]), 0.0, 400.0), e[2])
 
 
 func step(dt: float) -> void:

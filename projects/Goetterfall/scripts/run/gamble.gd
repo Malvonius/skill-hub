@@ -19,6 +19,8 @@ var busy := false
 var bet := {}
 var bet_t := 0.0
 var arena: Arena
+var actor := 0  # hero slot at the shrine or chest (co-op); bets belong to the whole party
+var status := ""  # last status line, sent to co-op clients
 var _bet_kills0 := 0
 var _bet_hits0 := 0
 var _next_bet := BET_FIRST
@@ -70,17 +72,33 @@ func step(dt: float) -> void:
 
 
 func _check_spots() -> void:
-	var p := arena.player.position
 	for spot in _spots:
-		var d2: float = p.distance_squared_to(spot["pos"])
+		var d2 := INF
+		var who := 0
+		for i in arena.players.size():
+			var p := arena.players[i]
+			var d: float = p.position.distance_squared_to(spot["pos"])
+			if d < d2 and not p.is_dead():
+				d2 = d
+				who = i
 		if not spot["armed"]:
 			spot["armed"] = d2 > REARM * REARM
 		elif d2 < TOUCH * TOUCH:
+			actor = who
 			if spot["kind"] == "shrine":
 				open_shrine(spot)
 			else:
 				open_chest(spot)
 			return
+
+
+## Spots for co-op clients: [kind (0 shrine, 1 chest), x, y] each.
+func spot_data() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for spot in _spots:
+		var at: Vector2 = spot["pos"]
+		out.append_array([0.0 if spot["kind"] == "shrine" else 1.0, at.x, at.y])
+	return out
 
 
 func _consume(spot: Dictionary) -> void:
@@ -93,8 +111,10 @@ func _consume(spot: Dictionary) -> void:
 
 
 func _ask(title: String, body: String, options: Array[String]) -> int:
-	if arena.autopilot:
+	if arena.autopilot and arena.coop == null:
 		return 0
+	if arena.coop != null:
+		return await arena.coop.ask(actor, title, body, options)
 	arena.hud.show_prompt(title, body, options)
 	var i: int = await arena.hud.answered
 	return i
@@ -102,18 +122,22 @@ func _ask(title: String, body: String, options: Array[String]) -> int:
 
 func _frame(title: String, body: String) -> void:
 	arena.sound.play("tick")
-	if arena.autopilot:
+	if arena.autopilot and arena.coop == null:
 		return
-	arena.hud.show_prompt(title, body, [])
+	if arena.coop != null:
+		arena.coop.show_all(title, body)
+	else:
+		arena.hud.show_prompt(title, body, [])
 	await arena.get_tree().create_timer(SPIN_FRAME_TIME, true).timeout
 
 
 func _pause(on: bool) -> void:
 	busy = on
-	if not arena.autopilot:
-		arena.get_tree().paused = on
+	arena.set_paused(on)
 	if not on:
 		arena.hud.hide_prompt()
+		if arena.coop != null:
+			arena.coop.event_all("hide_prompt", [])
 		arena.grant_levelups(0)
 
 
@@ -131,7 +155,7 @@ func open_shrine(spot: Dictionary) -> void:
 		return
 	var price: Array = Fortune.SHRINE_PRICES[i]
 	gold -= int(price[2])
-	var player := arena.player
+	var player := arena.players[actor]
 	player.hp = maxf(1.0, player.hp - player.max_hp * float(price[1]))
 	_consume(spot)
 	_refresh_status()
@@ -163,7 +187,7 @@ func open_shrine(spot: Dictionary) -> void:
 	_pause(false)
 	if levels > 0:
 		arena.sound.play("win", 0.0)
-		arena.grant_levelups(levels)
+		arena.grant_levelups(levels, actor)
 
 
 func open_chest(spot: Dictionary) -> void:
@@ -181,30 +205,33 @@ func open_chest(spot: Dictionary) -> void:
 		_cursed()
 		result = "FLUCH! Die Truhe beißt zurück."
 	else:
-		if arena.arsenal.blessings.has("midas"):
+		var arsenal := arena.arsenals[actor]
+		if arsenal.blessings.has("midas"):
 			n += 1
 		arena.sound.play("win", 0.0)
 		result = "%d Gaben:\n%s" % [n, ", ".join(gift(n))]
-		var evo := arena.arsenal.ready_evolution()
+		var evo := arsenal.ready_evolution()
 		if evo != "":
-			arena.arsenal.evolve(evo)
+			arsenal.evolve(evo)
 			var def: Dictionary = GameData.EVOLUTIONS[evo]
 			result = "GÖTTLICHE FORM: %s!\n%s\n\n%s" % [def["name"], def["desc"], result]
 	await _ask(title, result, ["Weiter"] as Array[String])
 	_pause(false)
 
 
-## Applies n random upgrades at once (chests, won bets). Returns their names.
+## Applies n random upgrades at once to the actor's build (chests, won bets). Returns their names.
 func gift(n: int) -> PackedStringArray:
 	var names := PackedStringArray()
+	var arsenal := arena.arsenals[actor]
 	for k in n:
-		var id: String = arena.arsenal.roll_offers(1)[0]
-		arena.arsenal.apply(id)
+		var id: String = arsenal.roll_offers(1)[0]
+		arsenal.apply(id)
 		names.append(GameData.display_name(id))
 	return names
 
 
 func offer_bet() -> void:
+	actor = 0  # the host speaks for the party
 	_pause(true)
 	var minutes := maxf(arena.time / 60.0, 1.0)
 	var b := Fortune.make_bet(arena.rng, arena.kills / minutes)
@@ -214,7 +241,7 @@ func offer_bet() -> void:
 		bet = b
 		bet_t = float(b["time"])
 		_bet_kills0 = arena.kills
-		_bet_hits0 = arena.player.hits_taken
+		_bet_hits0 = _hits()
 	_pause(false)
 
 
@@ -225,7 +252,7 @@ func _step_bet(dt: float) -> void:
 	var won := false
 	var lost := false
 	if bet["id"] == "untouched":
-		lost = arena.player.hits_taken > _bet_hits0
+		lost = _hits() > _bet_hits0
 		won = not lost and bet_t <= 0.0
 	else:
 		won = arena.kills - _bet_kills0 >= int(bet["goal"])
@@ -233,7 +260,9 @@ func _step_bet(dt: float) -> void:
 	if won:
 		gold += BET_GOLD
 		arena.sound.play("win", 0.0)
-		gift(BET_GIFTS)
+		for i in arena.players.size():  # a won bet pays every hero
+			actor = i
+			gift(BET_GIFTS)
 		_say("Wette gewonnen! +%d Gaben, +%d Gold" % [BET_GIFTS, BET_GOLD])
 		bet = {}
 	elif lost:
@@ -248,7 +277,15 @@ func _cursed() -> void:
 
 
 func _curse_time() -> float:
-	return Fortune.CURSE_TIME * (0.5 if arena.arsenal.blessings.has("fluchbrecher") else 1.0)
+	var breaker := arena.arsenals.any(func(a: Arsenal) -> bool: return a.blessings.has("fluchbrecher"))
+	return Fortune.CURSE_TIME * (0.5 if breaker else 1.0)
+
+
+func _hits() -> int:
+	var total := 0
+	for p in arena.players:
+		total += p.hits_taken
+	return total
 
 
 func _say(text: String) -> void:
@@ -269,4 +306,5 @@ func _refresh_status() -> void:
 		parts.append("Wette%s %d s" % [progress, int(ceil(bet_t))])
 	if _flash_t > 0.0:
 		parts.append(_flash)
-	arena.hud.set_status("   ".join(parts))
+	status = "   ".join(parts)
+	arena.hud.set_status(status)

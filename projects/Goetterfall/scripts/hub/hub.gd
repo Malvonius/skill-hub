@@ -19,6 +19,8 @@ var _panel_box: VBoxContainer
 var _scroll: ScrollContainer
 const PANEL_MAX_H := 330.0
 var _light_tex: GradientTexture2D
+var _lobby := false  # the co-op lobby is the open panel
+var _address := "127.0.0.1"
 
 
 func _ready() -> void:
@@ -58,6 +60,13 @@ func _ready() -> void:
 	cam.position = Vector2(320, 180)
 	add_child(cam)
 	_build_ui()
+	var net := NetSession.get_net()
+	if net != null:
+		net.roster_changed.connect(_on_roster_changed)
+		net.closed.connect(_on_net_closed)
+		if net.active():  # back from a co-op run: the party stays together
+			net.lobby_open()
+			open_lobby()
 
 
 func _gradient() -> GradientTexture2D:
@@ -216,6 +225,100 @@ func _close_button() -> void:
 
 func close_panel() -> void:
 	_panel.visible = false
+	_lobby = false
+
+
+func _button(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(300, 0)
+	b.pressed.connect(action)
+	_panel_box.add_child(b)
+	return b
+
+
+func host_coop() -> void:
+	if NetSession.get_net().host() != OK:
+		_open_text("Koop", "Hosten fehlgeschlagen. Ist Port %d schon belegt?" % NetSession.PORT)
+		return
+	open_lobby()
+
+
+func open_join() -> void:
+	_clear_panel("Koop beitreten")
+	var edit := LineEdit.new()
+	edit.text = _address
+	edit.placeholder_text = "IP-Adresse des Hosts"
+	edit.custom_minimum_size = Vector2(300, 0)
+	edit.text_submitted.connect(join_coop)
+	_panel_box.add_child(edit)
+	_button("Verbinden", func() -> void: join_coop(edit.text))
+	_close_button()
+	edit.grab_focus()
+
+
+func join_coop(address: String) -> void:
+	_address = address.strip_edges()
+	if _address == "" or NetSession.get_net().join(_address) != OK:
+		_open_text("Koop", "Adresse ungültig.")
+		return
+	open_lobby()
+
+
+## Who is in the party, the hero choice and (host) the start button.
+func open_lobby() -> void:
+	var net := NetSession.get_net()
+	_clear_panel("Koop-Lobby (%d/%d)" % [net.roster.size(), NetSession.MAX_PLAYERS])
+	_lobby = true
+	var lines := PackedStringArray()
+	if net.is_host():
+		lines.append("Deine Adresse: %s  ·  Port %d (UDP)" % [", ".join(_local_ips()), NetSession.PORT])
+	var ids := net.ids()
+	if ids.is_empty():
+		lines.append("Verbinde …")
+	for k in ids.size():
+		var id: int = ids[k]
+		var hero := str(net.roster[id]["hero"])
+		lines.append("P%d  %s%s" % [k + 1, GameData.CHARACTERS[hero]["name"], "  (du)" if id == multiplayer.get_unique_id() else ""])
+	if not net.is_host() and not ids.is_empty():
+		lines.append("Warte auf den Host …")
+	var info := Label.new()
+	info.text = "\n".join(lines)
+	_panel_box.add_child(info)
+	if net.is_host():
+		_button("Lauf starten", net.start_run)
+	for id in GameData.CHARACTER_ORDER:
+		if GameData.hero_lock(id, Save.memories) == "":
+			var c: Dictionary = GameData.CHARACTERS[id]
+			var b := _button("Held: %s – %s" % [c["name"], GameData.display_name(c["weapon"])], func() -> void: net.set_hero(id))
+			b.icon = load(c["tex"])
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_button("Lobby verlassen", leave_coop)
+	_close_button()
+	(_panel_box.get_child(2) as Button).grab_focus()
+
+
+func leave_coop() -> void:
+	NetSession.get_net().leave()
+	close_panel()
+
+
+func _on_roster_changed() -> void:
+	if _lobby and _panel.visible:
+		open_lobby()
+
+
+func _on_net_closed(reason: String) -> void:
+	_lobby = false
+	_open_text("Koop", reason)
+
+
+static func _local_ips() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in IP.get_local_addresses():
+		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
+			out.append(a)
+	return out if not out.is_empty() else PackedStringArray(["127.0.0.1"])
 
 
 func _open_text(title: String, body: String) -> void:
@@ -257,6 +360,10 @@ func open_runes() -> void:
 
 
 func open_heroes() -> void:
+	var net := NetSession.get_net()
+	if net != null and net.active():
+		open_lobby()
+		return
 	_clear_panel("Wer steigt hinab ins Nebelmoor?")
 	if not Save.run.is_empty():
 		var r := Save.run
@@ -279,6 +386,9 @@ func open_heroes() -> void:
 		b.text = "%s – %s\n%s" % [c["name"], GameData.display_name(c["weapon"]), c["perk"] if lock == "" else lock]
 		b.pressed.connect(func() -> void: descend(id))
 		_panel_box.add_child(b)
+	if NetSession.get_net() != null:
+		_button("Koop online: Spiel hosten", host_coop)
+		_button("Koop online: Spiel beitreten", open_join)
 	_close_button()
 	(_panel_box.get_child(1) as Button).grab_focus()
 
