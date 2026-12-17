@@ -185,7 +185,17 @@ const MOORGHOST := 27  # +1 per realm, see the end of ENEMIES
 ## Realms in run order. waves: [unlock seconds, enemy kind, weight]. pattern: boss attack style.
 ## Stage maps (StageMap): obstacle art -> collision radius in world px, hazards, landmarks.
 const OBSTACLE_RADIUS := {"pillar": 9.0, "deadtree": 7.0, "ashtree": 7.0, "rock": 14.0, "graverock": 14.0,
-	"obsidian": 14.0, "column": 9.0, "crystal": 11.0}
+	"obsidian": 14.0, "column": 9.0, "crystal": 11.0, "brazier": 6.0}
+## Ambient particles per realm: color, fall direction, speed, count, pixel size, soft (big blurred puffs).
+const WEATHER := {
+	"mist": {"color": Color(0.7, 0.8, 0.9, 0.12), "dir": Vector2(1, 0.1), "speed": 8.0, "amount": 24, "size": 1.6, "soft": true},
+	"embers": {"color": Color(1.0, 0.5, 0.15, 0.9), "dir": Vector2(0.2, -1), "speed": 22.0, "amount": 80, "size": 2.0, "soft": false},
+	"snow": {"color": Color(0.95, 0.97, 1.0, 0.85), "dir": Vector2(-0.3, 1), "speed": 26.0, "amount": 160, "size": 3.0, "soft": false},
+	"motes": {"color": Color(0.8, 1.0, 0.7, 0.7), "dir": Vector2(0.1, -0.4), "speed": 6.0, "amount": 60, "size": 2.0, "soft": false},
+	"dust": {"color": Color(0.95, 0.85, 0.65, 0.35), "dir": Vector2(1, 0.15), "speed": 30.0, "amount": 90, "size": 2.0, "soft": false},
+	"ash": {"color": Color(0.6, 0.55, 0.6, 0.7), "dir": Vector2(0.15, 1), "speed": 14.0, "amount": 110, "size": 2.5, "soft": false},
+}
+const SPRING_HEAL := 4.0  # hp per second in a healing spring
 ## dps: damage per second to heroes standing in it; slow: share of move speed lost.
 const HAZARDS := {
 	"poison": {"name": "Giftsumpf", "color": Color(0.35, 0.8, 0.3, 0.35), "dps": 5.0, "slow": 0.15},
@@ -206,37 +216,37 @@ const REALMS := [
 		"name": "Nebelmoor von Niflheim", "dark": Color(0.3, 0.25, 0.38), "ground": Color(1, 1, 1), "light": Color(0.45, 0.65, 1.0),
 		"waves": [[0.0, DRAUGR, 0.65], [60.0, WOLF, 0.28], [120.0, TROLL, 0.07], [45.0, MOORGHOST + 0, 0.25]],
 		"boss": HEL, "summon": DRAUGR, "pattern": "rings", "memory": "hel",
-		"map": {"obstacles": ["pillar", "deadtree"], "hazard": "poison"},
+		"map": {"obstacles": ["pillar", "deadtree"], "hazard": "poison", "decals": ["mushroom", "reeds", "grass", "bones"], "weather": "mist"},
 	},
 	{
 		"name": "Aschewald von Járnviðr", "dark": Color(0.4, 0.25, 0.2), "ground": Color(1.0, 0.72, 0.6), "light": Color(1.0, 0.55, 0.3),
 		"waves": [[0.0, WOLFBROOD, 0.6], [0.0, WOLF, 0.3], [90.0, ASHTROLL, 0.1], [60.0, MOORGHOST + 1, 0.25]],
 		"boss": FENRIR, "summon": WOLFBROOD, "pattern": "dash", "memory": "fenrir",
-		"map": {"obstacles": ["ashtree", "rock"], "hazard": "lava"},
+		"map": {"obstacles": ["ashtree", "rock"], "hazard": "lava", "decals": ["embers", "embers", "pebbles", "bones"], "weather": "embers"},
 	},
 	{
 		"name": "Gefrorenes Asgard", "dark": Color(0.24, 0.3, 0.44), "ground": Color(0.8, 0.9, 1.0), "light": Color(0.7, 0.9, 1.0),
 		"waves": [[0.0, EINHERJAR, 0.45], [0.0, DEAD_RAVEN, 0.45], [120.0, TROLL, 0.1], [80.0, MOORGHOST + 2, 0.08]],
 		"boss": ODIN, "summon": DEAD_RAVEN, "pattern": "spear", "memory": "odin",
-		"map": {"obstacles": ["crystal", "pillar"], "hazard": "ice"},
+		"map": {"obstacles": ["crystal", "pillar"], "hazard": "ice", "decals": ["snowdrift", "snowdrift", "pebbles", "skulls"], "weather": "snow"},
 	},
 	{
 		"name": "Asphodeloswiese", "dark": Color(0.3, 0.32, 0.26), "ground": Color(0.85, 0.95, 0.8), "light": Color(0.85, 1.0, 0.7),
 		"waves": [[0.0, SHADE, 0.6], [45.0, HARPY, 0.3], [150.0, EINHERJAR, 0.1], [30.0, MOORGHOST + 3, 0.25]],
 		"boss": PERSEPHONE, "summon": SHADE, "pattern": "bloom", "memory": "persephone",
-		"map": {"obstacles": ["graverock", "deadtree"], "hazard": "mist"},
+		"map": {"obstacles": ["graverock", "deadtree"], "hazard": "mist", "decals": ["asphodel", "asphodel", "grass", "skulls"], "weather": "motes"},
 	},
 	{
 		"name": "Ruinen des Olymp", "dark": Color(0.36, 0.3, 0.26), "ground": Color(1.0, 0.92, 0.8), "light": Color(1.0, 0.85, 0.5),
 		"waves": [[0.0, GORGON, 0.5], [0.0, HARPY, 0.35], [60.0, MINOTAUR, 0.15], [90.0, MOORGHOST + 4, 0.1]],
 		"boss": ARES, "summon": MINOTAUR, "pattern": "war", "memory": "ares",
-		"map": {"obstacles": ["column", "rock"], "hazard": "fire"},
+		"map": {"obstacles": ["column", "rock"], "hazard": "fire", "decals": ["shards", "pebbles", "grass", "bones"], "weather": "dust"},
 	},
 	{
 		"name": "Tartaros", "dark": Color(0.26, 0.18, 0.3), "ground": Color(0.75, 0.6, 0.85), "light": Color(1.0, 0.75, 0.3),
 		"waves": [[0.0, FURY, 0.45], [0.0, SHADE, 0.35], [30.0, TITANSPAWN, 0.12], [120.0, DRAUGR, 0.08], [60.0, MOORGHOST + 5, 0.25]],
 		"boss": KRONOS, "summon": TITANSPAWN, "pattern": "kronos", "memory": "kronos",
-		"map": {"obstacles": ["obsidian", "column"], "hazard": "lava"},
+		"map": {"obstacles": ["obsidian", "column"], "hazard": "lava", "decals": ["chains", "brimstone", "skulls", "bones"], "weather": "ash"},
 	},
 ]
 

@@ -105,6 +105,7 @@ var _cam: Camera2D
 var map: StageMap
 var _decal_tex: Array[Texture2D] = []
 var _fog: ColorRect
+var _weather: CPUParticles2D
 var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
@@ -147,8 +148,6 @@ func _ready() -> void:
 	add_child(_dark)
 	_light_tex = _make_light_texture()
 	_rune_tex = load("res://art/runestone.png")
-	for n in ["grass", "bones", "pebbles", "skulls"]:
-		_decal_tex.append(load("res://art/%s.png" % n))
 	_shrine_tex = load("res://art/shrine.png")
 	_chest_tex = load("res://art/chest.png")
 
@@ -169,6 +168,17 @@ func _ready() -> void:
 	fog_mat.shader.code = FOG_SHADER
 	_fog.material = fog_mat
 	add_child(_fog)
+	_weather = CPUParticles2D.new()
+	_weather.local_coords = false  # drops stay in the world while the camera moves
+	_weather.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_weather.emission_rect_extents = Vector2(380, 230)
+	_weather.lifetime = 8.0
+	_weather.preprocess = 8.0
+	_weather.z_index = 14
+	var unlit := CanvasItemMaterial.new()
+	unlit.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # weather stays visible in the dark
+	_weather.material = unlit
+	add_child(_weather)
 
 	souls = Souls.new()
 	add_child(souls)
@@ -335,6 +345,8 @@ func step(dt: float) -> void:
 		p.step(dt, move)  # remote heroes: position comes from their peer, the rest runs here
 		if not p.is_dead() and not hz.is_empty():
 			p.hp = maxf(0.0, p.hp - float(hz["dps"]) * dt)
+		if not p.is_dead() and map.spring_at(p.position):
+			p.heal(GameData.SPRING_HEAL * dt)
 	_spawn(dt)
 	var targets := _targets()
 	horde.step(dt, targets)
@@ -417,6 +429,7 @@ func follow(dt: float) -> void:
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
 	_fog.position = _cam.get_screen_center_position() - _fog.size * 0.5
+	_weather.position = _cam.get_screen_center_position()
 	_update_camera(dt)
 	_prop_t -= dt
 	if _prop_t <= 0.0:
@@ -894,11 +907,32 @@ func _apply_realm() -> void:
 		chest.reparent(map)
 		gamble.add_spot("chest", altar + Vector2(0, 14), chest, ALTAR_KEY)
 	_dark.color = def["dark"]
+	_decal_tex.clear()
+	for n: String in def["map"]["decals"]:
+		_decal_tex.append(load("res://art/%s.png" % n))
+	_set_weather(GameData.WEATHER[def["map"]["weather"]])
 	if _fog != null:
 		(_fog.material as ShaderMaterial).set_shader_parameter("tint", Color(def["light"], 0.16))
 	_ground.self_modulate = def["ground"]
 	if hud != null:
 		hud.banner("Reich %d: %s" % [stage + 1, def["name"]])
+
+
+func _set_weather(w: Dictionary) -> void:
+	if _weather == null:
+		return
+	_weather.amount = int(w["amount"])
+	_weather.color = w["color"]
+	var dir: Vector2 = w["dir"]
+	_weather.direction = dir.normalized()
+	_weather.spread = 25.0
+	_weather.gravity = Vector2.ZERO
+	_weather.initial_velocity_min = float(w["speed"]) * 0.6
+	_weather.initial_velocity_max = float(w["speed"])
+	_weather.texture = _light_tex if w["soft"] else null
+	_weather.scale_amount_min = float(w["size"]) * (1.0 if w["soft"] else 0.7)
+	_weather.scale_amount_max = float(w["size"]) * (1.6 if w["soft"] else 1.0)
+	_weather.restart()
 
 
 ## Well heals, hoard pays the hero who touches it; the altar's chest is a normal gamble spot.

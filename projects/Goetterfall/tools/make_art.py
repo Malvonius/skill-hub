@@ -434,6 +434,72 @@ SPRITES.update({  # ground decals, tinted per realm in game
         "...s.dd.",
         "..sdd...",
     ],
+    "mushroom": [
+        "........",
+        ".mme....",
+        "meeem.mm",
+        ".hh.meem",
+        ".hh..hh.",
+        "zZhZzhhZ",
+    ],
+    "reeds": [
+        ".h...h..",
+        ".z..hz.h",
+        ".z.z.z.z",
+        "zz.z.zzz",
+        "ZzZzZzZz",
+    ],
+    "embers": [
+        "....y...",
+        ".a....a.",
+        "..dkd.y.",
+        ".dsakd..",
+        "..kdk...",
+    ],
+    "snowdrift": [
+        "...ww.....",
+        ".wwPPww...",
+        "wPPwwPPww.",
+        "lwwlwwwlww",
+    ],
+    "asphodel": [
+        ".n...n..",
+        "nbn.nbn.",
+        ".n.z.n..",
+        "..zZz.z.",
+        ".ZzZzZz.",
+    ],
+    "shards": [
+        "..aa.....",
+        ".ahha..a.",
+        ".aah..aha",
+        "...a.hh..",
+        "..kk.....",
+    ],
+    "chains": [
+        ".ss..ss...",
+        "s..ss..ss.",
+        ".ss..ss..s",
+        "......ss..",
+    ],
+    "brimstone": [
+        "..y.....",
+        ".yky..y.",
+        "kdkdk.ky",
+        ".kdk.kdk",
+    ],
+    "brazier": [  # fire bowl on a stand, lights the dark
+        "....y....",
+        "...yay.y.",
+        "..yagay..",
+        ".yagggay.",
+        ".dsssssd.",
+        "..dsssd..",
+        "...dsd...",
+        "...dsd...",
+        "..dsssd..",
+        ".ddddddd.",
+    ],
     "skulls": [
         ".bbb..bbb.",
         "bnnnbbnnnb",
@@ -442,7 +508,7 @@ SPRITES.update({  # ground decals, tinted per realm in game
         ".bkb..bkb.",
     ],
 })
-SCALE = {"frostriese": 2, "zyklop": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
+SCALE = {"brazier": 2, "frostriese": 2, "zyklop": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
