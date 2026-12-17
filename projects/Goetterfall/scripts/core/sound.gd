@@ -18,6 +18,8 @@ var _streams := {}
 var _last := {}  # name -> engine time of last play
 var _music: Array[AudioStreamPlayer] = []
 var _track := ""
+var log_events := false  # co-op host: sounds for the next snapshot
+var events := PackedStringArray()
 
 
 func _ready() -> void:
@@ -43,6 +45,8 @@ func play(id: String, pitch_jitter: float = 0.08) -> void:
 	if def.is_empty():
 		push_error("Sound.play: unknown sound %s" % id)
 		return
+	if log_events and id != "hurt" and id != "levelup":  # those two are personal
+		events.append(id)
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(_last.get(id, -10.0)) < float(def[1]):
 		return

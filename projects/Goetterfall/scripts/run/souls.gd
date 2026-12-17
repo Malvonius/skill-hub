@@ -37,7 +37,8 @@ func drop(at: Vector2, v: int) -> void:
 
 
 ## Moves souls toward the target; returns the XP collected this frame.
-func step(dt: float, target: Vector2, magnet: float) -> int:
+## claim: 1-based hero slot. A soul flies to the first hero whose magnet catches it, nobody else.
+func step(dt: float, target: Vector2, magnet: float, claim: int = 1) -> int:
 	_t += dt
 	var gained := 0
 	var m2 := magnet * magnet
@@ -52,8 +53,8 @@ func step(dt: float, target: Vector2, magnet: float) -> int:
 			value[i] = value[n]
 			flying[i] = flying[n]
 		else:
-			if flying[i] == 1 or d2 < m2:
-				flying[i] = 1
+			if flying[i] == claim or (flying[i] == 0 and d2 < m2):
+				flying[i] = claim
 				pos[i] += to / sqrt(d2) * minf(FLY_SPEED * dt, sqrt(d2))
 		i -= 1
 	return gained

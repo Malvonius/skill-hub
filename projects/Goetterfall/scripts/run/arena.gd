@@ -34,9 +34,13 @@ var over := false
 var won := false
 var started := false
 
-var player: Player
+var player: Player  # this machine's hero (HUD, camera); players[local_slot]
+var players: Array[Player] = []  # one per hero; co-op has 2-4
 var horde: Horde
-var arsenal: Arsenal
+var arsenal: Arsenal  # arsenals[local_slot]
+var arsenals: Array[Arsenal] = []
+var local_slot := 0
+var coop: Coop  # online co-op, null when playing alone
 var souls: Souls
 var coins: Souls
 var gamble: Gamble
@@ -51,7 +55,9 @@ var _cam: Camera2D
 var _dark: CanvasModulate
 var _ground: Sprite2D
 var _spawn_acc := 0.0
-var _pending := 0
+var _pending := PackedInt32Array([0])  # level-ups waiting, per hero
+var _choosing := PackedByteArray([0])  # hero has an open level-up choice
+var _offers: Array = [[]]  # last offers per hero, a pick must be one of them
 var _contact := PackedInt32Array()
 var _bursts := PackedVector2Array()
 var sound: Sound
@@ -69,6 +75,12 @@ var _light_tex: GradientTexture2D
 func _ready() -> void:
 	sound = Sound.new()
 	add_child(sound)
+	var net := NetSession.get_net()
+	if net != null and net.active():
+		coop = Coop.new()
+		coop.name = "Coop"  # same node path on every peer for its RPCs
+		add_child(coop)
+		coop.setup(self)
 	if autopilot:
 		rng.seed = 1
 	else:
@@ -102,14 +114,27 @@ func _ready() -> void:
 	add_child(horde)
 	horde.setup(HORDE_CAP)
 	horde.died.connect(_on_enemy_died)
-	player = Player.new()
-	player.z_index = 5
-	add_child(player)
+	var heroes := 1 if coop == null else coop.peers.size()
+	for i in heroes:
+		var p := Player.new()
+		p.z_index = 5
+		add_child(p)
+		players.append(p)
 	fx = Fx.new()
 	add_child(fx)
-	arsenal = Arsenal.new()
-	arsenal.z_index = 10
-	add_child(arsenal)
+	for i in heroes:
+		var a := Arsenal.new()
+		a.z_index = 10
+		add_child(a)
+		arsenals.append(a)
+	local_slot = 0 if coop == null else coop.local_slot()
+	player = players[local_slot]
+	arsenal = arsenals[local_slot]
+	_pending.resize(heroes)
+	_pending.fill(0)
+	_choosing.resize(heroes)
+	_choosing.fill(0)
+	_offers.resize(heroes)
 	boss = Boss.new()
 	add_child(boss)
 	boss.defeated.connect(_on_boss_defeated)
@@ -124,14 +149,19 @@ func _ready() -> void:
 
 	options = OptionsMenu.new()
 	add_child(options)
-	options.closed.connect(func() -> void: get_tree().paused = false)
-	options.give_up.connect(func() -> void: _finish(false))
+	options.closed.connect(func() -> void:
+		if coop == null:
+			get_tree().paused = false)
+	options.give_up.connect(_give_up)
 	hud = Hud.new()
 	add_child(hud)
 	hud.picked.connect(_on_pick)
 	hud.restart.connect(_on_restart)
 	hud.chosen.connect(start)
-	if Save.resume and not Save.run.is_empty():
+	if coop != null:
+		start("")
+		coop.begin()
+	elif Save.resume and not Save.run.is_empty():
 		Save.resume = false
 		start(str(Save.run["character"]))
 		restore(Save.run)
@@ -141,23 +171,28 @@ func _ready() -> void:
 		hud.show_select()
 
 
-## Builds the chosen hero; the run clock starts now.
+## Builds the chosen hero (co-op: every hero of the roster); the run clock starts now.
 func start(character_id: String) -> void:
 	var meta := Save.rune_bonus()
-	player.setup(GameData.CHARACTERS[character_id], meta)
-	player.def_id = character_id
-	arsenal.setup(player, horde, fx, rng)
-	arsenal.apply(player.def["weapon"])
+	for i in players.size():
+		var p := players[i]
+		var hero := character_id if coop == null else coop.hero(i)
+		p.setup(GameData.CHARACTERS[hero], meta if coop == null else coop.meta(i))
+		p.def_id = hero
+		p.position = Vector2(i * 24 - (players.size() - 1) * 12, 0)
+		arsenals[i].setup(p, horde, fx, rng)
+		arsenals[i].apply(p.def["weapon"])
+		p.add_child(_make_light(Color(1.0, 0.86, 0.66), 2.4, 1.1))
 	gamble.gold = int(meta.get("gold", 0.0))
-	boss.setup(horde, player, rng)
-	fallen.setup(horde, player, rng)
-	_fallen_def = Save.fallen.duplicate(true)
+	boss.setup(horde, players, rng)
+	fallen.setup(horde, players, rng)
+	if coop == null or coop.is_host:
+		_fallen_def = Save.fallen.duplicate(true)
 	_apply_realm()
 	_cam = Camera2D.new()
 	_cam.position_smoothing_enabled = true
 	_cam.position_smoothing_speed = 8.0
 	player.add_child(_cam)
-	player.add_child(_make_light(Color(1.0, 0.86, 0.66), 2.4, 1.1))
 	started = true
 
 
@@ -192,33 +227,95 @@ func _process(delta: float) -> void:
 func step(dt: float) -> void:
 	if over or not started:
 		return
+	if coop != null and not coop.is_host:
+		coop.client_step(dt)
+		return
+	if coop != null and not coop.pre_step():
+		return  # waiting for every peer to load
 	time += dt
 	realm_time += dt
-	var move := _autopilot_move() if autopilot else PlayerInput.move_vector()
-	player.step(dt, move)
+	for i in players.size():
+		var p := players[i]
+		var move := Vector2.ZERO
+		if i == local_slot and not p.is_dead():
+			move = _autopilot_move() if autopilot else PlayerInput.move_vector()
+		p.step(dt, move)  # remote heroes: position comes from their peer, the rest runs here
 	_spawn(dt)
-	horde.step(dt, player.position)
-	arsenal.step(dt)
+	var targets := _targets()
+	horde.step(dt, targets)
+	for i in arsenals.size():
+		if not players[i].is_dead():
+			arsenals[i].step(dt)
 	boss.step(dt)
 	fallen.step(dt)
 	if over:  # boss died this frame
 		return
 	_contact_damage()
 	horde.compact()
-	horde.render(player.position)
-	var gained := souls.step(dt, player.position, player.magnet_radius())
+	horde.render(targets)
+	var gained := 0.0
+	for i in players.size():
+		var p := players[i]
+		var got := souls.step(dt, p.position, p.magnet_radius(), i + 1)
+		gained += got * float(p.stats["growth"])
+		var coin := coins.step(dt, p.position, p.magnet_radius(), i + 1)
+		if coin > 0:
+			sound.play("coin")
+		gamble.gold += coin * (2 if arsenals[i].blessings.has("goldrausch") else 1)
 	souls.render()
-	var coin := coins.step(dt, player.position, player.magnet_radius())
-	if coin > 0:
-		sound.play("coin")
-	gamble.gold += coin * (2 if arsenal.blessings.has("goldrausch") else 1)
-	if player.hp < _last_hp - 0.5:
-		sound.play("hurt")
-	_last_hp = player.hp
 	coins.render()
 	gamble.step(dt)
-	var dark: Color = GameData.REALMS[realm]["dark"]
-	_dark.color = dark.lerp(CURSE_TINT, 0.6) if gamble.curse_t > 0.0 else dark
+	tint_realm()
+	follow(dt)
+	if gained > 0.0:
+		sound.play("soul")
+		_gain_xp(gained)
+	_burst_souls()
+	for i in players.size():
+		var p := players[i]
+		if p.is_dead() and arsenals[i].blessings.get("valhall", 0) == 1:
+			arsenals[i].blessings["valhall"] = 0  # spent, and never offered again
+			p.hp = p.max_hp * 0.5
+			p.invuln = 2.0
+			if i == local_slot:
+				hud.banner("Walhall ruft dich zurück!")
+	if coop != null:
+		coop.post_step(dt)
+	if players.all(func(p: Player) -> bool: return p.is_dead()):
+		_finish(false)
+		return
+	hud.refresh(time, level, int(xp), GameData.xp_needed(level), player.hp, player.max_hp, kills)
+	if boss.active:
+		hud.boss_hp(boss.hp_frac)
+	elif fallen.active:
+		hud.boss_hp(fallen.hp_frac)
+
+
+## Positions of the living heroes (the first hero when all are down).
+func _targets() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in players:
+		if not p.is_dead():
+			out.append(p.position)
+	if out.is_empty():
+		out.append(player.position)
+	return out
+
+
+## A living hero to spawn around (co-op: a random one, so every hero meets the horde).
+func _anchor() -> Vector2:
+	if players.size() == 1:
+		return player.position
+	var t := _targets()
+	return t[rng.randi_range(0, t.size() - 1)]
+
+
+## Hurt sound and shake, effects, ground, camera and nearby props: what every peer runs itself.
+func follow(dt: float) -> void:
+	if player.hp < _last_hp - 0.5:
+		sound.play("hurt")
+		_shake = maxf(_shake, SHAKE_TIME)
+	_last_hp = player.hp
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
 	_update_camera(dt)
@@ -226,22 +323,11 @@ func step(dt: float) -> void:
 	if _prop_t <= 0.0:
 		_prop_t = 0.25
 		_update_props()
-	if gained > 0:
-		sound.play("soul")
-		_gain_xp(gained * float(player.stats["growth"]))
-	_burst_souls()
-	if player.is_dead() and arsenal.blessings.get("valhall", 0) == 1:
-		arsenal.blessings["valhall"] = 0  # spent, and never offered again
-		player.hp = player.max_hp * 0.5
-		player.invuln = 2.0
-		hud.banner("Walhall ruft dich zurück!")
-	if player.is_dead():
-		_finish(false)
-	hud.refresh(time, level, int(xp), GameData.xp_needed(level), player.hp, player.max_hp, kills)
-	if boss.active:
-		hud.boss_hp(boss.hp_frac)
-	elif fallen.active:
-		hud.boss_hp(fallen.hp_frac)
+
+
+func tint_realm() -> void:
+	var dark: Color = GameData.REALMS[realm]["dark"]
+	_dark.color = dark.lerp(CURSE_TINT, 0.6) if gamble.curse_t > 0.0 else dark
 
 
 ## Spawn rate and toughness grow with realm time (later realms start harder). The realm's god at REALM_TIME.
@@ -252,11 +338,9 @@ func _spawn(dt: float) -> void:
 		boss.kind = def["boss"]
 		boss.summon_kind = def["summon"]
 		boss.pattern = def["pattern"]
-		if boss.spawn(player.position + Vector2(0, -200), 1.0):
-			hud.show_boss(GameData.ENEMIES[boss.kind]["name"])
-			_shake = 0.6
+		if boss.spawn(_anchor() + Vector2(0, -200), 1.0):
+			show_boss(GameData.ENEMIES[boss.kind]["name"], true)
 			sound.play("roar", 0.0)
-			sound.music("boss")
 	# Difficulty stops growing once the god is due, so a long boss fight never drowns in tougher fodder.
 	var t := minf(realm_time, REALM_TIME) + stage * REALM_STEP
 	var rate := (1.0 + t * 0.03) * gamble.spawn_mult()
@@ -282,7 +366,7 @@ func _spawn(dt: float) -> void:
 				if roll < 0.0:
 					k = w[1]
 					break
-		horde.spawn(k, player.position + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, hp_mult)
+		horde.spawn(k, _anchor() + Vector2.from_angle(rng.randf() * TAU) * SPAWN_RING, hp_mult)
 
 
 ## Test bot: a fair stand-in for a player. Pushed away from close enemies and boss bolts,
@@ -316,16 +400,18 @@ func _autopilot_move() -> Vector2:
 
 
 func _contact_damage() -> void:
-	var worst := 0.0
-	var touching := horde.query(player.position, 5.0, _contact)
-	for e in touching:
-		worst = maxf(worst, horde.dmg[e])
-	if player.hurt(worst):
-		_shake = SHAKE_TIME
-		var thorns := float(player.stats["thorns"])
-		if thorns > 0.0:
-			for e in touching:
-				horde.hit(e, thorns, (horde.pos[e] - player.position).normalized() * 80.0)
+	for p in players:
+		if p.is_dead():
+			continue
+		var worst := 0.0
+		var touching := horde.query(p.position, 5.0, _contact)
+		for e in touching:
+			worst = maxf(worst, horde.dmg[e])
+		if p.hurt(worst):
+			var thorns := float(p.stats["thorns"])
+			if thorns > 0.0:
+				for e in touching:
+					horde.hit(e, thorns, (horde.pos[e] - p.position).normalized() * 80.0)
 
 
 func _update_camera(dt: float) -> void:
@@ -334,32 +420,46 @@ func _update_camera(dt: float) -> void:
 
 
 ## Rune stones with a cold glow, placed per chunk from a hash so the moor looks the same when you return.
+## Co-op clients place only rune stones; shrines and chests come from the host.
 func _update_props() -> void:
-	var c := (player.position / PROP_CHUNK).floor()
 	var keep := {}
-	for dx in range(-PROP_REACH, PROP_REACH + 1):
-		for dy in range(-PROP_REACH, PROP_REACH + 1):
-			var cx := int(c.x) + dx
-			var cy := int(c.y) + dy
-			var key := (cx + 32768) * 65536 + (cy + 32768)
-			keep[key] = true
-			if _props.has(key):
-				continue
-			var h := hash(key)
-			var at := Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
-			var prop: Node2D = null
-			if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
-				prop = _make_prop(_shrine_tex, at, Color(1.0, 0.3, 0.25), 0.9)
-				gamble.add_spot("shrine", at, prop, key)
-			elif h % 3 == 0:
-				prop = _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
-			_props[key] = prop
+	var mirror := coop != null and not coop.is_host
+	for hero in players:
+		var c := (hero.position / PROP_CHUNK).floor()
+		for dx in range(-PROP_REACH, PROP_REACH + 1):
+			for dy in range(-PROP_REACH, PROP_REACH + 1):
+				var cx := int(c.x) + dx
+				var cy := int(c.y) + dy
+				var key := (cx + 32768) * 65536 + (cy + 32768)
+				keep[key] = true
+				if not _props.has(key):
+					_props[key] = _make_chunk(key, cx, cy, mirror)
 	for key in _props.keys():
 		if not keep.has(key):
 			gamble.remove_chunk(key)
 			if _props[key] != null:
 				_props[key].queue_free()
 			_props.erase(key)
+
+
+func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
+	var h := hash(key)
+	var at := Vector2(cx, cy) * PROP_CHUNK + Vector2(h % 200 + 28, (h / 200) % 200 + 28)
+	if mirror and h % 7 == 3:
+		return null
+	if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
+		var shrine := make_spot(false, at)
+		gamble.add_spot("shrine", at, shrine, key)
+		return shrine
+	if h % 3 == 0:
+		return _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
+	return null
+
+
+func make_spot(chest: bool, at: Vector2) -> Sprite2D:
+	if chest:
+		return _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6)
+	return _make_prop(_shrine_tex, at, Color(1.0, 0.3, 0.25), 0.9)
 
 
 func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -> Sprite2D:
@@ -375,15 +475,17 @@ func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -
 func _on_enemy_died(k: int, at: Vector2) -> void:
 	kills += 1
 	sound.play("kill", 0.2)
-	if arsenal.blessings.has("blutdurst") and kills % 20 == 0:
-		player.heal(4.0)
-	if arsenal.blessings.has("seelenbrand") and _bursts.size() < 64 and rng.randf() < 0.15:
-		_bursts.append(at)  # exploded next frame: hitting inside this signal would recurse
+	for i in arsenals.size():
+		var a := arsenals[i]
+		if a.blessings.has("blutdurst") and kills % 20 == 0:
+			players[i].heal(4.0)
+		if a.blessings.has("seelenbrand") and _bursts.size() < 64 and rng.randf() < 0.15:
+			_bursts.append(at)  # exploded next frame: hitting inside this signal would recurse
 	souls.drop(at, int(GameData.ENEMIES[k]["xp"]))
 	if GameData.ENEMIES[k].get("elite", false):
 		coins.drop(at + Vector2(4, 0), 5)
 		if rng.randf() < CHEST_CHANCE:
-			gamble.add_spot("chest", at, _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6))
+			gamble.add_spot("chest", at, make_spot(true, at))
 	elif rng.randf() < COIN_CHANCE:
 		coins.drop(at, 1)
 	fx.puff(at, Color(0.5, 0.8, 1.0))
@@ -400,8 +502,7 @@ func _spawn_fallen() -> void:
 	fallen.fan = 2 + (_fallen_def.get("weapons", {}) as Dictionary).size()
 	var lv := int(_fallen_def.get("level", 1))
 	if fallen.spawn(player.position + Vector2(-220, 0), 1.0 + lv * 0.15):
-		hud.show_boss(GameData.ENEMIES[fallen.kind]["name"])
-		_shake = 0.4
+		show_boss(GameData.ENEMIES[fallen.kind]["name"], false)
 		sound.play("roar")
 
 
@@ -428,6 +529,8 @@ func _on_boss_defeated(at: Vector2) -> void:
 	var memory: String = GameData.REALMS[realm]["memory"]
 	if not Save.memories.has(memory):
 		Save.memories.append(memory)
+	if coop != null:
+		coop.event_all("memory", [memory])
 	if realm == final_realm():
 		_finish(true)
 		return
@@ -437,10 +540,17 @@ func _on_boss_defeated(at: Vector2) -> void:
 		options.append("%s – %s" % [GameData.REALMS[r]["name"], String(GameData.ENEMIES[GameData.REALMS[r]["boss"]]["name"]).get_slice(",", 0)])
 	options.append("Heimkehren")
 	var choice := 0
-	if not autopilot:
+	var title := "%s ist gefallen" % GameData.ENEMIES[boss.kind]["name"]
+	var body := "Wähle deinen Weg: härtere Feinde, mehr Asche.\nHeimkehren: Asche sicher, Lauf endet."
+	if coop != null:  # the host chooses for the party
+		set_paused(true)
+		choice = await coop.ask(local_slot, title, body + "\n(Der Host wählt.)", options)
+		coop.event_all("hide_prompt", [])
+		hud.hide_prompt()
+		set_paused(false)
+	elif not autopilot:
 		get_tree().paused = true
-		hud.show_prompt("%s ist gefallen" % GameData.ENEMIES[boss.kind]["name"],
-			"Wähle deinen Weg: härtere Feinde, mehr Asche.\nHeimkehren: Asche sicher, Lauf endet.", options)
+		hud.show_prompt(title, body, options)
 		choice = await hud.answered
 		hud.hide_prompt()
 		get_tree().paused = false
@@ -490,9 +600,20 @@ func enter_realm(index: int) -> void:
 			_props[key].queue_free()
 	_props.clear()
 	_apply_realm()
-	if not autopilot:
+	if not autopilot and coop == null:  # co-op runs are not saved halfway
 		Save.run = snapshot()
 		Save.save_game()
+
+
+## Co-op client: the host went to another realm.
+func show_realm(index: int, at_stage: int) -> void:
+	realm = index
+	stage = at_stage
+	for key in _props.keys():
+		if _props[key] != null:
+			_props[key].queue_free()
+	_props.clear()
+	_apply_realm()
 
 
 ## The run at a realm entry: hero, build and progress. JSON-safe (ints come back as floats).
@@ -550,22 +671,30 @@ func _apply_realm() -> void:
 		hud.banner("Reich %d: %s" % [stage + 1, def["name"]])
 
 
-## Free level-up choices from gambling; queued like normal level-ups.
+## Free level-up choices from gambling for one hero (slot), queued like normal level-ups.
 ## Also flushes level-ups that waited while a gambling dialog was open (count 0).
-func grant_levelups(count: int) -> void:
-	_pending += count
-	if _pending > 0 and not hud.choosing and not gamble.busy:
-		_offer()
+func grant_levelups(count: int, slot: int = 0) -> void:
+	_pending[slot] += count
+	_flush_offers()
 
 
+## XP is shared: every level gives every hero a choice.
 func _gain_xp(amount: float) -> void:
 	xp += amount
 	while xp >= GameData.xp_needed(level):
 		xp -= GameData.xp_needed(level)
 		level += 1
-		_pending += 1
-	if _pending > 0 and not hud.choosing and not gamble.busy:
-		_offer()
+		for i in _pending.size():
+			_pending[i] += 1
+	_flush_offers()
+
+
+func _flush_offers() -> void:
+	if gamble.busy or over:
+		return
+	for i in _pending.size():
+		if _pending[i] > 0 and _choosing[i] == 0 and not (coop != null and coop.is_gone(i)):
+			_offer(i)
 
 
 ## Seelenbrand: queued death bursts hurt enemies around them.
@@ -578,14 +707,21 @@ func _burst_souls() -> void:
 		fx.ring(at, 28.0, Color(0.5, 0.9, 1.0))
 
 
-func _offer() -> void:
-	sound.play("levelup", 0.0)
-	var offers := arsenal.roll_offers(3)
-	if autopilot:
-		_on_pick(_bot_pick(offers))
+func _offer(slot: int) -> void:
+	var a := arsenals[slot]
+	var offers := a.roll_offers(3)
+	_offers[slot] = offers
+	_choosing[slot] = 1
+	if slot != local_slot:
+		set_paused(true)
+		coop.send_offers(slot, offers, a.weapons.merged(a.passives))
 		return
-	get_tree().paused = true
-	hud.show_offers(offers, arsenal.weapons.merged(arsenal.passives))
+	sound.play("levelup", 0.0)
+	if autopilot:
+		pick(slot, _bot_pick(offers))
+		return
+	set_paused(true)
+	hud.show_offers(offers, a.weapons.merged(a.passives))
 
 
 ## Test bot taste: level owned weapons first, then new weapons, then passives.
@@ -607,18 +743,68 @@ func _bot_pick(offers: Array[String]) -> String:
 
 
 func _on_pick(id: String) -> void:
-	arsenal.apply(id)
-	_pending -= 1
 	hud.hide_offers()
-	if _pending > 0:
-		_offer()
+	if coop != null and not coop.is_host:
+		coop.send_pick(id)
 	else:
-		get_tree().paused = false
+		pick(local_slot, id)
+
+
+## A hero takes one of its offers (co-op picks arrive here over the network, so check them).
+func pick(slot: int, id: String) -> void:
+	if _choosing[slot] == 0 or not (_offers[slot] as Array).has(id):
+		return
+	arsenals[slot].apply(id)
+	_pending[slot] -= 1
+	_choosing[slot] = 0
+	if _pending[slot] > 0:
+		_offer(slot)
+	elif _choosing.count(1) == 0:
+		set_paused(false)
+
+
+## Drops a hero who left the game: no more choices, the others go on.
+func drop_hero(slot: int) -> void:
+	players[slot].hp = 0.0
+	players[slot].visible = false
+	_pending[slot] = 0
+	if _choosing[slot] == 1:
+		_choosing[slot] = 0
+		if _choosing.count(1) == 0 and not gamble.busy:
+			set_paused(false)
+
+
+## Pauses the run (co-op: on every peer). The test bot never pauses.
+func set_paused(on: bool) -> void:
+	if autopilot:
+		return
+	get_tree().paused = on
+	if coop != null and coop.is_host:
+		coop.event_all("pause", [on])
+
+
+func show_boss(boss_name: String, music: bool) -> void:
+	hud.show_boss(boss_name)
+	_shake = 0.6 if music else 0.4
+	if music:
+		sound.music("boss")
+	if coop != null and coop.is_host:
+		coop.event_all("boss", [boss_name, music])
+
+
+func _give_up() -> void:
+	if coop != null and not coop.is_host:
+		coop.net.leave()  # the host drops this hero; the others play on
+	_finish(false)
 
 
 func _finish(victory: bool) -> void:
+	if over:
+		return
 	sound.play("win" if victory else "curse", 0.0)
 	over = true
+	if coop != null and coop.is_host:
+		coop.send_finish(victory)
 	won = victory
 	hud.hide_offers()
 	get_tree().paused = false
@@ -642,7 +828,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
 		return
 	if started and not over and not hud.choosing and not gamble.busy and not get_tree().paused and not options.is_open():
-		get_tree().paused = true
+		if coop == null:  # online the world does not stop for one player
+			get_tree().paused = true
 		options.open(true)
 		get_viewport().set_input_as_handled()
 

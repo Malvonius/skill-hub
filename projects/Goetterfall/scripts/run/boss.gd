@@ -27,7 +27,7 @@ var _volleys := 0
 var _base_speed := 0.0
 
 var _horde: Horde
-var _player: Player
+var _players: Array[Player] = []
 var _rng: RandomNumberGenerator
 var _uid := -1
 var _index := -1
@@ -40,9 +40,9 @@ var _bolt_life := PackedFloat32Array()
 var _pool: SpritePool
 
 
-func setup(horde: Horde, player: Player, rng: RandomNumberGenerator) -> void:
+func setup(horde: Horde, players: Array[Player], rng: RandomNumberGenerator) -> void:
 	_horde = horde
-	_player = player
+	_players = players
 	_rng = rng
 	_pool = SpritePool.new()
 	add_child(_pool)
@@ -69,7 +69,7 @@ func step(dt: float) -> void:
 	if _index < 0 or _horde.hp[_index] <= 0.0:
 		active = false
 		hp_frac = 0.0
-		defeated.emit(_horde.pos[_index] if _index >= 0 else _player.position)
+		defeated.emit(_horde.pos[_index] if _index >= 0 else _players[0].position)
 		return
 	hp_frac = _horde.hp[_index] / max_hp
 	_horde.push[_index] = Vector2.ZERO  # gods do not get knocked back
@@ -142,6 +142,18 @@ func reset() -> void:
 	_pool.finish(0)
 
 
+## The nearest living hero (co-op); the first one when all are down.
+func _target(at: Vector2) -> Player:
+	var best := _players[0]
+	var best_d := INF
+	for p in _players:
+		var d := at.distance_squared_to(p.position)
+		if not p.is_dead() and d < best_d:
+			best_d = d
+			best = p
+	return best
+
+
 ## Index of the boss in the horde; the horde compacts, so look it up by uid each frame.
 func _find() -> int:
 	if _index >= 0 and _index < _horde.n and _horde.uid[_index] == _uid:
@@ -193,7 +205,7 @@ func _step_bloom(enraged: bool) -> void:
 
 
 func _aimed(at: Vector2, count: int, speed_mult: float = 1.4) -> void:
-	var dir := (_player.position - at).angle()
+	var dir := (_target(at).position - at).angle()
 	for k in count:
 		if _bolt_pos.size() >= BOLT_CAP:
 			return
@@ -207,9 +219,12 @@ func _move_bolts(dt: float) -> void:
 	while i < _bolt_pos.size():
 		_bolt_pos[i] += _bolt_vel[i] * dt
 		_bolt_life[i] -= dt
-		var hit := _bolt_pos[i].distance_squared_to(_player.position) < BOLT_HIT_R * BOLT_HIT_R
-		if hit:
-			_player.hurt(BOLT_DMG)
+		var hit := false
+		for p in _players:
+			if not p.is_dead() and _bolt_pos[i].distance_squared_to(p.position) < BOLT_HIT_R * BOLT_HIT_R:
+				p.hurt(BOLT_DMG)
+				hit = true
+				break
 		if hit or _bolt_life[i] <= 0.0:
 			var last := _bolt_pos.size() - 1
 			_bolt_pos[i] = _bolt_pos[last]
