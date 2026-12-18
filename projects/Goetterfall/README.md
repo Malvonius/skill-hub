@@ -73,4 +73,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Grafik: Draugr, Grabwolf, Sigrun (und ihre Varianten) neu in 32 px mit mehr Details.
 - - Grafik: Ulf, Kassia, Nikos (und Brokk, Mara, Theron) neu in 32 px.
 - - Koop: Boss-Pfeil und Karten-Punkt fuer den Gott jetzt auch beim Mitspieler.
+- - Grafik: Troll-Elites (Troll, Aschetroll, Minotaurus, Titanenbrut, Frostriese, Zyklop) doppelt so detailliert.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

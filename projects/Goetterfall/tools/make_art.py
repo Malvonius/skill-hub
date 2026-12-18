@@ -751,9 +751,36 @@ HIRES.update({
         "....kkkkkk..kkkkkk",
     ]), 1, 13, SHIELD),
 })
+# Elite troll redrawn at 24x24 (was 12x12 doubled); Scale2x then gives 48 px with real detail.
+SPRITES["troll"] = [r.ljust(24, ".") for r in [
+    "........kkkkkkk",
+    "......kkttttttTkk",
+    ".....kttttttttttTk",
+    "....kttTTttttTTttTk",
+    "....ktkyykttkyyktTk",
+    "....kttkkttttkkttTk",
+    "...kkttttbttbttttTkk",
+    "..kttkTtbkkkkbtTkttTk",
+    ".kttTkkTTTTTTTTkkTttTk",
+    "kttTTTttttttttttTTTtttk",
+    "kttTkTttttTTttttTkTtTtk",
+    "kttk.kTtttttttttTk.ktttk",
+    "kTtk.kTTtttttttTTk.kTttk",
+    "kTtk..kTTTTTTTTTk..kTttk",
+    "kbbbk.krrhrrhrrrk..kbbbk",
+    ".kbk..krrrhrrrhrk...kbk",
+    "......krrrrrrrrrk",
+    "......kTtTk.kTtTk",
+    "......kTttk.kTttk",
+    ".....kTtttk.kTtttk",
+    ".....kTtttk.kTtttk",
+    "....kbTbTbk.kbTbTbk",
+    "....kkkkkkk.kkkkkkk",
+    "",
+]]
 LORES = {k: SPRITES[k] for k in HIRES}  # scaled-up bosses keep the 16 px base
 SPRITES.update(HIRES)
-SCALE = {"brazier": 2, "frostriese": 2, "zyklop": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
+SCALE = {"brazier": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "ares": 3, "furie": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
