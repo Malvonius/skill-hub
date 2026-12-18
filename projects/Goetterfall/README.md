@@ -61,4 +61,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Waffen: Artemis' Bogen, Gleipnir, Gaias Beben (+3 Entwicklungen), Altar der Wahl (Waffe A oder B).
 - Händler: Charon zwischen den Reichen – Gold gegen volle Heilung oder Gaben.
 - Bosse: zweite Phase je Gott unter halber Kraft (schneller, Zornsalven), Elite-Boss zur Hälfte jedes Reichs.
+- Geschichte: Szene beim ersten Auftritt jedes Gottes, tiefe Erinnerungen beim zweiten Sieg (12 an der Stele).
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

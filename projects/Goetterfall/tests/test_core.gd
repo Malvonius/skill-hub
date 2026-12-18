@@ -345,7 +345,8 @@ func _test_boss() -> void:
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
 	_check(arena.over and arena.won and arena.gods_beaten == 6, "Kronos ends the run in victory")
-	_check(Save.memories.size() == GameData.MEMORIES.size(), "all six memories collected")
+	_check(GameData.REALMS.all(func(r: Dictionary) -> bool: return Save.memories.has(r["memory"])), "all six memories collected")
+	_check(GameData.MEMORIES.has("hel2") and GameData.STORY.size() == GameData.REALMS.size(), "deep memories and a scene per god")
 	_check(arena.hud._end_label.text.contains("Kreis bricht"), "true ending shown")
 	arena.queue_free()
 	await process_frame

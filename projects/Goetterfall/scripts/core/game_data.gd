@@ -346,6 +346,23 @@ const MEMORIES := {
 	"odin": "Odin: »Ich gab ein Auge für Weisheit und Kronos nahm mir den Rest. Nur eines weiß ich noch: Die Nornen lügen nie – sie verschweigen.«",
 	"fenrir": "Fenrir: »Sie banden mich mit Lügen, dann fraß Kronos die Kette und mich. Ich jage noch immer – nur weiß ich nicht mehr, wen.«",
 	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",
+	# Deep memories: a god beaten a second time remembers more.
+	"hel2": "Hel, tiefer: »Du standest schon einmal an meinem Tor. Damals warst du kein Held – du warst ein Kind in Kronos' Hand.«",
+	"fenrir2": "Fenrir, tiefer: »In Kronos' Bauch roch ich dich. Du warst vor mir dort. Du bist der Grund, warum er Hunger bekam.«",
+	"odin2": "Odin, tiefer: »Die Nornen webten dich aus dem Faden, den Kronos verschluckte. Du bist sein Ende, gesponnen aus seinem Anfang.«",
+	"persephone2": "Persephone, tiefer: »Der siebte Kern war für dich bestimmt. Ich aß ihn nicht. Darum kannst du zurückkehren, wo andere bleiben.«",
+	"ares2": "Ares, tiefer: »Jeder Krieg braucht einen, der sich erinnert. Du vergisst und kehrst wieder – das ist deine Waffe, nicht dein Fluch.«",
+	"kronos2": "Kronos, tiefer: »Fällst du mich noch einmal, beginnt die Zeit von vorn. Und wieder werde ich hungrig sein. Und wieder wirst du kommen.«",
+}
+
+## The god speaks when it rises for the first time (until its memory is won).
+const STORY := {
+	"hel": "Der Boden reißt. Halb Leben, halb Fäulnis steigt Hel herauf.\n»Noch einer, der glaubt, die Toten gehörten ihm. Komm – ich zeige dir, wem sie gehören.«",
+	"fenrir": "Ketten klirren im Dunkel, dann nur noch Atem.\n»Ich rieche den Gott, der mich fraß, an deinen Händen. Lauf, kleiner Bissen.«",
+	"odin": "Raben kreisen, ein einzelnes Auge öffnet sich über dir.\n»Ich sah dein Ende an der Esche hängen. Beweise mir, dass ich falsch sah.«",
+	"persephone": "Blüten öffnen sich und welken im selben Atemzug.\n»Sechs Monde im Dunkel, sechs im Licht. Für dich, Sterblicher, bleibt nur der Winter.«",
+	"ares": "Schilde schlagen im Takt, Staub wird zu Blut.\n»Endlich einer, der nicht flieht. Zeig mir, ob dein Krieg größer ist als meiner.«",
+	"kronos": "Die Zeit stockt. Sterne fallen nach oben.\n»Ich habe Götter gegessen. Was bist du – Nachtisch?«",
 }
 
 const HEAL_ID := "heal"

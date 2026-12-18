@@ -474,6 +474,7 @@ func _spawn(dt: float) -> void:
 		if boss.spawn(_anchor() + Vector2(0, -200), 1.0):
 			show_boss(GameData.ENEMIES[boss.kind]["name"], true)
 			sound.play("roar", 0.0)
+			_story(def["memory"])
 	# Difficulty stops growing once the god is due, so a long boss fight never drowns in tougher fodder.
 	var t := minf(realm_time, REALM_TIME) + stage * REALM_STEP
 	var rate := (1.0 + t * 0.03) * gamble.spawn_mult() * (1.0 + curse * GameData.CURSE_STEP["rate"])
@@ -605,6 +606,17 @@ func _spawn_elite(waves: Array, hp_mult: float) -> void:
 	_shake = 0.4
 	sound.play("roar", 0.0)
 	_banner_all("Elite-Boss: %s!" % String(GameData.ENEMIES[k]["name"]).get_slice(",", 0))
+
+
+## First meeting with a god: a short scene before the fight (solo play only).
+func _story(memory: String) -> void:
+	if autopilot or coop != null or Save.memories.has(memory) or not GameData.STORY.has(memory):
+		return
+	get_tree().paused = true
+	hud.show_prompt(String(GameData.ENEMIES[boss.kind]["name"]).get_slice(",", 0), GameData.STORY[memory], ["Kämpfen"] as Array[String])
+	await hud.answered
+	hud.hide_prompt()
+	get_tree().paused = false
 
 
 func _on_boss_phase_two(at: Vector2) -> void:
@@ -810,6 +822,8 @@ func _on_boss_defeated(at: Vector2) -> void:
 	gods_beaten += 1
 	hitstop(0.3)
 	var memory: String = GameData.REALMS[realm]["memory"]
+	if Save.memories.has(memory):
+		memory += "2"  # beaten before: the deep memory
 	if not Save.memories.has(memory):
 		Save.memories.append(memory)
 	if coop != null:
@@ -1216,7 +1230,7 @@ func _finish(victory: bool) -> void:
 		Save.save_game()
 	var title := ""
 	if victory and gods_beaten == GameData.REALMS.size():
-		title = GameData.TRUE_ENDING if Save.memories.size() >= GameData.MEMORIES.size() else GameData.ENDING
+		title = GameData.TRUE_ENDING if GameData.REALMS.all(func(r: Dictionary) -> bool: return Save.memories.has(r["memory"])) else GameData.ENDING
 	hud.show_end(victory, time, level, kills, ash_earned, title)
 
 
