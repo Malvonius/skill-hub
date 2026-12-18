@@ -21,6 +21,11 @@ const PANEL_MAX_H := 330.0
 var _light_tex: GradientTexture2D
 var _lobby := false  # the co-op lobby is the open panel
 var _address := "127.0.0.1"
+var _torches: Array[PointLight2D] = []
+const TORCH_X: Array[float] = [100.0, 230.0, 410.0, 540.0]
+const STONE := Color(0.15, 0.13, 0.18)
+const MORTAR := Color(0.09, 0.08, 0.11)
+const GOLD := Color(0.86, 0.66, 0.3)
 
 
 func _ready() -> void:
@@ -45,6 +50,7 @@ func _ready() -> void:
 	floor_tiles.z_index = -10
 	add_child(floor_tiles)
 
+	_build_hall()
 	_station("runes", Vector2(110, 190), "res://art/runestone.png", "Runenaltar", Color(0.45, 0.65, 1.0))
 	_station("powers", Vector2(110, 80), "res://art/altar.png", "Ahnenschrein", Color(1.0, 0.6, 0.3))
 	_station("memories", Vector2(320, 80), "res://art/runestone.png", "Stele der Erinnerung", Color(0.9, 0.8, 0.5))
@@ -71,6 +77,57 @@ func _ready() -> void:
 		if net.active():  # back from a co-op run: the party stays together
 			net.lobby_open()
 			open_lobby()
+
+
+func _build_hall() -> void:
+	## Dungeon hall dressing: torches on the back wall and braziers flanking the gate (walls in _draw).
+	for x in TORCH_X:
+		var l := _light(Color(1.0, 0.62, 0.3), 0.75)
+		l.position = Vector2(x, 22)
+		add_child(l)
+		_torches.append(l)
+	for x in [276.0, 364.0]:
+		var b := Sprite2D.new()
+		b.texture = load("res://art/brazier.png")
+		b.position = Vector2(x, 296)
+		b.scale = Vector2.ONE * GameData.ART_SCALE
+		b.add_child(_light(Color(1.0, 0.55, 0.25), 0.7 / b.scale.x))
+		add_child(b)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var r := ROOM
+	# back wall: staggered bricks, a darker plinth, torch brackets with flames
+	draw_rect(Rect2(r.position.x - 16, 0, r.size.x + 32, r.position.y), MORTAR)
+	for row in 5:
+		var y := 2.0 + row * 7.6
+		var off := 0.0 if row % 2 == 0 else 9.0
+		var x := r.position.x - 16 - off
+		while x < r.end.x + 16:
+			var bx := maxf(x + 1, r.position.x - 16)
+			var bw := minf(x + 17, r.end.x + 16) - bx
+			if bw > 0:
+				draw_rect(Rect2(bx, y, bw, 6.4), STONE.lightened(0.05 * ((int(x) / 18 + row) % 3)))
+			x += 18.0
+	draw_rect(Rect2(r.position.x - 16, r.position.y - 4, r.size.x + 32, 4), MORTAR.lightened(0.1))
+	for x in TORCH_X:
+		draw_rect(Rect2(x - 1.5, 20, 3, 9), Color(0.35, 0.24, 0.16))
+		draw_rect(Rect2(x - 2.5, 18, 5, 2), Color(0.25, 0.25, 0.28))
+		draw_circle(Vector2(x, 15), 2.6, Color(1.0, 0.55, 0.2))
+		draw_circle(Vector2(x, 15.6), 1.4, Color(1.0, 0.9, 0.5))
+	# side walls and front ledge
+	for wx in [r.position.x - 16, r.end.x]:
+		draw_rect(Rect2(wx, r.position.y - 4, 16, r.size.y + 20), MORTAR)
+		for y in range(int(r.position.y), int(r.end.y), 12):
+			draw_rect(Rect2(wx + 2, y + 1, 12, 10), STONE.darkened(0.25))
+	draw_rect(Rect2(r.position.x - 16, r.end.y, r.size.x + 32, 16), MORTAR)
+	# carpet from the hall's centre to the gate
+	var c := Rect2(300, 118, 40, r.end.y - 118)
+	draw_rect(c, GOLD.darkened(0.35))
+	draw_rect(c.grow(-2), Color(0.26, 0.04, 0.06))
+	for y in range(int(c.position.y) + 10, int(c.end.y) - 4, 22):
+		draw_rect(Rect2(318, y, 4, 4), GOLD.darkened(0.15))
 
 
 func _gradient() -> GradientTexture2D:
@@ -107,13 +164,22 @@ func _station(id: String, at: Vector2, tex: String, title: String, color: Color)
 	label.scale = Vector2.ONE / s.scale
 	label.text = title
 	label.add_theme_font_size_override("font_size", 9)
-	label.position = Vector2(-60, -34) / s.scale
-	label.size = Vector2(120, 12)
+	label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62))
+	var plaque := StyleBoxFlat.new()  # dark plate with a gold rim, dungeon-crawler style
+	plaque.bg_color = Color(0.07, 0.05, 0.09, 0.88)
+	plaque.border_color = GOLD
+	plaque.set_border_width_all(1)
+	plaque.set_content_margin_all(2)
+	plaque.content_margin_left = 5
+	plaque.content_margin_right = 5
+	label.add_theme_stylebox_override("normal", plaque)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var mat := CanvasItemMaterial.new()
 	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED  # readable in the dark
 	label.material = mat
 	s.add_child(label)
+	label.reset_size()  # plaque hugs the text; needs the theme, so after entering the tree
+	label.position = Vector2(-label.size.x / 2, -36) / s.scale
 	_stations.append({"id": id, "pos": at})
 
 
@@ -155,6 +221,9 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	for i in _torches.size():
+		_torches[i].energy = 0.85 + 0.15 * sin(t * 7.3 + i * 1.9) + 0.08 * sin(t * 17.0 + i)
 	if _panel.visible or options.is_open():
 		return
 	player.step(delta, PlayerInput.move_vector())

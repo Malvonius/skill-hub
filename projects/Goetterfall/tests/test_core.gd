@@ -242,6 +242,9 @@ func _test_events() -> void:
 	h.compact()
 	h.spawn(0, arena.player.position + Vector2(200, 0), 1.0)
 	h.make_champion(h.n - 1, 5)
+	for c in h.champions():  # a naturally rolled Beschwörer would summon too
+		if c != h.n - 1 and h.champ[c] == 5:
+			h.champ[c] = 1
 	var count := h.n
 	arena._summon(1.0)
 	_check(h.n == count + 1 and h.champ[h.n - 1] == 0, "Beschwörer calls a minion")
@@ -298,7 +301,7 @@ func _test_boss() -> void:
 	var hp_before: float = arena.player.hp
 	for i in 60 * 8:
 		arena.player.invuln = 0.0
-		arena.player.hp = maxf(arena.player.hp, 50.0)  # keep alive, we only want to see her attacks land
+		arena.player.hp = arena.player.max_hp  # keep alive, we only want to see her attacks land
 		arena.step(1.0 / 60.0)
 	_check(arena.boss._bolt_pos.size() > 0 or arena.player.hp < hp_before, "Hel attacks")
 	_check(arena.boss.hp_frac < 1.0, "Hel takes damage")
@@ -321,7 +324,7 @@ func _test_boss() -> void:
 	var dashed := false
 	for k in 60 * 6:
 		arena.player.invuln = 0.0
-		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.player.hp = arena.player.max_hp
 		arena.step(1.0 / 60.0)
 		var fi: int = arena.boss._find()
 		dashed = dashed or (fi >= 0 and arena.horde.speed[fi] > 100.0)
@@ -334,7 +337,7 @@ func _test_boss() -> void:
 	_check(arena.boss.active and arena.boss.kind == GameData.ODIN, "Odin rises in realm 3")
 	for k in 60 * 12:
 		arena.player.invuln = 0.0
-		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.player.hp = arena.player.max_hp
 		arena.step(1.0 / 60.0)
 	_check(arena.boss._volleys >= 4, "Odin throws volleys and spirals")
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
@@ -345,7 +348,7 @@ func _test_boss() -> void:
 	_check(arena.boss.active and arena.boss.kind == GameData.PERSEPHONE, "Persephone rises in realm 4")
 	for k in 60 * 7:
 		arena.player.invuln = 0.0
-		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.player.hp = arena.player.max_hp
 		arena.step(1.0 / 60.0)
 	_check(arena.boss._volleys >= 2, "Persephone blooms")
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
@@ -357,7 +360,7 @@ func _test_boss() -> void:
 	var bolts := 0
 	for k in 60 * 6:
 		arena.player.invuln = 0.0
-		arena.player.hp = maxf(arena.player.hp, 50.0)
+		arena.player.hp = arena.player.max_hp
 		arena.step(1.0 / 60.0)
 		bolts = maxi(bolts, arena.boss._bolt_pos.size())
 	_check(bolts >= 7, "Ares throws a spear wall after his charge")
@@ -371,7 +374,7 @@ func _test_boss() -> void:
 		arena.horde.hp[arena.boss._find()] = arena.boss.max_hp * phase_hp
 		for k in 60 * 5:
 			arena.player.invuln = 0.0
-			arena.player.hp = maxf(arena.player.hp, 50.0)
+			arena.player.hp = arena.player.max_hp  # elite blasts must not end the run mid-test
 			arena.step(1.0 / 60.0)
 	_check(arena.boss._volleys > 0 and arena.boss.active, "Kronos runs all three phases")
 	arena.player.invuln = 5.0  # a late hit from the horde must not end the run first
