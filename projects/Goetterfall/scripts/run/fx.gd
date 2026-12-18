@@ -17,6 +17,7 @@ var _shocks: Array = []  # [at, radius, life, color]: filled flash plus a thick 
 var _warns: Array = []  # [from, to, life]: red lane where a god is about to lunge
 var aura_at: Variant = null  # god position (set by the arena each frame), null when none
 var aura_color := Color(1.0, 0.4, 0.3)
+var tags: Array = []  # [at, text]: elite names, set by the arena each frame
 var _aura_t := 0.0
 const NUMBER_LIFE := 0.6
 const SPARK_LIFE := 0.12
@@ -177,6 +178,9 @@ func _draw() -> void:
 			var d := dir.rotated((j - 1) * 0.6)
 			draw_line(at + d * (2.0 + 6.0 * (1.0 - a)), at + d * (5.0 + 9.0 * (1.0 - a)), Color(1.0, 0.9, 0.6, a), 1.0)
 	var font := ThemeDB.fallback_font
+	for t in tags:
+		draw_string_outline(font, t[0], t[1], HORIZONTAL_ALIGNMENT_CENTER, -1, 8, 3, Color(0.1, 0.02, 0.03))
+		draw_string(font, t[0], t[1], HORIZONTAL_ALIGNMENT_CENTER, -1, 8, Color(1.0, 0.78, 0.35))
 	for n in _numbers:
 		var c: Color = n[3]
 		c.a = minf(1.0, n[2] / NUMBER_LIFE * 2.0)

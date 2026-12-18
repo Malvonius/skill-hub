@@ -217,6 +217,20 @@ func _test_events() -> void:
 	h.make_champion(0)
 	_check(h.hp[0] == base * Horde.CHAMP_HP and h.champions().size() == 1, "champion made")
 	_check(h._aura_mult(h.pos[1], h.champions()) == Horde.AURA_SPEED, "aura speeds neighbours")
+	_check(h.affix_name(0) != "" and h.affix_name(1) == "", "champion carries an affix name")
+	h.make_champion(1, 2)
+	var hp1 := h.hp[1]
+	h.hit(1, 10.0, Vector2.ZERO)
+	_check(is_equal_approx(hp1 - h.hp[1], 10.0 * Horde.ARMOR), "Gepanzert halves damage")
+	h.spawn(0, arena.player.position + Vector2(160, 0), 1.0)
+	h.make_champion(2, 3)
+	var full := h.hp[2]
+	h.hp[2] = full * 0.5
+	for k in 30:
+		h.step(1.0 / 30.0, PackedVector2Array([arena.player.position]))
+	_check(h.hp[2] > full * 0.5 and h.hp[2] <= full, "Vampirisch heals itself")
+	h.hit(1, 1e6, Vector2.ZERO)
+	h.hit(2, 1e6, Vector2.ZERO)
 	var chests := arena.gamble.spot_count("chest") + arena.gamble.spot_count("truhe")
 	h.hit(0, 1e6, Vector2.ZERO)
 	h.compact()

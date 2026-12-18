@@ -457,6 +457,9 @@ func follow(dt: float) -> void:
 		_shake = maxf(_shake, SHAKE_TIME)
 	_last_hp = player.hp
 	fx.aura_at = minimap._boss_pos() if minimap != null else null
+	fx.tags.clear()
+	for c in horde.champions():
+		fx.tags.append([horde.pos[c] - Vector2(0, horde.radius[c] * Horde.CHAMP_SCALE + 12.0), horde.affix_name(c)])
 	fx.aura_color = GameData.REALMS[realm]["light"]
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
@@ -622,7 +625,7 @@ func _spawn_elite(waves: Array, hp_mult: float) -> void:
 	horde.make_champion(horde.n - 1)
 	_shake = 0.4
 	sound.play("roar", 0.0)
-	_banner_all("Elite-Boss: %s!" % String(GameData.ENEMIES[k]["name"]).get_slice(",", 0))
+	_banner_all("Elite-Boss: %s (%s)!" % [String(GameData.ENEMIES[k]["name"]).get_slice(",", 0), horde.affix_name(horde.n - 1)])
 
 
 ## First meeting with a god: a short scene before the fight (solo play only).

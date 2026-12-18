@@ -14,6 +14,10 @@ const MAX_RADIUS := 18.0  # largest enemy hit circle (Hel); query reach depends 
 const CHAMP_HP := 8.0
 const CHAMP_DMG := 1.5
 const CHAMP_SCALE := 1.5
+const AFFIXES: Array[String] = ["", "Flink", "Gepanzert", "Vampirisch"]  # champ value -> name tag
+const SWIFT := 1.6  # Flink: speed factor
+const ARMOR := 0.5  # Gepanzert: damage taken
+const LEECH := 0.04  # Vampirisch: share of full life healed per second
 const AURA_RADIUS := 70.0
 const AURA_SPEED := 1.35  # neighbours of a champion run this much faster
 
@@ -31,8 +35,9 @@ var radius := PackedFloat32Array()
 var kind := PackedInt32Array()
 var uid := PackedInt32Array()
 var flash := PackedFloat32Array()
-var champ := PackedByteArray()  # 1: champion elite, bigger and tougher, speeds up its neighbours
+var champ := PackedByteArray()  # >0: champion elite (value = affix), bigger and tougher, speeds up its neighbours
 
+var _full := {}  # uid -> full life of a vampiric champion
 var _next := PackedInt32Array()
 var _head := {}
 var _uid_counter := 0
@@ -87,6 +92,9 @@ func step(dt: float, targets: PackedVector2Array) -> void:
 	var decay := maxf(0.0, 1.0 - KNOCKBACK_DECAY * dt)
 	var many := targets.size() > 1
 	var auras := champions()
+	for c in auras:
+		if champ[c] == 3:
+			hp[c] = minf(float(_full.get(uid[c], hp[c])), hp[c] + float(_full.get(uid[c], 0.0)) * LEECH * dt)
 	for i in n:
 		var p := pos[i]
 		var to := (_nearest_target(p, targets) if many else targets[0]) - p
@@ -166,33 +174,46 @@ func nearest(center: Vector2, max_dist: float, skip: Dictionary = {}) -> int:
 func hit(i: int, amount: float, knock: Vector2) -> bool:
 	if hp[i] <= 0.0:
 		return false
+	if champ[i] == 2:
+		amount *= ARMOR
 	hp[i] -= amount
 	if fx != null and flash[i] < 0.5:  # one number per enemy per flash keeps the screen readable
 		fx.hit(pos[i], amount, knock if knock != Vector2.ZERO else Vector2.UP)
 	flash[i] = 1.0
 	push[i] += knock
 	if hp[i] <= 0.0:
-		if champ[i] == 1:
+		if champ[i] > 0:
+			_full.erase(uid[i])
 			champion_died.emit(pos[i])
 		died.emit(kind[i], pos[i])
 		return true
 	return false
 
 
-## Turns enemy i into a champion: many times the life, harder hits, drawn bigger.
-func make_champion(i: int) -> void:
-	if i < 0 or i >= n or champ[i] == 1:
+## Turns enemy i into a champion: many times the life, harder hits, drawn bigger, plus an affix
+## (1 Flink, 2 Gepanzert, 3 Vampirisch; 0 rolls one).
+func make_champion(i: int, affix := 0) -> void:
+	if i < 0 or i >= n or champ[i] > 0:
 		return
-	champ[i] = 1
+	champ[i] = affix if affix > 0 else randi_range(1, AFFIXES.size() - 1)
 	hp[i] *= CHAMP_HP
 	dmg[i] *= CHAMP_DMG
+	if champ[i] == 1:
+		speed[i] *= SWIFT
+	elif champ[i] == 3:
+		_full[uid[i]] = hp[i]
+
+
+## Name tag of champion i ("" for plain enemies).
+func affix_name(i: int) -> String:
+	return AFFIXES[champ[i]]
 
 
 ## Indices of living champions.
 func champions() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for i in n:
-		if champ[i] == 1:
+		if champ[i] > 0:
 			out.append(i)
 	return out
 
@@ -242,7 +263,7 @@ func render(targets: PackedVector2Array) -> void:
 		var k := kind[i]
 		var slot := _pool_fill[k]
 		var tx := (_nearest_target(pos[i], targets) if many else targets[0]).x
-		_pools[k].put(slot, pos[i].round(), 0.0, tx < pos[i].x, flash[i], CHAMP_SCALE if champ[i] == 1 else 1.0)
+		_pools[k].put(slot, pos[i].round(), 0.0, tx < pos[i].x, flash[i], CHAMP_SCALE if champ[i] > 0 else 1.0)
 		_pool_fill[k] = slot + 1
 	for k in _pools.size():
 		_pools[k].finish(_pool_fill[k])
