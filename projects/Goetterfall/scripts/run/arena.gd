@@ -6,6 +6,7 @@ extends Node2D
 const SPAWN_RING := 390.0
 const HORDE_CAP := 1500
 const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
+const ELITE_HP := 4.0
 const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
 const PATH_REALMS := 4  # realms before Kronos; one of the middle four is skipped each run
 const REALM_STEP := 160.0  # each later realm starts as hard as ~2.7 minutes more of the last
@@ -115,6 +116,7 @@ var _ground: Sprite2D
 var _spawn_acc := 0.0
 var _event_t := EVENT_EVERY
 var _event_n := 0
+var _elite_done := false  # the realm's elite boss came at half time
 var _aura_t := 0.0
 var _tut_i := 0
 var circle := {}  # cursed circle event: at, hold (0..1), t; empty when none
@@ -237,6 +239,7 @@ func _ready() -> void:
 	boss = Boss.new()
 	add_child(boss)
 	boss.defeated.connect(_on_boss_defeated)
+	boss.phase_two.connect(_on_boss_phase_two)
 	fallen = Boss.new()
 	fallen.fallen = true
 	add_child(fallen)
@@ -479,6 +482,9 @@ func _spawn(dt: float) -> void:
 	_spawn_acc += dt * rate
 	var hp_mult := (1.0 + t / 240.0) * gamble.hp_mult() * (1.0 + curse * GameData.CURSE_STEP["hp"])
 	var waves: Array = def["waves"]
+	if not _elite_done and realm_time >= REALM_TIME * 0.5:
+		_elite_done = true
+		_spawn_elite(waves, hp_mult)
 	var total := 0.0
 	for w: Array in waves:
 		if realm_time >= float(w[0]):
@@ -585,6 +591,28 @@ func _banner_all(text: String) -> void:
 	hud.banner(text)
 	if coop != null and coop.is_host:
 		coop.event_all("banner", [text])
+
+
+## Mid-realm elite boss: the realm's toughest beast as a champion with ELITE_HP times the life.
+func _spawn_elite(waves: Array, hp_mult: float) -> void:
+	var k: int = waves[-1][1]
+	for w: Array in waves:
+		if GameData.ENEMIES[w[1]].get("elite", false):
+			k = w[1]
+	if not horde.spawn(k, map.resolve(_anchor() + Vector2(0, -SPAWN_RING), 8.0), hp_mult * ELITE_HP):
+		return
+	horde.make_champion(horde.n - 1)
+	_shake = 0.4
+	sound.play("roar", 0.0)
+	_banner_all("Elite-Boss: %s!" % String(GameData.ENEMIES[k]["name"]).get_slice(",", 0))
+
+
+func _on_boss_phase_two(at: Vector2) -> void:
+	fx.ring(at, 90.0, Color(1.0, 0.3, 0.2))
+	_shake = 0.5
+	hitstop(0.2)
+	sound.play("roar", 0.0)
+	_banner_all("%s erwacht in Zorn!" % String(GameData.ENEMIES[boss.kind]["name"]).get_slice(",", 0))
 
 
 func _on_champion_died(at: Vector2) -> void:
@@ -852,6 +880,7 @@ func enter_realm(index: int) -> void:
 	stage = visited.size()
 	visited.append(index)
 	realm_time = 0.0
+	_elite_done = false
 	_spawn_acc = 0.0
 	_event_t = EVENT_EVERY
 	circle = {}

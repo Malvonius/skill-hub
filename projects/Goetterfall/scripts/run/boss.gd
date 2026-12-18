@@ -5,6 +5,7 @@ extends Node2D
 ## Fallen hero (fallen = true): aimed fans of bolts, one more bolt per weapon of its old build.
 
 signal defeated(at: Vector2)
+signal phase_two(at: Vector2)
 
 const BOLT_CAP := 300
 const BOLT_SPEED := 70.0
@@ -21,6 +22,8 @@ var fan := 3  # bolts per aimed volley (fallen hero)
 ## "rings" (Hel), "dash" (Fenrir), "spear" (Odin), "bloom" (Persephone), "war" (Ares: dash + spear wall),
 ## "kronos" (all three by HP phase)
 var pattern := "rings"
+var phase := 1  # 2 below half life: faster, plus an aimed volley on top of the god's own pattern
+var _wrath_t := 0.0
 var summon_kind := GameData.DRAUGR
 var _dash_t := 0.0
 var _volleys := 0
@@ -57,6 +60,8 @@ func spawn(at: Vector2, hp_mult: float) -> bool:
 	_uid = _horde.uid[_index]
 	_base_speed = _horde.speed[_index]
 	max_hp = _horde.hp[_index]
+	phase = 1
+	_wrath_t = 2.0
 	active = true
 	return true
 
@@ -80,6 +85,17 @@ func step(dt: float) -> void:
 			_aimed(_horde.pos[_index], fan)
 		return
 	var enraged := hp_frac < 0.5
+	if enraged and phase == 1:
+		phase = 2
+		_base_speed *= 1.25
+		_horde.speed[_index] = _base_speed
+		_ring(_horde.pos[_index], 32)
+		phase_two.emit(_horde.pos[_index])
+	if phase == 2:
+		_wrath_t -= dt
+		if _wrath_t <= 0.0:
+			_wrath_t = 4.0
+			_aimed(_horde.pos[_index], 5)
 	_ring_t -= dt
 	if pattern == "dash" or pattern == "war":
 		_step_dash(dt, enraged, pattern == "war")
