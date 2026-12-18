@@ -793,7 +793,40 @@ SPRITES["raven"] = [r.ljust(16, ".") for r in [
     ".....kOOOk",
     "......kkk",
 ]]
-LORES = {k: SPRITES[k] for k in HIRES}  # scaled-up bosses keep the 16 px base
+# Gorgon statue: snake hair, stone robe on a plinth (no longer a grey draugr).
+HIRES["gorgone"] = overlay([
+    "",
+    "........k..k..k..k",
+    ".......kzk.kzk.kzk.k",
+    "......kzzkkzzkkzzkkzk",
+    ".....kzkkllllllllkkzzk",
+    ".....kzklssssssssslkzk",
+    "....kzzklskkssskkslkzzk",
+    "....kzk.lsekssseksl.kzk",
+    ".....k..lssssssssslk.k",
+    "........klssskkssslk",
+    ".........klsssssslk",
+    "..........kkllllkk",
+    "........kkkslllskkk",
+    "......kksslllllllsskk",
+    ".....kslsklllllllkslsk",
+    ".....kslkklssssslkklsk",
+    ".....ksk.klsssssslk.ksk",
+    ".....kssk.klssssslk.kssk",
+    "......kk..klsssssslk.kk",
+    ".........klssssssslk",
+    ".........klsdssdsslk",
+    "........klssdssdssslk",
+    "........klsssdsssdsslk",
+    ".......klssssdssssdsslk",
+    ".......klsssssdsssssdslk",
+    "......klssssssdssssssdslk",
+    "......kddddddddddddddddk",
+    "......kdssssssssssssssdk",
+    "......kddddddddddddddddk",
+    "......kkkkkkkkkkkkkkkkkk",
+], 0, 0, [])
+LORES = {k: SPRITES[k] for k in HIRES if k in SPRITES}  # scaled-up bosses keep the 16 px base
 SPRITES.update(HIRES)
 SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 3, "odin": 2, "persephone": 3, "ares": 3, "kronos": 3}
 
@@ -815,7 +848,6 @@ RECOLOR = {
     "harpyie": ("raven", {"O": "a", "y": "g"}),
     "persephone": ("kassia", {"V": "Z", "v": "z", "m": "c", "u": "c", "g": "c"}),
     "minotaur": ("troll", {"t": "h", "T": "r", "b": "l"}),
-    "gorgone": ("draugr", {"z": "s", "Z": "d", "r": "s"}),
     "ares": ("ulf", {"a": "c", "d": "T", "r": "c", "s": "l"}),
     "titanenbrut": ("troll", {"t": "V", "T": "k", "y": "g", "b": "g"}),
     "furie": ("raven", {"O": "c", "y": "g"}),
