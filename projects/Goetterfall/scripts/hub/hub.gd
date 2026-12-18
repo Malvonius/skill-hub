@@ -46,6 +46,7 @@ func _ready() -> void:
 	add_child(floor_tiles)
 
 	_station("runes", Vector2(110, 190), "res://art/runestone.png", "Runenaltar", Color(0.45, 0.65, 1.0))
+	_station("powers", Vector2(110, 80), "res://art/altar.png", "Ahnenschrein", Color(1.0, 0.6, 0.3))
 	_station("memories", Vector2(320, 80), "res://art/runestone.png", "Stele der Erinnerung", Color(0.9, 0.8, 0.5))
 	_station("deeds", Vector2(530, 80), "res://art/column.png", "Halle der Taten", Color(1.0, 0.8, 0.4))
 	if not Save.fallen.is_empty():
@@ -181,6 +182,8 @@ func use(id: String) -> void:
 	match id:
 		"runes":
 			open_runes()
+		"powers":
+			open_powers()
 		"memories":
 			var lines := PackedStringArray()
 			for m in Save.memories:
@@ -378,6 +381,33 @@ func open_runes() -> void:
 				open_runes())
 			col.add_child(b)
 		cols.add_child(col)
+	_close_button()
+
+
+func open_powers() -> void:
+	_clear_panel("Ahnenschrein – Götterasche: %d" % Save.ash)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	_panel_box.add_child(grid)
+	for id: String in GameData.POWERS:
+		var def: Dictionary = GameData.POWERS[id]
+		var rank := int(Save.powers.get(id, 0))
+		var price := Save.power_price(id)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(150, 40)
+		var pips := "■".repeat(rank) + "□".repeat(int(def["max"]) - rank)
+		b.text = "%s %s\n%s · %s" % [def["name"], pips, def["desc"], "VOLL" if price < 0 else "%d Asche" % price]
+		b.disabled = price < 0 or Save.ash < price
+		b.pressed.connect(func() -> void:
+			Save.buy_power(id)
+			_refresh()
+			open_powers())
+		grid.add_child(b)
+	if Save.power_spent > 0:
+		_button("Alles zurückerstatten (+%d Asche)" % Save.power_spent, func() -> void:
+			Save.refund_powers()
+			_refresh()
+			open_powers())
 	_close_button()
 
 

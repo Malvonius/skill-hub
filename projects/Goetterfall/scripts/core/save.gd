@@ -17,6 +17,8 @@ static var hero_stats := {}  # hero -> {stat: int} for GameData.HERO_STATS; skin
 static var keys := {}  # action -> physical keycode, see PlayerInput.ACTIONS
 static var tutorial_seen := false
 static var mode := "normal"  # GameData.MODES key picked for the next run
+static var powers := {}  # Ahnenschrein: id -> rank
+static var power_spent := 0  # ash paid for powers, given back on refund
 static var curse := 0  # picked curse level, <= curse_max
 static var curse_max := 0  # unlocked by winning at the level below
 static var daily := {}  # {"date": "YYYY-MM-DD", "best": kills} of today's best daily run
@@ -27,6 +29,8 @@ static var resume := false  # hub -> run: continue `run` instead of a new one
 static func reset() -> void:
 	ash = 0
 	runes = []
+	powers = {}
+	power_spent = 0
 	memories = []
 	fallen = {}
 	run = {}
@@ -54,6 +58,12 @@ static func load_game() -> void:
 	for id: Variant in data.get("runes", []):
 		if GameData.RUNES.has(str(id)) and not runes.has(str(id)):
 			runes.append(str(id))
+	var pw: Variant = data.get("powers", {})
+	if pw is Dictionary:
+		for id: Variant in pw:
+			if GameData.POWERS.has(str(id)):
+				powers[str(id)] = clampi(int(pw[id]), 0, int(GameData.POWERS[str(id)]["max"]))
+	power_spent = maxi(0, int(data.get("power_spent", 0)))
 	for id: Variant in data.get("memories", []):
 		if GameData.MEMORIES.has(str(id)) and not memories.has(str(id)):
 			memories.append(str(id))
@@ -97,7 +107,7 @@ static func save_game() -> void:
 	if file == null:
 		push_error("Save: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return
-	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run, "options": options,
+	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "powers": powers, "power_spent": power_spent, "memories": memories, "fallen": fallen, "run": run, "options": options,
 		"loadout": loadout, "hero_stats": hero_stats, "keys": keys, "tutorial_seen": tutorial_seen,
 		"mode": mode, "curse": curse, "curse_max": curse_max, "daily": daily}))
 
@@ -136,9 +146,47 @@ static func buy(id: String) -> bool:
 	return true
 
 
-## Sum of stat bonuses from bought runes (same keys as Player.stats).
+static func power_ranks() -> int:
+	var n := 0
+	for id: String in powers:
+		n += int(powers[id])
+	return n
+
+
+## Ash for the next rank of a power, or -1 when maxed.
+static func power_price(id: String) -> int:
+	var def: Dictionary = GameData.POWERS[id]
+	var rank := int(powers.get(id, 0))
+	if rank >= int(def["max"]):
+		return -1
+	return int(round(float(def["base"]) * (rank + 1) * (1.0 + GameData.POWER_TAX * power_ranks())))
+
+
+static func buy_power(id: String) -> bool:
+	var price := power_price(id)
+	if price < 0 or ash < price:
+		return false
+	ash -= price
+	power_spent += price
+	powers[id] = int(powers.get(id, 0)) + 1
+	save_game()
+	return true
+
+
+## Gives back every ash spent on powers and clears them.
+static func refund_powers() -> void:
+	ash += power_spent
+	power_spent = 0
+	powers = {}
+	save_game()
+
+
+## Sum of stat bonuses from bought runes and powers (same keys as Player.stats).
 static func rune_bonus() -> Dictionary:
 	var out := {}
+	for id: String in powers:
+		var def: Dictionary = GameData.POWERS[id]
+		out[def["stat"]] = float(out.get(def["stat"], 0.0)) + float(def["per"]) * int(powers[id])
 	for id in runes:
 		var bonus: Dictionary = GameData.RUNES[id].get("bonus", {})
 		for k: String in bonus:
