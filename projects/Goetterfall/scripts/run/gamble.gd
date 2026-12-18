@@ -10,6 +10,7 @@ const BET_EVERY := 100.0
 const BET_GOLD := 40
 const BET_GIFTS := 3
 const REFUND_GOLD := 60
+const SPOT_KINDS: Array[String] = ["shrine", "chest", "choice", "secret"]  # index = co-op wire code
 const MERCHANT_HEAL := 40
 const MERCHANT_GIFT := 80
 const SPIN_FRAMES := 10
@@ -96,6 +97,10 @@ func _check_spots() -> void:
 				open_shrine(spot)
 			elif spot["kind"] == "choice":
 				open_choice(spot)
+			elif spot["kind"] == "secret":
+				_consume(spot)
+				arena.reveal_secret(spot["pos"])
+				return
 			else:
 				open_chest(spot)
 			return
@@ -151,12 +156,12 @@ func open_merchant(slot: int, gods: int) -> void:
 	_pause(false)
 
 
-## Spots for co-op clients: [kind (0 shrine, 1 chest, 2 choice), x, y] each.
+## Spots for co-op clients: [kind (index in SPOT_KINDS), x, y] each.
 func spot_data() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for spot in _spots:
 		var at: Vector2 = spot["pos"]
-		out.append_array([float(["shrine", "chest", "choice"].find(spot["kind"])), at.x, at.y])
+		out.append_array([float(SPOT_KINDS.find(spot["kind"])), at.x, at.y])
 	return out
 
 

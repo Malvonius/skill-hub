@@ -426,6 +426,11 @@ func _test_gamble() -> void:
 	var arena: Arena = await _new_arena("nikos")
 	var g := arena.gamble
 	g.gold = 100
+	Save.memories.erase("loki")
+	var chests0 := g.spot_count("chest")
+	g.add_spot("secret", arena.player.position, arena.make_spot("secret", arena.player.position), 8888)
+	g.step(0.0)
+	_check(Save.memories.has("loki") and g.spot_count("chest") == chests0 + 1 and g.is_used(8888), "hidden chamber wakes Loki")
 	arena.player.hp = 1.0
 	await g.open_merchant(0, 0)
 	_check(g.gold == 100 - Gamble.MERCHANT_HEAL and arena.player.hp == arena.player.max_hp, "merchant sells healing")
@@ -543,7 +548,8 @@ func _test_blessings(arena: Arena) -> void:
 
 
 func _test_hero_locks() -> void:
-	_check(GameData.CHARACTER_ORDER.size() == 8, "8 heroes")
+	_check(GameData.CHARACTER_ORDER.size() == 9, "8 heroes + secret Loki")
+	_check(GameData.hero_lock("loki", ["hel"]) != "" and GameData.hero_lock("loki", ["loki"]) == "", "Loki wakes with the secret")
 	_check(GameData.hero_lock("sigrun", []) == "", "starting hero free")
 	_check(GameData.hero_lock("ragna", []) != "" and GameData.hero_lock("ragna", ["hel"]) == "", "ragna wakes with Hel's memory")
 	var kinds := {}
@@ -551,7 +557,7 @@ func _test_hero_locks() -> void:
 		var k := GameData.fallen_kind(id)
 		_check(GameData.ENEMIES[k]["tex"] == GameData.CHARACTERS[id]["tex"], "fallen kind matches " + id)
 		kinds[k] = true
-	_check(kinds.size() == 8, "fallen kinds distinct")
+	_check(kinds.size() == GameData.CHARACTER_ORDER.size(), "fallen kinds distinct")
 
 
 func _test_save() -> void:

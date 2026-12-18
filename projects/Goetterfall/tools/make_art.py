@@ -575,12 +575,13 @@ RECOLOR = {
     "seelenfresser": ("raven", {"O": "v", "y": "m"}),
     "zyklop": ("troll", {"t": "b", "T": "s", "y": "c"}),
     "lavageist": ("schatten", {"V": "y", "k": "c", "w": "g"}),
+    "loki": ("ragna", {"v": "z", "V": "Z", "o": "g", "w": "e"}),
 }
 for _name, (_base, _swap) in RECOLOR.items():
     SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
 
 
-HEROES = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron"]
+HEROES = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron", "loki"]
 SKIN_KEEP = {".", "k", "f", "e", "y", "m", "p", "P"}  # outline, skin, glowing eyes stay
 
 

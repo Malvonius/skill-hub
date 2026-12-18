@@ -50,6 +50,12 @@ const CHARACTERS := {
 		"bonus": {"might": 0.10, "magnet": 0.20, "area": 0.05}, "grow": ["area", 0.012, 0.35],
 		"perk": "+10 % Schaden, +20 % Sammelradius, +5 % Fläche · Flut: +1,2 % Fläche je Stufe",
 	},
+	# Secret hero: wakes when a hidden chamber is found (memory "loki").
+	"loki": {
+		"name": "Trickster Loki", "tex": "res://art/loki.png", "hp": 85.0, "weapon": "kette", "alt": "dolch", "unlock": "loki",
+		"bonus": {"luck": 0.20, "cooldown": -0.08, "speed": 0.10, "max_hp": -15.0}, "grow": ["luck", 0.01, 0.4],
+		"perk": "+20 % Glück, -8 % Abklingzeit, +10 % Tempo, -15 Leben · Listig: +1 % Glück je Stufe",
+	},
 }
 
 ## Skins per hero, earned with that hero. need: Save.hero_stats key and amount ("" = always).
@@ -101,7 +107,7 @@ static func start_weapon(id: String, pick: int) -> String:
 	return c["alt"] if pick == 1 else c["weapon"]
 
 
-const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron"]
+const CHARACTER_ORDER: Array[String] = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron", "loki"]
 
 
 ## "" when the hero is free to pick, else the lock text.
@@ -109,6 +115,8 @@ static func hero_lock(id: String, memories: Array) -> String:
 	var need: String = CHARACTERS[id].get("unlock", "")
 	if need == "" or memories.has(need):
 		return ""
+	if need == "loki":
+		return "Geheim: Irgendwo liegt eine verborgene Kammer …"
 	for r: Dictionary in REALMS:
 		if r["memory"] == need:
 			return "Erwacht mit der Erinnerung an %s" % String(ENEMIES[r["boss"]]["name"]).get_slice(",", 0)
@@ -158,6 +166,7 @@ const ENEMIES := [
 	{"name": "Seelenfresser", "tex": "res://art/seelenfresser.png", "hp": 36.0, "speed": 76.0, "dmg": 12.0, "xp": 2, "radius": 5.0},
 	{"name": "Zyklop", "tex": "res://art/zyklop.png", "hp": 380.0, "speed": 28.0, "dmg": 30.0, "xp": 14, "radius": 11.0, "elite": true},
 	{"name": "Lavageist", "tex": "res://art/lavageist.png", "hp": 90.0, "speed": 46.0, "dmg": 20.0, "xp": 3, "radius": 6.0},
+	{"name": "Gefallener Loki", "tex": "res://art/loki.png", "hp": 500.0, "speed": 48.0, "dmg": 18.0, "xp": 30, "radius": 7.0},
 ]
 const DRAUGR := 0
 const WOLF := 1
@@ -165,6 +174,7 @@ const TROLL := 2
 const HEL := 3
 const FALLEN_BASE := 4
 const FALLEN_BASE_2 := 23
+const FALLEN_LOKI := 33
 const WOLFBROOD := 8
 const ASHTROLL := 9
 const FENRIR := 10
@@ -267,7 +277,9 @@ const TRUE_ENDING := "Kronos fällt, und die sechs Erinnerungen fügen sich: Du 
 
 static func fallen_kind(character_id: String) -> int:
 	var i := CHARACTER_ORDER.find(character_id)
-	return FALLEN_BASE + i if i < 4 else FALLEN_BASE_2 + i - 4
+	if i < 4:
+		return FALLEN_BASE + i
+	return FALLEN_BASE_2 + i - 4 if i < 8 else FALLEN_LOKI
 
 const WEAPONS := {
 	"speer": {"name": "Seelenspeer", "desc": "Wirft Speere auf den nächsten Feind. Durchbohrt.", "max": 5},
@@ -346,6 +358,7 @@ const MEMORIES := {
 	"odin": "Odin: »Ich gab ein Auge für Weisheit und Kronos nahm mir den Rest. Nur eines weiß ich noch: Die Nornen lügen nie – sie verschweigen.«",
 	"fenrir": "Fenrir: »Sie banden mich mit Lügen, dann fraß Kronos die Kette und mich. Ich jage noch immer – nur weiß ich nicht mehr, wen.«",
 	"hel": "Hel: »Ich hütete die Toten, bis Kronos mir die Hälfte meines Gesichts nahm. Die andere Hälfte erinnert sich an dich.«",
+	"loki": "Loki: »Eine Kammer, die keiner baute, ein Gott, den keiner aß. Kronos fand mich nie – ich war zu beschäftigt, ihn zu bestehlen.«",
 	# Deep memories: a god beaten a second time remembers more.
 	"hel2": "Hel, tiefer: »Du standest schon einmal an meinem Tor. Damals warst du kein Held – du warst ein Kind in Kronos' Hand.«",
 	"fenrir2": "Fenrir, tiefer: »In Kronos' Bauch roch ich dich. Du warst vor mir dort. Du bist der Grund, warum er Hunger bekam.«",

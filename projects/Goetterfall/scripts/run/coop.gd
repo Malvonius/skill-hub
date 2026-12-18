@@ -376,7 +376,7 @@ func _sync_spots(list: Variant) -> void:
 	var keep := {}
 	for j in range(0, list.size() - 2, 3):
 		var at := Vector2(list[j + 1], list[j + 2]).round()
-		var kind: String = ["shrine", "chest", "choice"][clampi(int(list[j]), 0, 2)]
+		var kind: String = Gamble.SPOT_KINDS[clampi(int(list[j]), 0, Gamble.SPOT_KINDS.size() - 1)]
 		var key := "%s:%d:%d" % [kind, at.x, at.y]
 		keep[key] = true
 		if not _spots.has(key):

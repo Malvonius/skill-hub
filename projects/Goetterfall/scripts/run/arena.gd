@@ -727,7 +727,7 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 		d.modulate = Color(tint, 1.0)
 		d.z_index = -9
 		holder.add_child(d)
-	if map.blocked(at, 14.0) or (mirror and (h % 7 == 3 or h % 11 == 5)):
+	if map.blocked(at, 14.0) or (mirror and (h % 7 == 3 or h % 11 == 5 or h % 53 == 17)):
 		return holder  # outside the walls, inside rubble, or a shrine the host owns
 	var prop: Node2D = null
 	if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
@@ -736,6 +736,9 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 	elif h % 11 == 5 and not gamble.is_used(key) and (cx != 0 or cy != 0):
 		prop = make_spot("choice", at)
 		gamble.add_spot("choice", at, prop, key)
+	elif h % 53 == 17 and not gamble.is_used(key) and absi(cx) + absi(cy) >= 3:
+		prop = make_spot("secret", at)
+		gamble.add_spot("secret", at, prop, key)
 	elif h % 3 == 0:
 		prop = _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
 	if prop != null:
@@ -743,9 +746,14 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 	return holder
 
 
-## kind: "shrine", "chest" or "choice" (weapon altar: the rune stone in gold light).
+## kind: one of Gamble.SPOT_KINDS (choice: weapon altar in gold light; secret: a faint rune on the floor).
 func make_spot(kind: String, at: Vector2) -> Sprite2D:
 	match kind:
+		"secret":
+			var r := _make_prop(_rune_tex, at, Color(0.4, 1.0, 0.5), 0.25)
+			r.modulate = Color(0.6, 1.0, 0.7, 0.35)
+			r.z_index = -8
+			return r
 		"chest":
 			return _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6)
 		"choice":
@@ -764,6 +772,23 @@ func _make_prop(tex: Texture2D, at: Vector2, light: Color, light_scale: float) -
 	s.add_child(_make_light(light, light_scale / GameData.ART_SCALE, 0.8))
 	add_child(s)
 	return s
+
+
+## A hidden chamber opens under a hero: treasure, and the first one ever wakes Loki.
+func reveal_secret(at: Vector2) -> void:
+	coins.drop(at, 25)
+	gamble.add_spot("chest", at + Vector2(0, -20), make_spot("chest", at + Vector2(0, -20)))
+	fx.ring(at, 70.0, Color(0.4, 1.0, 0.5))
+	fx.puff(at, GOLD)
+	sound.play("win", 0.0)
+	_shake = 0.3
+	if Save.memories.has("loki"):
+		_banner_all("Geheime Kammer entdeckt!")
+		return
+	Save.memories.append("loki")
+	if coop != null:
+		coop.event_all("memory", ["loki"])
+	_banner_all("Geheime Kammer! Lokis Rune – ein Geheim-Held erwacht")
 
 
 func _on_enemy_died(k: int, at: Vector2) -> void:
