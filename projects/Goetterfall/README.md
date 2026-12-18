@@ -76,4 +76,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Grafik: Troll-Elites (Troll, Aschetroll, Minotaurus, Titanenbrut, Frostriese, Zyklop) doppelt so detailliert.
 - - Grafik: Rabe, Harpyie, Furie, Seelenfresser als echte Vogelform neu gezeichnet.
 - - Grafik: Gorgonen-Statue mit Schlangenhaar und Sockel statt grauem Draugr.
+- - Balance: 5 Flueche (Scharen, Eisen, Schwaeche, Gier, Blut), Verfluchte Truhe 37 % Fluch, halb so viele Events/Schreine, weniger Gold.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

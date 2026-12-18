@@ -31,6 +31,7 @@ class Proj:
 	var hits := {}
 
 var player: Player
+var curse_mult := 1.0  # set by Gamble while the "schwaeche" curse holds
 var horde: Horde
 var fx: Fx
 var rng: RandomNumberGenerator
@@ -161,7 +162,7 @@ func _damage(s: Dictionary) -> float:
 		crit = 3.0 if blessings.has("prometheus") else 2.0
 	if blessings.has("berserker") and player.hp < player.max_hp * 0.5:
 		crit *= 1.4
-	return float(s["dmg"]) * maxf(0.1, float(player.stats["might"])) * crit
+	return float(s["dmg"]) * maxf(0.1, float(player.stats["might"])) * crit * curse_mult
 
 
 func _fire(id: String, s: Dictionary) -> void:

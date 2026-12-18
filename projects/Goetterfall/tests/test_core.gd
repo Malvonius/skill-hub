@@ -486,6 +486,15 @@ func _test_gamble() -> void:
 	arena.player.hits_taken += 1
 	g.step(0.016)
 	_check(g.bet.is_empty() and g.curse_t > 0.0, "lost bet curses")
+	_check(Fortune.CURSES.any(func(c: Dictionary) -> bool: return c["id"] == g.curse_kind), "curse has a kind")
+	g.curse_kind = "gier"
+	_check(g.gold_mult() == 0 and g.spawn_mult() == 1.0, "greed curse eats gold only")
+	g.curse_kind = "schwaeche"
+	g.step(0.0)
+	_check(arena.arsenals[0].curse_mult < 1.0, "weakness curse lowers damage")
+	g.curse_kind = "scharen"
+	g.step(0.0)
+	_check(arena.arsenals[0].curse_mult == 1.0 and g.spawn_mult() > 1.0, "horde curse doubles spawns")
 	_check(not g.busy, "gamble not stuck busy")
 	print("gamble: gold=%d level=%d curse=%.0f" % [g.gold, arena.level, g.curse_t])
 	arena.queue_free()
