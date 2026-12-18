@@ -107,6 +107,9 @@ func _host_run(arena: Arena) -> void:
 		arena.step(1.0 / 30.0)
 		await process_frame
 	_check(not client.is_dead(), "friend revives the client hero")
+	arena.horde.spawn(0, arena.player.position + Vector2(140, 0), 1.0)
+	arena.horde.make_champion(arena.horde.n - 1, 2)
+	await _play(arena, 15)
 	arena.realm_time = Arena.REALM_TIME  # summon the god so the client gets its position
 	await _play(arena, 30)
 	_check(arena.boss.active, "god summoned")
@@ -118,16 +121,20 @@ func _host_run(arena: Arena) -> void:
 func _client_run(arena: Arena) -> void:
 	_check(arena.players.size() == 2 and arena.coop != null and not arena.coop.is_host, "two heroes on the client")
 	_check(arena.local_slot == 1 and arena.player.def_id == "kassia", "client plays its own hero")
-	var numbers := [0, 0]
+	var numbers := [0, 0, 0]
 	await _until(func() -> bool:
 		arena.step(1.0 / 30.0)
 		numbers[0] = maxi(numbers[0], arena.fx._numbers.size())
 		if arena.coop.boss_at != null:
 			numbers[1] = 1
+		for t in arena.fx.tags:
+			if t[1] == "Gepanzert":
+				numbers[2] = 1
 		return arena.over)
 	_check(arena.time > 5.0, "time from snapshots")
 	_check(numbers[0] > 0, "client sees damage numbers")
 	_check(numbers[1] == 1, "client knows where the god is")
+	_check(numbers[2] == 1, "client sees elite names")
 	var drawn := 0
 	for p in arena.coop._pools:
 		drawn += p.multimesh.visible_instance_count

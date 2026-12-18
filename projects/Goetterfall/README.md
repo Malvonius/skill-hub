@@ -89,4 +89,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Boss name banner: a red, gold-framed ribbon shows the boss name in capitals with "Gott dieser Welt" or "Gefallener Held" for about 3 s (also in co-op); the bar label under the boss HP is red-gold with an outline.
 - - Tests: the forge test fills every forge rank (no luck needed) and the Kronos finale keeps the hero alive for the killing blow, so test_core no longer fails at random.
 - - Elite affixes: every champion rolls Flink (faster), Gepanzert (half damage taken) or Vampirisch (heals 4 %/s) and shows the name in gold above it; the mid-realm elite boss banner names its affix.
+- - Co-op: elite affix names reach the other players (champion positions and affixes ride along in each host snapshot).
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

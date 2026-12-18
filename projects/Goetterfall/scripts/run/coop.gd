@@ -185,7 +185,10 @@ func _send_snapshot() -> void:
 		frac = arena.fallen.hp_frac
 	var hdr := PackedFloat32Array([arena.time, arena.kills, arena.realm, arena.stage,
 		arena.gamble.curse_t, frac, SpritePool.origin.x, SpritePool.origin.y, bpos.x, bpos.y])
-	var data: Array = [hdr, heroes, recs, arena.gamble.spot_data(), arena.fx.events, arena.sound.events, arena.gamble.status]
+	var tags := PackedFloat32Array()  # x, y, affix per living champion
+	for c in arena.horde.champions():
+		tags.append_array([arena.horde.pos[c].x, arena.horde.pos[c].y - arena.horde.radius[c] * Horde.CHAMP_SCALE - 12.0, arena.horde.champ[c]])
+	var data: Array = [hdr, heroes, recs, arena.gamble.spot_data(), arena.fx.events, arena.sound.events, arena.gamble.status, tags]
 	arena.fx.events = []
 	arena.sound.events = PackedStringArray()
 	var raw := var_to_bytes(data)
@@ -318,7 +321,7 @@ func _snapshot(bytes: PackedByteArray, size: int) -> void:
 ## Draws one host snapshot. The bytes come from the network: check every shape before use.
 func _apply(bytes: PackedByteArray) -> void:
 	var data: Variant = bytes_to_var(bytes.decompress(_snap_size, FileAccess.COMPRESSION_ZSTD))
-	if not (data is Array and data.size() == 7 and data[0] is PackedFloat32Array and data[0].size() == HDR
+	if not (data is Array and data.size() == 8 and data[0] is PackedFloat32Array and data[0].size() == HDR
 			and data[1] is PackedFloat32Array and data[1].size() == peers.size() * HERO_FLOATS
 			and data[2] is Array and data[2].size() == _pools.size()):
 		return
@@ -365,6 +368,13 @@ func _apply(bytes: PackedByteArray) -> void:
 			if Sound.SFX.has(id):
 				arena.sound.play(id)
 	arena.gamble.status = str(data[6])
+	arena.fx.tags.clear()
+	if data[7] is PackedFloat32Array and data[7].size() % 3 == 0:
+		var t: PackedFloat32Array = data[7]
+		for o in range(0, t.size(), 3):
+			var a := int(t[o + 2])
+			if a > 0 and a < Horde.AFFIXES.size():
+				arena.fx.tags.append([Vector2(t[o], t[o + 1]), Horde.AFFIXES[a]])
 	arena.hud.set_status(arena.gamble.status_for(arena.gamble.golds[arena.local_slot]))
 	arena.tint_realm()
 

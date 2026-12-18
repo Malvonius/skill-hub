@@ -457,9 +457,10 @@ func follow(dt: float) -> void:
 		_shake = maxf(_shake, SHAKE_TIME)
 	_last_hp = player.hp
 	fx.aura_at = minimap._boss_pos() if minimap != null else null
-	fx.tags.clear()
-	for c in horde.champions():
-		fx.tags.append([horde.pos[c] - Vector2(0, horde.radius[c] * Horde.CHAMP_SCALE + 12.0), horde.affix_name(c)])
+	if coop == null or coop.is_host:  # clients get the tags from snapshots
+		fx.tags.clear()
+		for c in horde.champions():
+			fx.tags.append([horde.pos[c] - Vector2(0, horde.radius[c] * Horde.CHAMP_SCALE + 12.0), horde.affix_name(c)])
 	fx.aura_color = GameData.REALMS[realm]["light"]
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
