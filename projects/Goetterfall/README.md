@@ -82,4 +82,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Boss-Angriffe: Schockwellen, Bildschirmbeben, rote Warnspur vor Sprung-Angriffen, Runenkreis unter dem Gott, groessere pulsierende Geschosse.
 - - Ahnenschrein (Halle): 12 Kraefte mit Stufen, Preis steigt mit jedem Kauf, volle Rueckerstattung.
 - - Ahnenschrein: Nornenwuerfel (Neu wuerfeln) und Verzicht (Ueberspringen) fuer Level-Ups.
+- - Startmenue: Titelbild mit Gold-Pixelschrift, Sternhimmel, Mond, Ruinen und Fackel-Tor.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
