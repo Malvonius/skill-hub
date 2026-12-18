@@ -115,10 +115,13 @@ func _host_run(arena: Arena) -> void:
 func _client_run(arena: Arena) -> void:
 	_check(arena.players.size() == 2 and arena.coop != null and not arena.coop.is_host, "two heroes on the client")
 	_check(arena.local_slot == 1 and arena.player.def_id == "kassia", "client plays its own hero")
+	var numbers := [0]
 	await _until(func() -> bool:
 		arena.step(1.0 / 30.0)
+		numbers[0] = maxi(numbers[0], arena.fx._numbers.size())
 		return arena.over)
 	_check(arena.time > 5.0, "time from snapshots")
+	_check(numbers[0] > 0, "client sees damage numbers")
 	var drawn := 0
 	for p in arena.coop._pools:
 		drawn += p.multimesh.visible_instance_count

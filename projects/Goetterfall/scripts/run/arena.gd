@@ -1043,7 +1043,6 @@ func _set_weather(w: Dictionary) -> void:
 
 
 ## Well heals, hoard pays the hero who touches it; the altar's chest is a normal gamble spot.
-## shortcut: co-op clients do not see a landmark dim after use, sync it if players get confused.
 func _check_landmarks() -> void:
 	for i in players.size():
 		var p := players[i]
@@ -1054,6 +1053,8 @@ func _check_landmarks() -> void:
 			continue
 		var def: Dictionary = GameData.LANDMARKS[l["kind"]]
 		map.use_landmark(l)
+		if coop != null:
+			coop.event_all("landmark", [map.landmarks.find(l), i])
 		if def.has("heal"):
 			p.heal(p.max_hp * float(def["heal"]))
 			sound.play("levelup", 0.0)

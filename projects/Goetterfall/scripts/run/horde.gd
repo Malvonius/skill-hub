@@ -167,8 +167,7 @@ func hit(i: int, amount: float, knock: Vector2) -> bool:
 		return false
 	hp[i] -= amount
 	if fx != null and flash[i] < 0.5:  # one number per enemy per flash keeps the screen readable
-		fx.number(pos[i], amount, amount > 40.0)
-		fx.spark(pos[i], knock if knock != Vector2.ZERO else Vector2.UP)
+		fx.hit(pos[i], amount, knock if knock != Vector2.ZERO else Vector2.UP)
 	flash[i] = 1.0
 	push[i] += knock
 	if hp[i] <= 0.0:

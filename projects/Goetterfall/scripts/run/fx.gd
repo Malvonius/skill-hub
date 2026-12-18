@@ -13,6 +13,7 @@ var _numbers: Array = []  # [at, text, life, color]
 var _sparks: Array = []  # [at, dir, life]
 const NUMBER_LIFE := 0.6
 const SPARK_LIFE := 0.12
+const HIT_LOG_CAP := 48
 var log_events := false  # co-op host: keep every call for the next snapshot
 var events: Array = []  # [kind, a, b, c]
 
@@ -43,7 +44,15 @@ func ring(at: Vector2, radius: float, color: Color) -> void:
 	_rings.append([at, radius, RING_LIFE, color])
 
 
-## Floating damage number. Local only: too many for the co-op snapshot.
+## A hit: damage number plus sparks. Co-op logs up to HIT_LOG_CAP events per snapshot.
+func hit(at: Vector2, amount: float, dir: Vector2) -> void:
+	if log_events and events.size() < HIT_LOG_CAP:
+		events.append([3, at, dir, amount])
+	number(at, amount, amount > 40.0)
+	spark(at, dir)
+
+
+## Floating damage number.
 func number(at: Vector2, amount: float, big: bool) -> void:
 	if _numbers.size() < 60:
 		_numbers.append([at + Vector2(randf_range(-4, 4), -8), str(roundi(amount)), NUMBER_LIFE,
@@ -71,6 +80,9 @@ func replay(list: Array) -> void:
 			2:
 				if e[2] is Color:
 					ring(e[1], clampf(float(e[3]), 0.0, 400.0), e[2])
+			3:
+				if e[2] is Vector2:
+					hit(e[1], clampf(float(e[3]), 0.0, 1e7), e[2])
 
 
 func step(dt: float) -> void:
