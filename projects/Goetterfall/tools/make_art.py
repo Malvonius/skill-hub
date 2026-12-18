@@ -8,6 +8,7 @@ top left (rim light, core shadow), material dither. The game draws them at half 
 from pathlib import Path
 import colorsys
 import re
+import math
 import random
 
 from PIL import Image
@@ -1091,7 +1092,75 @@ def big_persephone() -> list[str]:
     return c.done()
 
 
-SPRITES.update(hel=big_hel(), fenrir=big_fenrir(), ares=big_ares(), persephone=big_persephone())
+def big_odin() -> list[str]:
+    """Odin: one-eyed allfather, winged helm, two ravens, rune spear Gungnir."""
+    c = Canvas()
+    c.robe(18, 45, 9, 17, "u")  # cloak over a dark tunic
+    c.robe(18, 45, 3, 6, "T")
+    c.rect(15, 33, 32, 33, "g")
+    c.rect(10, 22, 14, 32, "u")  # hanging arm
+    c.rect(10, 33, 13, 34, "f")
+    c.rect(32, 20, 36, 28, "u")  # spear arm
+    c.rect(38, 3, 38, 46, "h")
+    c.rect(37, 2, 39, 6, "p")
+    c.put(38, 1, "P")
+    c.dots(((38, 12), (38, 18), (38, 24), (38, 36)), "p")
+    c.rect(36, 27, 39, 29, "f")
+    c.ell(23.5, 12, 5, 5.5, "f")  # face
+    c.robe(15, 32, 5, 1.5, "n")  # long beard
+    c.ell(23.5, 8, 6, 4, "s")  # helm
+    c.rect(17, 9, 30, 9, "l")
+    for y0, (x1, y1) in zip((7, 8, 9), ((12, 1), (11, 3), (12, 6))):  # wings
+        c.line(17, y0, x1, y1, "w")
+        c.line(30, y0, 47 - x1, y1, "w")
+    c.line(17, 11, 23, 10, "k")  # eyepatch
+    c.dots(((21, 12, "k"), (22, 12, "k"), (26, 12, "p"), (25, 11, "k"), (26, 11, "k")))
+    c.rect(20, 15, 27, 15, "n")
+    for cx, beak in ((13, 10), (34, 37)):  # ravens on the shoulders
+        c.ell(cx, 19, 3, 2.5, "O")
+        c.ell(cx + (-1 if beak < cx else 1), 16, 1.6, 1.6, "O")
+        c.put(beak, 16, "g")
+        c.put(cx + (-1 if beak < cx else 1), 16, "y")
+    c.dots(((17, 20, "g"), (30, 20, "g")))
+    return c.done()
+
+
+def big_kronos() -> list[str]:
+    """Kronos: titan of time, clock ring halo, harvest scythe, hourglass."""
+    c = Canvas()
+    c.ell(23.5, 14, 12.5, 12.5, "g")  # clock ring
+    c.ell(23.5, 14, 11, 11, ".")
+    for i in range(12):
+        a = i * math.pi / 6
+        c.put(round(23.5 + 11.7 * math.cos(a)), round(14 + 11.7 * math.sin(a)), "y")
+    c.robe(22, 45, 9, 18, "O")  # robe
+    c.rect(7, 44, 40, 44, "g")
+    c.rect(14, 30, 33, 30, "g")
+    c.rect(12, 24, 16, 30, "O")  # hourglass arm
+    for x in (6, 12):
+        c.rect(x, 24, x, 34, "g")
+    c.rect(6, 24, 12, 24, "g")
+    c.rect(6, 34, 12, 34, "g")
+    for i in range(4):
+        c.rect(9 - (3 - i), 25 + i, 9 + (3 - i), 25 + i, "P")
+        c.rect(9 - i, 30 + i, 9 + i, 30 + i, "a")
+    c.put(9, 29, "a")
+    c.rect(31, 21, 36, 27, "O")  # scythe arm
+    c.rect(38, 2, 38, 46, "h")
+    for dy, ch in ((0, "w"), (1, "l"), (2, "l"), (3, "s")):  # wide crescent blade
+        for a, b in (((38, 2), (31, 1)), ((31, 1), (25, 3)), ((25, 3), (21, 7))):
+            c.line(a[0], a[1] + dy, b[0], b[1] + dy, ch)
+    c.rect(36, 26, 39, 28, "f")
+    c.ell(23.5, 13, 7.5, 8.5, "o")  # hood
+    c.ell(23.5, 15, 5, 6, "f")  # face
+    c.robe(18, 34, 5.5, 1.5, "n")  # beard
+    c.dots(((21, 14, "y"), (26, 14, "y"), (20, 13, "k"), (21, 13, "k"), (26, 13, "k"), (27, 13, "k")))
+    c.rect(20, 18, 27, 18, "n")
+    return c.done()
+
+
+SPRITES.update(hel=big_hel(), fenrir=big_fenrir(), ares=big_ares(), persephone=big_persephone(),
+               odin=big_odin(), kronos=big_kronos())
 SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 2, "odin": 2, "persephone": 2, "ares": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
@@ -1112,8 +1181,6 @@ RECOLOR = {
     "minotaur": ("troll", {"t": "h", "T": "r", "b": "l"}),
     "titanenbrut": ("troll", {"t": "V", "T": "k", "y": "g", "b": "g"}),
     "furie": ("raven", {"O": "c", "y": "g"}),
-    "kronos": ("hel", {"f": "g", "V": "k", "v": "O", "n": "g", "b": "g", "c": "y", "e": "y"}),
-    "odin": ("hel", {"f": "P", "V": "T", "v": "t", "n": "P", "b": "l", "c": "p", "e": "p"}),
     "moorgeist": ("schatten", {"V": "z", "k": "Z", "w": "e"}),
     "glutwolf": ("grabwolf", {"o": "y", "O": "a"}),
     "frostriese": ("troll", {"t": "p", "T": "u", "y": "P"}),
