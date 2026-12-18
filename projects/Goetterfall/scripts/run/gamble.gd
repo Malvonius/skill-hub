@@ -5,8 +5,8 @@ extends Node
 
 const TOUCH := 12.0
 const REARM := 28.0  # walk this far away before a declined shrine asks again
-const BET_FIRST := 70.0
-const BET_EVERY := 100.0
+const BET_FIRST := 150.0
+const BET_EVERY := 240.0
 const BET_GOLD := 40
 const BET_GIFTS := 3
 const REFUND_GOLD := 60
@@ -23,6 +23,7 @@ var gold: int:  # the actor's purse
 	set(v):
 		golds[actor] = v
 var curse_t := 0.0
+var curse_kind := ""  # id from Fortune.CURSES while curse_t > 0
 var busy := false
 var auto_answer := 0  # autopilot's pick in dialogs (tests)
 var bet := {}
@@ -43,12 +44,20 @@ func setup(a: Arena) -> void:
 	arena = a
 
 
+func _curse(id: String) -> bool:
+	return curse_t > 0.0 and curse_kind == id
+
+
 func spawn_mult() -> float:
-	return Fortune.CURSE_SPAWN if curse_t > 0.0 else 1.0
+	return Fortune.CURSE_SPAWN if _curse("scharen") else 1.0
 
 
 func hp_mult() -> float:
-	return Fortune.CURSE_HP if curse_t > 0.0 else 1.0
+	return Fortune.CURSE_HP if _curse("eisen") else 1.0
+
+
+func gold_mult() -> int:
+	return 0 if _curse("gier") else 1
 
 
 func is_used(key: int) -> bool:
@@ -70,6 +79,13 @@ func spot_count(kind: String) -> int:
 
 func step(dt: float) -> void:
 	curse_t = maxf(0.0, curse_t - dt)
+	var weak := Fortune.CURSE_WEAK if _curse("schwaeche") else 1.0
+	for a in arena.arsenals:
+		a.curse_mult = weak
+	if _curse("blut"):
+		for p in arena.players:
+			if p.hp > 1.0:
+				p.hp = maxf(1.0, p.hp - Fortune.CURSE_BLEED * dt)
 	_flash_t = maxf(0.0, _flash_t - dt)
 	_step_bet(dt)
 	if not busy:
@@ -244,8 +260,7 @@ func open_shrine(spot: Dictionary) -> void:
 			levels = 1
 			result = "Segen: eine Gabe."
 		Fortune.Slot.CURSE:
-			_cursed()
-			result = "FLUCH! Die Toten erwachen in Scharen."
+			result = "FLUCH! " + _cursed()
 		Fortune.Slot.REFUND:
 			gold += REFUND_GOLD
 			player.heal(30.0)
@@ -271,8 +286,7 @@ func open_chest(spot: Dictionary) -> void:
 	var n := Fortune.chest(arena.rng, doubled)
 	var result := ""
 	if n < 0:
-		_cursed()
-		result = "FLUCH! Die Truhe beißt zurück."
+		result = "Die Truhe beißt zurück!\n" + _cursed()
 	else:
 		var arsenal := arena.arsenals[actor]
 		if arsenal.blessings.has("midas"):
@@ -341,14 +355,17 @@ func _step_bet(dt: float) -> void:
 		_say("Wette gewonnen! +%d Gaben, +%d Gold" % [BET_GIFTS, BET_GOLD])
 		bet = {}
 	elif lost:
-		_cursed()
-		_say("Wette verloren. Fluch!")
+		_say("Wette verloren. " + _cursed().get_slice("\n", 0))
 		bet = {}
 
 
-func _cursed() -> void:
+## Draws a random curse and starts it; returns "name\ntext" for the reveal.
+func _cursed() -> String:
+	var c: Dictionary = Fortune.CURSES[arena.rng.randi_range(0, Fortune.CURSES.size() - 1)]
+	curse_kind = c["id"]
 	curse_t = _curse_time()
 	arena.sound.play("curse", 0.0)
+	return "%s\n%s" % [c["name"], c["text"]]
 
 
 func _curse_time() -> float:
@@ -375,7 +392,11 @@ func _reel_text(reels: Array) -> String:
 func _refresh_status() -> void:
 	var parts := PackedStringArray()
 	if curse_t > 0.0:
-		parts.append("Fluch %d s" % int(ceil(curse_t)))
+		var cname := "Fluch"
+		for c in Fortune.CURSES:
+			if c["id"] == curse_kind:
+				cname = c["name"]
+		parts.append("%s %d s" % [cname, int(ceil(curse_t))])
 	if not bet.is_empty():
 		var progress := "" if bet["id"] == "untouched" else " %d/%d" % [arena.kills - _bet_kills0, int(bet["goal"])]
 		parts.append("Wette%s %d s" % [progress, int(ceil(bet_t))])

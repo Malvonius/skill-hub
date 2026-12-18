@@ -12,7 +12,7 @@ const SHRINE_PRICES := [["Opfere 25 % Leben", 0.25, 0], ["Opfere 30 Gold", 0.0, 
 
 ## Chest roulette: item counts with weights; -1 = curse. Doubling the stake doubles items and curse odds.
 const CHEST_ITEMS := [1, 3, 5, -1]
-const CHEST_WEIGHT := [50.0, 25.0, 8.0, 17.0]
+const CHEST_WEIGHT := [45.0, 15.0, 3.0, 37.0]  # 1, 3, 5 gifts or a curse
 
 ## Norn bets: id, text, seconds, goal (meaning depends on id).
 const BETS := [
@@ -20,8 +20,18 @@ const BETS := [
 	{"id": "reaper", "text": "Ernte %d Seelen in 60 s", "time": 60.0, "goal": 0},
 ]
 const CURSE_TIME := 60.0
-const CURSE_SPAWN := 1.6
-const CURSE_HP := 1.3
+const CURSE_SPAWN := 1.8
+const CURSE_HP := 1.5
+const CURSE_WEAK := 0.7  # hero damage while "schwaeche" holds
+const CURSE_BLEED := 1.5  # hp lost per second while "blut" holds (never below 1)
+## Each curse hits a different part of the run; one is drawn at random.
+const CURSES := [
+	{"id": "scharen", "name": "Fluch der Scharen", "text": "Die Toten erwachen in Scharen."},
+	{"id": "eisen", "name": "Fluch des Eisens", "text": "Die Toten werden zäh."},
+	{"id": "schwaeche", "name": "Fluch der Schwäche", "text": "Deine Waffen werden stumpf."},
+	{"id": "gier", "name": "Fluch der Gier", "text": "Gold zerfällt zu Staub."},
+	{"id": "blut", "name": "Fluch des Blutes", "text": "Dein Leben rinnt dahin."},
+]
 
 
 static func _weighted(rng: RandomNumberGenerator, weights: Array) -> int:

@@ -34,12 +34,12 @@ const PROP_REACH := 2  # chunks kept around the player in each direction
 const SHAKE_TIME := 0.15
 const CURSE_TINT := Color(0.42, 0.16, 0.2)
 const CHEST_CHANCE := 0.12  # per troll
-const COIN_CHANCE := 0.04  # per small enemy
+const COIN_CHANCE := 0.02  # per small enemy
 const CHAMP_CHANCE := 0.006  # per spawn after CHAMP_AFTER seconds
 const CHAMP_AFTER := 60.0
 const CHAMP_MAX := 3
 const CURSED_CHAMP_CHANCE := 0.25
-const EVENT_EVERY := 75.0
+const EVENT_EVERY := 150.0
 const WAVE_SIZE := 36
 const WAVE_RING := 260.0
 const CIRCLE_RADIUS := 70.0
@@ -390,7 +390,7 @@ func step(dt: float) -> void:
 		var coin := coins.step(dt, p.position, p.magnet_radius(), i + 1)
 		if coin > 0:
 			sound.play("coin")
-		gamble.golds[i] += coin * (2 if arsenals[i].blessings.has("goldrausch") else 1)
+		gamble.golds[i] += coin * (2 if arsenals[i].blessings.has("goldrausch") else 1) * gamble.gold_mult()
 	souls.render()
 	coins.render()
 	gamble.step(dt)
@@ -633,7 +633,7 @@ func _on_boss_phase_two(at: Vector2) -> void:
 
 func _on_champion_died(at: Vector2) -> void:
 	champs += 1
-	coins.drop(at + Vector2(-4, 0), 10)
+	coins.drop(at + Vector2(-4, 0), 6)
 	var kind := "chest" if rng.randf() < CURSED_CHAMP_CHANCE else "truhe"  # cursed chests stay rare
 	gamble.add_spot(kind, at, make_spot(kind, at))
 	fx.ring(at, 40.0, GOLD)
@@ -732,13 +732,13 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 		d.modulate = Color(tint, 1.0)
 		d.z_index = -9
 		holder.add_child(d)
-	if map.blocked(at, 14.0) or (mirror and (h % 7 == 3 or h % 11 == 5 or h % 53 == 17)):
+	if map.blocked(at, 14.0) or (mirror and (h % 17 == 3 or h % 23 == 5 or h % 53 == 17)):
 		return holder  # outside the walls, inside rubble, or a shrine the host owns
 	var prop: Node2D = null
-	if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
+	if h % 17 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
 		prop = make_spot("shrine", at)
 		gamble.add_spot("shrine", at, prop, key)
-	elif h % 11 == 5 and not gamble.is_used(key) and (cx != 0 or cy != 0):
+	elif h % 23 == 5 and not gamble.is_used(key) and (cx != 0 or cy != 0):
 		prop = make_spot("choice", at)
 		gamble.add_spot("choice", at, prop, key)
 	elif h % 53 == 17 and not gamble.is_used(key) and absi(cx) + absi(cy) >= 3:
@@ -811,7 +811,7 @@ func _on_enemy_died(k: int, at: Vector2) -> void:
 			_bursts.append(at)  # exploded next frame: hitting inside this signal would recurse
 	souls.drop(at, int(GameData.ENEMIES[k]["xp"]))
 	if GameData.ENEMIES[k].get("elite", false):
-		coins.drop(at + Vector2(4, 0), 5)
+		coins.drop(at + Vector2(4, 0), 3)
 		if rng.randf() < CHEST_CHANCE:
 			gamble.add_spot("truhe", at, make_spot("truhe", at))
 	elif rng.randf() < COIN_CHANCE:
