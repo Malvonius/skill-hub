@@ -376,11 +376,11 @@ func _sync_spots(list: Variant) -> void:
 	var keep := {}
 	for j in range(0, list.size() - 2, 3):
 		var at := Vector2(list[j + 1], list[j + 2]).round()
-		var chest: bool = list[j] == 1.0
-		var key := "%d:%d:%d" % [int(chest), at.x, at.y]
+		var kind: String = ["shrine", "chest", "choice"][clampi(int(list[j]), 0, 2)]
+		var key := "%s:%d:%d" % [kind, at.x, at.y]
 		keep[key] = true
 		if not _spots.has(key):
-			_spots[key] = arena.make_spot(chest, at)
+			_spots[key] = arena.make_spot(kind, at)
 	for key: String in _spots.keys():
 		if not keep.has(key):
 			_spots[key].queue_free()

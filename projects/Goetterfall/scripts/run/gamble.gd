@@ -92,17 +92,45 @@ func _check_spots() -> void:
 			actor = who
 			if spot["kind"] == "shrine":
 				open_shrine(spot)
+			elif spot["kind"] == "choice":
+				open_choice(spot)
 			else:
 				open_chest(spot)
 			return
 
 
-## Spots for co-op clients: [kind (0 shrine, 1 chest), x, y] each.
+## Weapon altar: one of two weapons (new or a level up), free, once.
+func open_choice(spot: Dictionary) -> void:
+	var arsenal := arena.arsenals[actor]
+	var picks: Array[String] = []
+	for id in arsenal.roll_offers(12):
+		if GameData.is_weapon(id) and picks.size() < 2:
+			picks.append(id)
+	if picks.is_empty():
+		spot["armed"] = false
+		return
+	_pause(true)
+	var opts: Array[String] = []
+	for id in picks:
+		var lv := arsenal.level_of(id)
+		opts.append("%s – %s" % [GameData.display_name(id), "neu" if lv == 0 else "Stufe %d" % (lv + 1)])
+	opts.append("Weitergehen")
+	var i: int = await _ask("Altar der Wahl", "Die Götter bieten zwei Waffen. Nimm eine.", opts)
+	if i < picks.size():
+		arsenal.apply(picks[i])
+		_consume(spot)
+		arena.sound.play("levelup", 0.0)
+	else:
+		spot["armed"] = false
+	_pause(false)
+
+
+## Spots for co-op clients: [kind (0 shrine, 1 chest, 2 choice), x, y] each.
 func spot_data() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for spot in _spots:
 		var at: Vector2 = spot["pos"]
-		out.append_array([0.0 if spot["kind"] == "shrine" else 1.0, at.x, at.y])
+		out.append_array([float(["shrine", "chest", "choice"].find(spot["kind"])), at.x, at.y])
 	return out
 
 

@@ -434,7 +434,7 @@ func _test_gamble() -> void:
 		g.add_spot("chest", arena.player.position, null)
 		g.step(0.0)
 	_check(g.spot_count("chest") == altar_chests, "chests consumed")
-	_test_evolutions(arena)
+	await _test_evolutions(arena)
 	var n1 := 0
 	for id in arena.arsenal.weapons:
 		n1 += arena.arsenal.weapons[id]
@@ -486,6 +486,25 @@ func _test_evolutions(arena: Arena) -> void:
 	for i in 120:
 		arena.step(1.0 / 30.0)
 	_check(a.ready_evolution() == "", "nothing left to evolve")
+	for id: String in ["bogen", "kette", "beben"]:
+		a.weapons = {id: 5}
+		a._timers = {id: 0.0}
+		arena.horde.n = 0
+		var dist := 60.0
+		if id == "beben":  # wave hits the outer ring only
+			dist = float(GameData.weapon_stats(id, 5, false)["radius"]) * float(arena.player.stats["area"]) * 0.8
+		arena.horde.spawn(0, arena.player.position + arena.player.aim * dist, 50.0)
+		arena.horde.rebuild_grid()
+		var hp0 := arena.horde.hp[0]
+		for i in 20:
+			a.step(1.0 / 30.0)
+		_check(arena.horde.hp[0] < hp0, "new weapon hits: " + id)
+	a.weapons = {"speer": 1}
+	a._timers = {"speer": 0.0}
+	arena.gamble.add_spot("choice", arena.player.position, null)
+	arena.gamble.step(0.0)
+	await process_frame
+	_check(a.weapons.size() == 2 or int(a.weapons.get("speer", 0)) == 2, "choice altar grants a weapon")
 	_test_blessings(arena)
 
 

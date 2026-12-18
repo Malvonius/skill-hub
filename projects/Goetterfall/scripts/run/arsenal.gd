@@ -220,6 +220,33 @@ func _fire(id: String, s: Dictionary) -> void:
 			for k in count:
 				var a := player.aim.angle() + (k - (count - 1) * 0.5) * 0.3
 				_spawn(Kind.SPEAR, Vector2.from_angle(a) * float(s["speed"]), _damage(s), int(s["pierce"]), 1.2, 0.0, 0.0, 7.0 * area)
+		"bogen":
+			var aimed := {}
+			for k in count:  # a different target per arrow while there are enough
+				var t := horde.nearest(player.position, float(s["range"]), aimed)
+				var dir := Vector2.from_angle(rng.randf() * TAU) if t < 0 else (horde.pos[t] - player.position).normalized()
+				if t >= 0:
+					aimed[horde.uid[t]] = true
+				_spawn(Kind.SPEAR, dir * float(s["speed"]), _damage(s), int(s["pierce"]), 1.0, 0.0, 0.0, 5.0 * area)
+		"kette":
+			var reach := float(s["range"]) * area
+			for k in count:
+				var dir := player.aim * (1.0 if k % 2 == 0 else -1.0)
+				var hit := {}
+				for step in int(reach / 12.0):  # sample the line; each enemy once
+					for e in horde.query(player.position + dir * (step + 1) * 12.0, 8.0, _scratch):
+						if not hit.has(horde.uid[e]):
+							hit[horde.uid[e]] = true
+							horde.hit(e, _damage(s), dir * 60.0)
+				fx.bolt(player.position, player.position + dir * reach)
+		"beben":
+			var r := float(s["radius"]) * area
+			for k in count:
+				var outer := r * (1.0 + 0.5 * k)
+				for e in horde.query(player.position, outer, _scratch):
+					if horde.pos[e].distance_to(player.position) >= outer * 0.45:  # the wave, not the eye
+						horde.hit(e, _damage(s), (horde.pos[e] - player.position).normalized() * 30.0)
+				fx.ring(player.position, outer, Color(0.75, 0.6, 0.35))
 		"hammer":
 			for k in count:
 				var a := player.aim.angle() + k * PI

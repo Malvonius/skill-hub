@@ -131,6 +131,7 @@ var _props := {}  # chunk key -> Node2D
 var _prop_t := 0.0
 var _rune_tex: Texture2D
 var _shrine_tex: Texture2D
+var _altar_tex: Texture2D
 var _chest_tex: Texture2D
 var _light_tex: GradientTexture2D
 
@@ -153,6 +154,7 @@ func _ready() -> void:
 	_light_tex = _make_light_texture()
 	_rune_tex = load("res://art/runestone.png")
 	_shrine_tex = load("res://art/shrine.png")
+	_altar_tex = load("res://art/altar.png")
 	_chest_tex = load("res://art/chest.png")
 
 	_ground = Sprite2D.new()
@@ -555,7 +557,7 @@ func _step_circle(dt: float) -> void:
 			fx.ring(at, CIRCLE_RADIUS * hold, GOLD)
 	if hold >= 1.0:
 		circle = {}
-		gamble.add_spot("chest", at, make_spot(true, at))
+		gamble.add_spot("chest", at, make_spot("chest", at))
 		coins.drop(at, 8)
 		fx.puff(at, GOLD)
 		_banner_all("Der Fluch ist gebrochen!")
@@ -588,7 +590,7 @@ func _banner_all(text: String) -> void:
 func _on_champion_died(at: Vector2) -> void:
 	champs += 1
 	coins.drop(at + Vector2(-4, 0), 10)
-	gamble.add_spot("chest", at, make_spot(true, at))
+	gamble.add_spot("chest", at, make_spot("chest", at))
 	fx.ring(at, 40.0, GOLD)
 	_shake = 0.3
 	_banner_all("Champion besiegt!")
@@ -685,12 +687,15 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 		d.modulate = Color(tint, 1.0)
 		d.z_index = -9
 		holder.add_child(d)
-	if map.blocked(at, 14.0) or (mirror and h % 7 == 3):
+	if map.blocked(at, 14.0) or (mirror and (h % 7 == 3 or h % 11 == 5)):
 		return holder  # outside the walls, inside rubble, or a shrine the host owns
 	var prop: Node2D = null
 	if h % 7 == 3 and not gamble.is_used(key) and (cx != 0 or cy != 0):
-		prop = make_spot(false, at)
+		prop = make_spot("shrine", at)
 		gamble.add_spot("shrine", at, prop, key)
+	elif h % 11 == 5 and not gamble.is_used(key) and (cx != 0 or cy != 0):
+		prop = make_spot("choice", at)
+		gamble.add_spot("choice", at, prop, key)
 	elif h % 3 == 0:
 		prop = _make_prop(_rune_tex, at, GameData.REALMS[realm]["light"], 0.7)
 	if prop != null:
@@ -698,9 +703,15 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 	return holder
 
 
-func make_spot(chest: bool, at: Vector2) -> Sprite2D:
-	if chest:
-		return _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6)
+## kind: "shrine", "chest" or "choice" (weapon altar: the rune stone in gold light).
+func make_spot(kind: String, at: Vector2) -> Sprite2D:
+	match kind:
+		"chest":
+			return _make_prop(_chest_tex, at, Color(0.7, 0.4, 1.0), 0.6)
+		"choice":
+			var s := _make_prop(_altar_tex, at, Color(1.0, 0.8, 0.3), 0.9)
+			s.modulate = Color(1.3, 1.15, 0.8)
+			return s
 	return _make_prop(_shrine_tex, at, Color(1.0, 0.3, 0.25), 0.9)
 
 
@@ -728,7 +739,7 @@ func _on_enemy_died(k: int, at: Vector2) -> void:
 	if GameData.ENEMIES[k].get("elite", false):
 		coins.drop(at + Vector2(4, 0), 5)
 		if rng.randf() < CHEST_CHANCE:
-			gamble.add_spot("chest", at, make_spot(true, at))
+			gamble.add_spot("chest", at, make_spot("chest", at))
 	elif rng.randf() < COIN_CHANCE:
 		coins.drop(at, 1)
 	fx.puff(at, Color(0.5, 0.8, 1.0))
@@ -926,7 +937,7 @@ func _apply_realm() -> void:
 	map.build(realm)
 	if coop == null or coop.is_host:  # clients get the chest from the host's spot sync
 		var altar: Vector2 = map.landmarks.filter(func(l: Dictionary) -> bool: return l["kind"] == "altar")[0]["pos"]
-		var chest := make_spot(true, altar + Vector2(0, 14))
+		var chest := make_spot("chest", altar + Vector2(0, 14))
 		chest.reparent(map)
 		gamble.add_spot("chest", altar + Vector2(0, 14), chest, ALTAR_KEY)
 	_dark.color = def["dark"]
