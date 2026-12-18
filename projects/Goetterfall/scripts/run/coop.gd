@@ -11,7 +11,7 @@ const READY_WAIT := 15.0  # seconds the host waits for every peer to load the ar
 const REVIVE_RANGE := 26.0
 const REVIVE_TIME := 3.0
 const DOWN_TINT := Color(0.45, 0.45, 0.6, 0.6)
-const HDR := 8  # time, kills, realm, stage, curse, boss hp (-1 none), origin x, y
+const HDR := 10  # time, kills, realm, stage, curse, boss hp (-1 none), origin x, y, boss x, y
 const HERO_FLOATS := 12  # x, y, hp, max hp, facing, speed, invuln, revive 0..1, gone, level, xp, gold
 const MAX_SNAP := 1 << 22  # bytes; a full horde is far below
 const SLOT_COLORS := [Color(1.0, 0.85, 0.5), Color(0.55, 0.8, 1.0), Color(0.6, 1.0, 0.6), Color(1.0, 0.6, 0.85)]
@@ -35,6 +35,8 @@ var _snap_size := 0
 var _goal := PackedVector2Array()  # client: where the other heroes are
 var _spots := {}  # client: "kind:x:y" -> shrine or chest sprite
 var _boss_frac := -1.0
+## Client copy of the god's position for the minimap arrow; null while no god is out.
+var boss_at: Variant = null
 var snapshot_bytes := 0  # host: size of the last snapshot on the wire (diagnostics, tests)
 
 
@@ -175,12 +177,14 @@ func _send_snapshot() -> void:
 		heroes.append_array([p.position.x, p.position.y, p.hp, p.max_hp, p.facing, float(p.stats["speed"]),
 			p.invuln, _revive[i] / REVIVE_TIME, 1.0 if _gone.has(i) else 0.0, arena.levels[i], arena.xps[i], arena.gamble.golds[i]])
 	var frac := -1.0
+	var bi := arena.boss._find() if arena.boss.active else -1
+	var bpos := arena.horde.pos[bi] if bi >= 0 else Vector2(NAN, NAN)
 	if arena.boss.active:
 		frac = arena.boss.hp_frac
 	elif arena.fallen.active:
 		frac = arena.fallen.hp_frac
 	var hdr := PackedFloat32Array([arena.time, arena.kills, arena.realm, arena.stage,
-		arena.gamble.curse_t, frac, SpritePool.origin.x, SpritePool.origin.y])
+		arena.gamble.curse_t, frac, SpritePool.origin.x, SpritePool.origin.y, bpos.x, bpos.y])
 	var data: Array = [hdr, heroes, recs, arena.gamble.spot_data(), arena.fx.events, arena.sound.events, arena.gamble.status]
 	arena.fx.events = []
 	arena.sound.events = PackedStringArray()
@@ -330,6 +334,7 @@ func _apply(bytes: PackedByteArray) -> void:
 	elif _boss_frac >= 0.0:
 		arena.hud.boss_hp(0.0)
 	_boss_frac = hdr[5]
+	boss_at = null if is_nan(hdr[8]) else Vector2(hdr[8], hdr[9])
 	var h: PackedFloat32Array = data[1]
 	for i in peers.size():
 		var o := i * HERO_FLOATS

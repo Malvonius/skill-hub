@@ -33,6 +33,8 @@ func _draw() -> void:
 
 
 func _boss_pos() -> Variant:
+	if arena.coop != null and not arena.coop.is_host:
+		return arena.coop.boss_at
 	if not arena.boss.active:
 		return null
 	var i := arena.boss._find()
