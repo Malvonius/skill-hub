@@ -3,7 +3,8 @@ extends Node2D
 ## One run in realm 1 (Niflheim): builds the dark world in code and drives player, horde,
 ## weapons, souls, boss and HUD. step(dt) is public so tests can simulate a run without rendering.
 
-const SPAWN_RING := 390.0
+const SPAWN_RING := 450.0  # just past the corner of the zoomed-out view
+const CAM_ZOOM := 0.85  # 64 px figures: step back so the horde still fits
 const HORDE_CAP := 1500
 const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
 const ELITE_HP := 4.0
@@ -178,7 +179,7 @@ func _ready() -> void:
 	_ground.z_index = -10
 	add_child(_ground)
 	_fog = ColorRect.new()
-	_fog.size = Vector2(720, 440)
+	_fog.size = Vector2(820, 500)
 	_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fog.z_index = 15
 	var fog_mat := ShaderMaterial.new()
@@ -189,7 +190,7 @@ func _ready() -> void:
 	_weather = CPUParticles2D.new()
 	_weather.local_coords = false  # drops stay in the world while the camera moves
 	_weather.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	_weather.emission_rect_extents = Vector2(380, 230)
+	_weather.emission_rect_extents = Vector2(440, 260)
 	_weather.lifetime = 8.0
 	_weather.preprocess = 8.0
 	_weather.z_index = 14
@@ -317,6 +318,7 @@ func start(character_id: String) -> void:
 		_fallen_def = Save.fallen.duplicate(true)
 	_apply_realm()
 	_cam = Camera2D.new()
+	_cam.zoom = Vector2.ONE * CAM_ZOOM
 	_cam.position_smoothing_enabled = true
 	_cam.position_smoothing_speed = 8.0
 	_cam.limit_left = int(-StageMap.HALF - 48)

@@ -93,4 +93,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Two more elite affixes: Explosiv (death blast hurts heroes within 56 px, scales with realm damage) and Beschwörer (calls one plain beast of its kind every 4 s).
 - - Figuren: Vektor-Rig (tools/rig.py) im Dungeon-Crawler-Stil, echte 4-Frame-Laufposen für Helden und Gegner
 - - Lobby: Dungeon-Halle mit Ziegelwand, flackernden Fackeln, Teppich zum Tor, Feuerschalen, Gold-Schilder
+- - Figuren: 64 px, 3/4-Ansicht nach den Vorlagen (Kettenhemd, Metall, Innenkonturen), Kamera 0.85
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
