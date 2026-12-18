@@ -21,6 +21,10 @@ var _end: PanelContainer
 var _end_label: Label
 var _boss: ProgressBar
 var _boss_label: Label
+var _boss_tag: CenterContainer  # red name banner when a boss appears
+var _boss_tag_name: Label
+var _boss_tag_sub: Label
+var _boss_tween: Tween
 var _select: PanelContainer
 var _status: Label
 var _banner: Label
@@ -104,7 +108,11 @@ func _ready() -> void:
 	_boss_label.size = Vector2(300, 14)
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_label.visible = false
+	_boss_label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.45))
+	_boss_label.add_theme_color_override("font_outline_color", Color(0.1, 0.02, 0.03))
+	_boss_label.add_theme_constant_override("outline_size", 4)
 	root.add_child(_boss_label)
+	_build_boss_tag(root)
 
 	_select = _panel(root)
 	var sel := VBoxContainer.new()
@@ -320,10 +328,60 @@ func _pick_character(id: String) -> void:
 		chosen.emit(id)
 
 
-func show_boss(boss_name: String) -> void:
-	_boss_label.text = boss_name
+func _build_boss_tag(root: Control) -> void:
+	_boss_tag = CenterContainer.new()
+	_boss_tag.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_tag.offset_top = 70
+	_boss_tag.custom_minimum_size = Vector2(0, 64)
+	_boss_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_tag.visible = false
+	root.add_child(_boss_tag)
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.42, 0.05, 0.07, 0.95)
+	box.border_color = Color(0.86, 0.66, 0.26)
+	box.set_border_width_all(2)
+	box.shadow_color = Color(0, 0, 0, 0.6)
+	box.shadow_size = 6
+	box.content_margin_left = 22
+	box.content_margin_right = 22
+	box.content_margin_top = 4
+	box.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", box)
+	_boss_tag.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	panel.add_child(col)
+	_boss_tag_name = Label.new()
+	_boss_tag_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_tag_name.add_theme_font_size_override("font_size", 24)
+	_boss_tag_name.add_theme_color_override("font_color", Color(1.0, 0.9, 0.7))
+	_boss_tag_name.add_theme_color_override("font_outline_color", Color(0.12, 0.02, 0.03))
+	_boss_tag_name.add_theme_constant_override("outline_size", 6)
+	col.add_child(_boss_tag_name)
+	_boss_tag_sub = Label.new()
+	_boss_tag_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_tag_sub.add_theme_font_size_override("font_size", 11)
+	_boss_tag_sub.add_theme_color_override("font_color", Color(0.95, 0.75, 0.35))
+	col.add_child(_boss_tag_sub)
+
+
+## god: realm boss ("Gott dieser Welt"); false: a fallen hero's ghost.
+func show_boss(boss_name: String, god := true) -> void:
+	_boss_label.text = boss_name.to_upper()
 	_boss.visible = true
 	_boss_label.visible = true
+	_boss_tag_name.text = boss_name.to_upper()
+	_boss_tag_sub.text = "— GOTT DIESER WELT —" if god else "— GEFALLENER HELD —"
+	_boss_tag.visible = true
+	_boss_tag.modulate.a = 0.0
+	if _boss_tween != null:
+		_boss_tween.kill()
+	_boss_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_boss_tween.tween_property(_boss_tag, "modulate:a", 1.0, 0.25)
+	_boss_tween.tween_interval(2.6)
+	_boss_tween.tween_property(_boss_tag, "modulate:a", 0.0, 0.6)
+	_boss_tween.tween_callback(_boss_tag.hide)
 
 
 func boss_hp(frac: float) -> void:

@@ -86,4 +86,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - God bosses redrawn: Hel is a native 48 px sprite (living queen / corpse halves, soul staff, crown); Odin and Kronos recolor it. Fenrir, Ares and Persephone now scale up the detailed 32 px hero/wolf art instead of the old 16 px base.
 - - Fenrir, Ares and Persephone have their own 48 px figures (wolf with broken chain and rune scar; crested bronze war god with shield and spear; branch-crowned queen with pomegranate and vine), drawn with a shared Canvas helper in make_art.py.
 - - Odin (winged helm, eyepatch, ravens, rune spear) and Kronos (clock ring halo, scythe, hourglass) have their own 48 px figures; no god boss is a recolor any more.
+- - Boss name banner: a red, gold-framed ribbon shows the boss name in capitals with "Gott dieser Welt" or "Gefallener Held" for about 3 s (also in co-op); the bar label under the boss HP is red-gold with an outline.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

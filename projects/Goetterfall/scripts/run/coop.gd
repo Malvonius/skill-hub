@@ -398,7 +398,7 @@ func _event(kind: String, args: Array) -> void:
 		"pause":
 			get_tree().paused = bool(args[0])
 		"boss":
-			arena.hud.show_boss(str(args[0]))
+			arena.hud.show_boss(str(args[0]), bool(args[1]))
 			if args[1]:
 				arena.sound.music("boss")
 		"landmark":
