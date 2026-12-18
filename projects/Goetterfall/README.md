@@ -75,4 +75,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Koop: Boss-Pfeil und Karten-Punkt fuer den Gott jetzt auch beim Mitspieler.
 - - Grafik: Troll-Elites (Troll, Aschetroll, Minotaurus, Titanenbrut, Frostriese, Zyklop) doppelt so detailliert.
 - - Grafik: Rabe, Harpyie, Furie, Seelenfresser als echte Vogelform neu gezeichnet.
+- - Grafik: Gorgonen-Statue mit Schlangenhaar und Sockel statt grauem Draugr.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
