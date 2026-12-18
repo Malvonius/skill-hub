@@ -778,9 +778,24 @@ SPRITES["troll"] = [r.ljust(24, ".") for r in [
     "....kkkkkkk.kkkkkkk",
     "",
 ]]
+# Raven redrawn at 16x12 (was an 8x6 blob): spread wings, beak, red eye; its recolors follow.
+SPRITES["raven"] = [r.ljust(16, ".") for r in [
+    "..........kk",
+    "...kk....kOOk",
+    "..kOOk..kOdOk",
+    "..kOOOkkOdOOk",
+    ".kOyOkOOdOOk",
+    "kddkOOOOOOOkkkk",
+    ".kkOOOOOOOOOOOOk",
+    "...kOOOOOOdOkkk",
+    "....kOdOOdOk",
+    "....kOOdOOk",
+    ".....kOOOk",
+    "......kkk",
+]]
 LORES = {k: SPRITES[k] for k in HIRES}  # scaled-up bosses keep the 16 px base
 SPRITES.update(HIRES)
-SCALE = {"brazier": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "ares": 3, "furie": 2, "kronos": 3}
+SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 3, "odin": 2, "persephone": 3, "ares": 3, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
