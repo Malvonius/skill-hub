@@ -273,7 +273,11 @@ func _test_boss() -> void:
 		arena.step(1.0 / 60.0)
 	_check(arena.boss._bolt_pos.size() > 0 or arena.player.hp < hp_before, "Hel attacks")
 	_check(arena.boss.hp_frac < 1.0, "Hel takes damage")
+	_check(arena.horde.champions().size() > 0, "elite boss comes at half time")
 	var i: int = arena.boss._find()
+	arena.horde.hp[i] = arena.boss.max_hp * 0.4
+	arena.step(1.0 / 60.0)
+	_check(arena.boss.phase == 2, "Hel enters her second phase")
 	arena.path_plan.assign([1, 2, 3, 4, 5])
 	arena.horde.hit(i, 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
