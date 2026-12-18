@@ -5,12 +5,19 @@ extends Node2D
 const BOLT_LIFE := 0.15
 const PUFF_LIFE := 0.35
 const RING_LIFE := 0.3
+const SHOCK_LIFE := 0.55
+const WARN_LIFE := 0.6
 
 var _bolts: Array = []  # [from, to, life, seed]
 var _puffs: Array = []  # [at, life, color]
 var _rings: Array = []  # [at, radius, life, color]
 var _numbers: Array = []  # [at, text, life, color]
 var _sparks: Array = []  # [at, dir, life]
+var _shocks: Array = []  # [at, radius, life, color]: filled flash plus a thick expanding wave
+var _warns: Array = []  # [from, to, life]: red lane where a god is about to lunge
+var aura_at: Variant = null  # god position (set by the arena each frame), null when none
+var aura_color := Color(1.0, 0.4, 0.3)
+var _aura_t := 0.0
 const NUMBER_LIFE := 0.6
 const SPARK_LIFE := 0.12
 const HIT_LOG_CAP := 48
@@ -42,6 +49,21 @@ func ring(at: Vector2, radius: float, color: Color) -> void:
 	if log_events:
 		events.append([2, at, color, radius])
 	_rings.append([at, radius, RING_LIFE, color])
+
+
+## A god's attack: bright flash and a thick shockwave.
+func shock(at: Vector2, radius: float, color: Color) -> void:
+	if log_events:
+		events.append([4, at, color, radius])
+	if _shocks.size() < 16:
+		_shocks.append([at, radius, SHOCK_LIFE, color])
+
+
+## Warning lane before a lunge.
+func warn(from: Vector2, to: Vector2) -> void:
+	if log_events:
+		events.append([5, from, to, 0])
+	_warns.append([from, to, WARN_LIFE])
 
 
 ## A hit: damage number plus sparks. Co-op logs up to HIT_LOG_CAP events per snapshot.
@@ -83,9 +105,22 @@ func replay(list: Array) -> void:
 			3:
 				if e[2] is Vector2:
 					hit(e[1], clampf(float(e[3]), 0.0, 1e7), e[2])
+			4:
+				if e[2] is Color:
+					shock(e[1], clampf(float(e[3]), 0.0, 400.0), e[2])
+			5:
+				if e[2] is Vector2:
+					warn(e[1], e[2])
 
 
 func step(dt: float) -> void:
+	_aura_t += dt
+	for s in _shocks:
+		s[2] -= dt
+	_shocks = _shocks.filter(func(s): return s[2] > 0.0)
+	for w in _warns:
+		w[2] -= dt
+	_warns = _warns.filter(func(w): return w[2] > 0.0)
 	for g in _rings:
 		g[2] -= dt
 	_rings = _rings.filter(func(g): return g[2] > 0.0)
@@ -106,6 +141,34 @@ func step(dt: float) -> void:
 
 
 func _draw() -> void:
+	if aura_at != null:  # turning rune circle under the god
+		var c := aura_color
+		var r := 26.0 + 2.0 * sin(_aura_t * 3.0)
+		for k in 12:
+			var a0 := _aura_t * 0.8 + k * TAU / 12.0
+			c.a = 0.55
+			draw_arc(aura_at, r, a0, a0 + 0.32, 4, c, 1.5)
+		c.a = 0.25
+		draw_circle(aura_at, r - 6.0, c, false, 1.0)
+	for w in _warns:
+		var a: float = w[2] / WARN_LIFE
+		var blink := 0.5 + 0.5 * sin(a * 30.0)
+		draw_line(w[0], w[1], Color(1.0, 0.15, 0.1, 0.25 * a), 14.0)
+		draw_line(w[0], w[1], Color(1.0, 0.3, 0.2, 0.7 * a * blink), 2.0)
+		draw_circle(w[1], 14.0, Color(1.0, 0.2, 0.1, 0.6 * a * blink), false, 2.0)
+	for s in _shocks:
+		var t: float = 1.0 - s[2] / SHOCK_LIFE
+		var c: Color = s[3]
+		var rad: float = s[1] * (0.15 + 0.85 * sqrt(t))
+		c.a = 0.35 * (1.0 - t) * (1.0 - t)
+		draw_circle(s[0], rad * 0.6, c)  # flash
+		c.a = 0.9 * (1.0 - t)
+		draw_circle(s[0], rad, c, false, 5.0 * (1.0 - t) + 1.0)
+		c = Color(1, 1, 1, 0.8 * (1.0 - t))
+		draw_circle(s[0], rad * 0.92, c, false, 1.0)
+		for k in 10:  # debris flung outward
+			var q: Vector2 = s[0] + Vector2.from_angle(k * TAU / 10.0 + s[1]) * rad * 1.05
+			draw_rect(Rect2(q - Vector2(1, 1), Vector2(2, 2)), c)
 	for k in _sparks:
 		var a: float = k[2] / SPARK_LIFE
 		var at: Vector2 = k[0]

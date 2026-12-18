@@ -242,6 +242,8 @@ func _ready() -> void:
 	add_child(boss)
 	boss.defeated.connect(_on_boss_defeated)
 	boss.phase_two.connect(_on_boss_phase_two)
+	boss.cast.connect(_on_boss_cast)
+	boss.charge.connect(func(at: Vector2, to: Vector2) -> void: fx.warn(at, to))
 	fallen = Boss.new()
 	fallen.fallen = true
 	add_child(fallen)
@@ -446,6 +448,8 @@ func follow(dt: float) -> void:
 		sound.play("hurt")
 		_shake = maxf(_shake, SHAKE_TIME)
 	_last_hp = player.hp
+	fx.aura_at = minimap._boss_pos() if minimap != null else null
+	fx.aura_color = GameData.REALMS[realm]["light"]
 	fx.step(dt)
 	_ground.position = (player.position / 32.0).floor() * 32.0
 	_fog.position = _cam.get_screen_center_position() - _fog.size * 0.5
@@ -622,6 +626,13 @@ func _story(memory: String) -> void:
 	await hud.answered
 	hud.hide_prompt()
 	get_tree().paused = false
+
+
+func _on_boss_cast(at: Vector2, big: bool) -> void:
+	var col: Color = GameData.REALMS[realm]["light"]
+	fx.shock(at, 70.0 if big else 34.0, col)
+	if big:
+		_shake = maxf(_shake, 0.18)
 
 
 func _on_boss_phase_two(at: Vector2) -> void:

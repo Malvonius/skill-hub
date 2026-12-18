@@ -6,12 +6,17 @@ extends Node2D
 
 signal defeated(at: Vector2)
 signal phase_two(at: Vector2)
+## Every attack: big = a ring or wall (shockwave + shake), else an aimed volley (flare only).
+signal cast(at: Vector2, big: bool)
+## A lunge starts: from the god toward where it will land (the arena shows a warning).
+signal charge(at: Vector2, to: Vector2)
 
 const BOLT_CAP := 300
 const BOLT_SPEED := 70.0
 const BOLT_LIFE := 6.0
 const BOLT_DMG := 12.0
 const BOLT_HIT_R := 6.0
+const BOLT_SCALE := 2.6  # drawn larger than the hit radius suggests, pulsing
 
 var kind := GameData.HEL
 var max_hp := 1.0
@@ -141,6 +146,9 @@ func _step_dash(dt: float, enraged: bool, wall: bool) -> void:
 		_ring_t = 2.2 if enraged else 3.5
 		_dash_t = 0.6
 		_horde.speed[_index] = _base_speed * 6.0
+		var from := _horde.pos[_index]
+		var to := _target(from).position
+		charge.emit(from, from + (to - from).limit_length(_base_speed * 6.0 * 0.6))
 
 
 ## Clears the boss and its bolts (realm change). The horde entry is removed by the caller.
@@ -181,6 +189,7 @@ func _find() -> int:
 
 
 func _ring(at: Vector2, count: int) -> void:
+	cast.emit(at, true)
 	_spin += 0.2
 	for k in count:
 		if _bolt_pos.size() >= BOLT_CAP:
@@ -214,6 +223,8 @@ func _step_bloom(enraged: bool) -> void:
 		if _bolt_pos.size() >= BOLT_CAP:
 			break
 		_bolt_pos.append(at)
+		if k == 0:
+			cast.emit(at, true)
 		_bolt_vel.append(Vector2.from_angle(_volleys * 0.26 + TAU * k / 12.0) * BOLT_SPEED * (1.6 if k % 2 == 0 else 0.8))
 		_bolt_life.append(BOLT_LIFE)
 	if enraged:
@@ -221,6 +232,7 @@ func _step_bloom(enraged: bool) -> void:
 
 
 func _aimed(at: Vector2, count: int, speed_mult: float = 1.4) -> void:
+	cast.emit(at, count >= 7)
 	var dir := (_target(at).position - at).angle()
 	for k in count:
 		if _bolt_pos.size() >= BOLT_CAP:
@@ -250,6 +262,7 @@ func _move_bolts(dt: float) -> void:
 			_bolt_vel.resize(last)
 			_bolt_life.resize(last)
 		else:
-			_pool.put(i, _bolt_pos[i].round(), 0.0, false)
+			var pulse := BOLT_SCALE * (1.0 + 0.15 * sin(_bolt_life[i] * 14.0 + i))
+			_pool.put(i, _bolt_pos[i].round(), _bolt_vel[i].angle(), false, 0.0, pulse)
 			i += 1
 	_pool.finish(_bolt_pos.size())
