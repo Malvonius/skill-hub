@@ -543,6 +543,117 @@ SPRITES.update({  # ground decals, tinted per realm in game
         ".bkb..bkb.",
     ],
 })
+
+def overlay(rows: list[str], x: int, y: int, piece: list[str]) -> list[str]:
+    """Pads rows to 32 wide and stamps piece at (x, y); '.' in piece is transparent."""
+    out = [list(r.ljust(32, ".")) for r in rows] + [list("." * 32) for _ in range(32 - len(rows))]
+    for dy, line in enumerate(piece):
+        for dx, ch in enumerate(line):
+            if ch != ".":
+                out[y + dy][x + dx] = ch
+    return ["".join(r) for r in out]
+
+
+SPEAR = ["..k..", ".klk.", ".klk.", "kPlPk", "kPPPk", ".kPk."] + [".khk."] * 22 + [".kkk."]
+
+# Native 32x32 creatures: drawn at full detail, so render() skips Scale2x for them.
+HIRES = {
+    "draugr": overlay([
+        "",
+        "",
+        "...........kkkkkkk",
+        ".........kksssslllkk",
+        "........ksssssllllllk",
+        ".......kdssssssssslllk",
+        ".......kdkkkkkkkkkkkkk",
+        ".......kzzzZzzzzzzzzk",
+        ".......kzZzzzzkkzzkkzk",
+        ".......kzZzzzzekzzekzk",
+        ".......kZzzzzzzzzzzzk",
+        "........kZzzbkbkbkbzk",
+        ".........kZzbbbbbbkk",
+        "..........kkZZZZZk",
+        ".......kkkrrrrrrrrkkk",
+        ".....kkzrrrrkrrrrrrrzkkkk",
+        "....kzzkrrrkrrrrkrrrkzzzzzk",
+        "....kzkrrrrrkrrrrrrkkkkzzbbk",
+        "....kzkrrrkrrrrkrrrk...kkbbbk",
+        "...kzzkrrrrrkrrrrrrk.....kbkbk",
+        "...kzbkkhhhhhhhhhhhk......k.k",
+        "...kbbkrrrrrrrrrrrrk",
+        "....kk.krrrkrrkrrrrk",
+        ".......kCCCk.kCCCCk",
+        ".......kCCCk.kCCCCk",
+        ".......kZzzk..kZzzk",
+        ".......kZzzk..kZzzk",
+        ".......kZzk...kZzzk",
+        "......kZzzk....kZzk",
+        "......kbbbk....kbbbk",
+        ".....kbbkbk...kbkbbk",
+        ".....kkkkkk...kkkkkk",
+    ], 0, 0, []),
+    "grabwolf": overlay([
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "...kk..kk",
+        "..kOok.kOk",
+        "..kOOkkOOk.................kk",
+        ".kooooooook...............kook",
+        "kooyoooooook...........kkkoOk",
+        "kyyooooOOooOkkkkkkkkkkkoooOk",
+        ".kooooooOOoooooooooooooooOOk",
+        "kwkwooooOoookbkbkbkooooooOk",
+        ".kwkwkkOooooOkbkbkoooooOOOk",
+        "..k.k.kOOooooooooooooOOOOk",
+        ".......kOOoOOOOOOOOOooOOOk",
+        ".......kOOkkOOkkkkkkOOkOOk",
+        ".......kOk.kOk.....kOk.kOk",
+        "......kOk..kOk.....kOk..kOk",
+        "......kOk...kOk...kOk....kOk",
+        ".....kbbk...kbbk..kbbk...kbbk",
+        ".....kkk....kkk...kkk....kkk",
+    ], 0, 0, []),
+    "sigrun": overlay(overlay([], 25, 1, SPEAR), 0, 0, [
+        "...........kkkkk",
+        ".........kkllllllk..kk",
+        "........kllllllllk.kwwk",
+        ".......klllsssslllkkwwwk",
+        ".......kssllllllssslkwwk",
+        ".......ksskkkkkkkksskkk",
+        ".......kskffffffffkk",
+        "......kgkfkkfffkkfk",
+        "......kgkfffffffffk",
+        "......kggkffffffkk",
+        ".....kgggkkkffkkk",
+        ".....kgkcckssssskkk",
+        "....kgkcckslllllsssk",
+        "....kkccksllsssllsssk....kkk",
+        "...kcccksslsssslsssssk.kkfffk",
+        "...kcCcksssslllssskkssssfffk",
+        "...kcCcksslsssslssk.kkkkkkk",
+        "...kcCCkhhhhghhhhhk",
+        "...kCCCkdddddddddk",
+        "...kCCCkdddkddkdddk",
+        "...kCCkkdddkddkddddk",
+        "....kCCkdddkddkddddk",
+        "....kCkkkkkkkkkkkkkk",
+        ".....kk.kssk..kssk",
+        "........kssk..kssk",
+        "........kllk..kllk",
+        "........kssk..kssk",
+        "........kssk..klsk",
+        ".......kdddk..kdddk",
+        "......kddddk..kddddk",
+        "......kkkkkk..kkkkkk",
+    ]),
+}
+LORES = {k: SPRITES[k] for k in HIRES}  # scaled-up bosses keep the 16 px base
+SPRITES.update(HIRES)
 SCALE = {"brazier": 2, "frostriese": 2, "zyklop": 2, "seelenfresser": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "troll": 2, "hel": 2, "gate": 2, "aschetroll": 2, "fenrir": 3, "odin": 2, "harpyie": 2, "persephone": 3, "minotaur": 2, "ares": 3, "titanenbrut": 2, "furie": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
@@ -578,7 +689,8 @@ RECOLOR = {
     "loki": ("ragna", {"v": "z", "V": "Z", "o": "g", "w": "e"}),
 }
 for _name, (_base, _swap) in RECOLOR.items():
-    SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
+    _src = LORES.get(_base, SPRITES[_base]) if _name in SCALE else SPRITES[_base]
+    SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in _src]
 
 
 HEROES = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron", "loki"]
@@ -658,8 +770,8 @@ def step_frame(grid: list[list[str]], f: int, s: int) -> list[list[str]]:
     return out
 
 
-def render(grid: list[list[str]], recolor=None) -> Image.Image:
-    g = scale2x(grid)
+def render(grid: list[list[str]], recolor=None, hires: bool = False) -> Image.Image:
+    g = grid if hires else scale2x(grid)
     h, w = len(g), len(g[0])
     at = lambda x, y: g[y][x] if 0 <= x < w and 0 <= y < h else "."
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -690,15 +802,16 @@ def sprite(name: str, rows: list[str], recolor=None, walk: bool = False) -> None
     w = len(rows[0])
     assert all(len(r) == w for r in rows), name
     grid = [list(r) for r in rows]
-    s = SCALE.get(name, 1)
-    if s > 1:
+    hires = w == 32 and name not in SCALE  # native 32 px art, no Scale2x
+    s = 2 if hires else SCALE.get(name, 1)
+    if s > 1 and not hires:
         grid = [[ch for ch in row for _ in range(s)] for row in grid for _ in range(s)]
-    img = render(grid, recolor)
+    img = render(grid, recolor, hires)
     img.save(OUT / f"{name}.png")
     if walk:
         sheet = Image.new("RGBA", (img.width * WALK_FRAMES, img.height))
         for f in range(WALK_FRAMES):
-            sheet.paste(render(step_frame(grid, f, s), recolor), (f * img.width, 0))
+            sheet.paste(render(step_frame(grid, f, s), recolor, hires), (f * img.width, 0))
         sheet.save(OUT / f"{name}_walk.png")
 
 
