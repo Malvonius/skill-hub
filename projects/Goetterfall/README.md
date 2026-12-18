@@ -64,4 +64,6 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Geschichte: Szene beim ersten Auftritt jedes Gottes, tiefe Erinnerungen beim zweiten Sieg (12 an der Stele).
 - Geheimnisse: verborgene Kammern (schwache Rune am Boden) mit Schatz, die erste weckt Geheim-Held Loki (Gleipnir/Dolch).
 - Koop: Schadenszahlen und Funken bei Mitspielern, Wahrzeichen-Zustand synchron (Quellen heilen schon vom Host).
+- Steam setup: put the GodotSteam GDExtension in `addons/`, set `steam/app_id` in `project.godot`, create achievements `ACH_00`… (order of `GameData.ACHIEVEMENTS`) in Steamworks. Cloud save: Steam Auto-Cloud, root `LinuxHome`/`WinAppDataRoaming`, path `godot/app_userdata/Götterfall/save.json`. Without the addon, `Platform` does nothing.
+- Steam (optional): Erfolge, Tages-Bestenliste, Cloud-Speicher über Auto-Cloud – aktiv mit GodotSteam + steam/app_id.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
