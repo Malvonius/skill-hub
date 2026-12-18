@@ -896,78 +896,203 @@ HIRES.update({
 SPRITES.update(HIRES)
 
 
-def big_hel() -> list[str]:
-    """48x48 Hel: living queen left, corpse right, soul staff; outline added last."""
-    n = 48
-    g = [["."] * n for _ in range(n)]
+class Canvas:
+    """48x48 paint grid for big bosses: fills first, outline() rings every shape in 'k'."""
+    N = 48
 
-    def put(x: int, y: int, ch: str) -> None:
-        if 0 <= x < n and 0 <= y < n:
-            g[y][x] = ch
+    def __init__(self) -> None:
+        self.g = [["."] * self.N for _ in range(self.N)]
 
-    def ell(cx: float, cy: float, rx: float, ry: float, left: str, right: str = "") -> None:
-        for y in range(n):
-            for x in range(n):
+    def put(self, x: int, y: int, ch: str) -> None:
+        if 0 <= x < self.N and 0 <= y < self.N:
+            self.g[y][x] = ch
+
+    def ell(self, cx: float, cy: float, rx: float, ry: float, left: str, right: str = "") -> None:
+        for y in range(self.N):
+            for x in range(self.N):
                 if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
-                    put(x, y, left if x < 24 or not right else right)
+                    self.put(x, y, left if x < 24 or not right else right)
 
-    def rect(x0: int, y0: int, x1: int, y1: int, ch: str) -> None:
+    def rect(self, x0: int, y0: int, x1: int, y1: int, ch: str) -> None:
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
-                put(x, y, ch)
+                self.put(x, y, ch)
 
-    for y in range(22, 46):  # robe: royal left, rotten right
-        hw = 8 + (y - 22) * 10 / 23
-        for x in range(int(23.5 - hw), int(23.5 + hw) + 1):
-            put(x, y, "v" if x < 24 else "V")
+    def line(self, x0: int, y0: int, x1: int, y1: int, ch: str) -> None:
+        steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(steps + 1):
+            self.put(round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps), ch)
+
+    def dots(self, pts: tuple, ch: str = "") -> None:
+        """pts are (x, y) with ch, or (x, y, ch)."""
+        for p in pts:
+            self.put(p[0], p[1], p[2] if len(p) > 2 else ch)
+
+    def robe(self, y0: int, y1: int, w0: float, w1: float, left: str, right: str = "") -> None:
+        for y in range(y0, y1 + 1):
+            hw = w0 + (y - y0) * (w1 - w0) / max(1, y1 - y0)
+            for x in range(int(23.5 - hw), int(23.5 + hw) + 1):
+                self.put(x, y, left if x < 24 or not right else right)
+
+    def done(self) -> list[str]:
+        n, g = self.N, self.g
+        ring = [(x, y) for y in range(n) for x in range(n) if g[y][x] == "."
+                and any(0 <= x + dx < n and 0 <= y + dy < n and g[y + dy][x + dx] not in ".k"
+                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for x, y in ring:
+            g[y][x] = "k"
+        return ["".join(r) for r in g]
+
+
+def big_hel() -> list[str]:
+    """Hel: living queen left, corpse right, soul staff."""
+    c = Canvas()
+    c.robe(22, 45, 8, 18, "v", "V")  # royal left, rotten right
     for x in range(25, 43):  # tattered right hem
         if x % 3 == 0:
-            put(x, 45, ".")
+            c.put(x, 45, ".")
         if x % 5 == 0:
-            put(x, 44, ".")
-    rect(7, 44, 23, 44, "g")
+            c.put(x, 44, ".")
+    c.rect(7, 44, 23, 44, "g")
     for i, y in enumerate((26, 28, 30, 32)):  # ribs through the rot
-        rect(25, y, 32 - i, y, "b")
-    rect(24, 25, 24, 35, "b")
-    rect(10, 34, 23, 34, "g")
-    ell(23.5, 22.5, 12, 2.5, "v", "V")
-    rect(18, 21, 29, 21, "g")
-    rect(6, 27, 12, 30, "v")  # sleeve to the staff
-    rect(33, 25, 36, 28, "V")
+        c.rect(25, y, 32 - i, y, "b")
+    c.rect(24, 25, 24, 35, "b")
+    c.rect(10, 34, 23, 34, "g")
+    c.ell(23.5, 22.5, 12, 2.5, "v", "V")
+    c.rect(18, 21, 29, 21, "g")
+    c.rect(6, 27, 12, 30, "v")  # sleeve to the staff
+    c.rect(33, 25, 36, 28, "V")
     for i in range(6):  # bone arm, claws
-        put(36 + i, 28 + i // 2 + i % 2, "b")
-    for x, y in ((42, 32), (43, 33), (41, 33), (42, 34), (40, 34)):
-        put(x, y, "b")
-    rect(4, 10, 4, 45, "r")  # staff with a soul orb
-    ell(4.5, 7, 2.6, 2.6, "e")
-    put(4, 6, "w")
-    rect(3, 29, 6, 30, "n")
-    ell(23.5, 13, 9, 9.5, "V")  # hood and hair
-    rect(14, 13, 16, 23, "V")
-    rect(31, 13, 33, 23, "V")
-    ell(23.5, 14, 5.6, 6.6, "f", "b")
-    for x, y, ch in ((20, 12, "k"), (21, 12, "k"), (20, 13, "w"), (21, 13, "c"), (21, 18, "c"), (22, 18, "c"),
-                     (24, 16, "k"), (25, 16, "k"), (28, 16, "k")):
-        put(x, y, ch)
-    rect(26, 12, 28, 14, "k")
-    put(27, 13, "e")
+        c.put(36 + i, 28 + i // 2 + i % 2, "b")
+    c.dots(((42, 32), (43, 33), (41, 33), (42, 34), (40, 34)), "b")
+    c.rect(4, 10, 4, 45, "r")  # staff with a soul orb
+    c.ell(4.5, 7, 2.6, 2.6, "e")
+    c.put(4, 6, "w")
+    c.rect(3, 29, 6, 30, "n")
+    c.ell(23.5, 13, 9, 9.5, "V")  # hood and hair
+    c.rect(14, 13, 16, 23, "V")
+    c.rect(31, 13, 33, 23, "V")
+    c.ell(23.5, 14, 5.6, 6.6, "f", "b")
+    c.dots(((20, 12, "k"), (21, 12, "k"), (20, 13, "w"), (21, 13, "c"), (21, 18, "c"), (22, 18, "c"),
+            (24, 16, "k"), (25, 16, "k"), (28, 16, "k")))
+    c.rect(26, 12, 28, 14, "k")
+    c.put(27, 13, "e")
     for x in range(24, 28):
-        put(x, 18, "b" if x % 2 else "k")
-    rect(17, 4, 30, 5, "g")  # crown
+        c.put(x, 18, "b" if x % 2 else "k")
+    c.rect(17, 4, 30, 5, "g")  # crown
     for x, top in ((18, 3), (21, 2), (23, 1), (24, 1), (26, 2), (29, 3)):
-        rect(x, top, x, 4, "g")
-    for x, y, ch in ((20, 5, "c"), (23, 4, "e"), (24, 4, "e"), (27, 5, "c")):
-        put(x, y, ch)
-    ring = [(x, y) for y in range(n) for x in range(n) if g[y][x] == "."
-            and any(0 <= x + dx < n and 0 <= y + dy < n and g[y + dy][x + dx] not in ".k"
-                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
-    for x, y in ring:
-        g[y][x] = "k"
-    return ["".join(r) for r in g]
+        c.rect(x, top, x, 4, "g")
+    c.dots(((20, 5, "c"), (23, 4, "e"), (24, 4, "e"), (27, 5, "c")))
+    return c.done()
 
 
-SPRITES["hel"] = big_hel()
-SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 3, "odin": 2, "persephone": 3, "ares": 3, "kronos": 3}
+def big_fenrir() -> list[str]:
+    """Fenrir: huge black wolf facing left, red eyes, broken chain, spiked mane."""
+    c = Canvas()
+    c.ell(43, 20, 3, 5, "O")  # tail
+    c.ell(39, 24, 4, 3, "O")
+    for x in range(18, 38, 3):  # spiked back fur
+        c.line(x, 22, x + 2, 16 + (x % 4), "O")
+    c.ell(27, 28, 14, 8, "o")  # body
+    c.ell(15, 24, 8, 9, "o")  # chest and mane
+    for x, h in ((13, 13), (16, 12), (19, 14)):
+        c.line(x, 18, x + 1, h, "o")
+    c.rect(11, 30, 14, 43, "O")  # legs
+    c.rect(18, 32, 21, 43, "o")
+    c.rect(31, 32, 34, 43, "o")
+    c.rect(37, 31, 40, 43, "O")
+    for x in (10, 12, 14, 17, 19, 21, 30, 32, 34, 36, 38, 40):
+        c.put(x, 44, "w")  # claws
+    c.ell(10, 19, 7, 5.5, "o")  # head
+    c.rect(1, 20, 8, 22, "O")  # upper snout
+    c.rect(2, 25, 8, 26, "O")  # lower jaw
+    c.rect(2, 23, 8, 24, "c")  # maw
+    c.dots(((2, 23, "w"), (4, 23, "w"), (6, 23, "w"), (3, 24, "w"), (5, 24, "w"), (7, 24, "w"),
+            (1, 20, "k"), (8, 18, "y"), (9, 18, "y"), (9, 17, "k"), (10, 17, "k")))
+    c.line(12, 14, 14, 9, "O")  # ears
+    c.line(13, 14, 15, 10, "O")
+    c.line(15, 15, 17, 11, "O")
+    for i, y in enumerate(range(18, 31, 2)):  # collar with a snapped chain
+        c.put(16 + i % 2, y, "l")
+        c.put(16 + (i + 1) % 2, y + 1, "s")
+    c.dots(((19, 31, "s"), (19, 32, "l"), (20, 33, "s"), (20, 34, "l"), (21, 36, "s")))
+    c.dots(((26, 26, "y"), (28, 25, "y"), (30, 26, "y"), (28, 27, "y")))  # rune scar
+    return c.done()
+
+
+def big_ares() -> list[str]:
+    """Ares: crested bronze helm, red cape, round shield, spear."""
+    c = Canvas()
+    c.robe(16, 44, 9, 13, "C")  # cape
+    c.ell(23.5, 5, 9, 4, "c")  # crest
+    for x in range(16, 32, 2):
+        c.put(x, 3, "C")
+    c.rect(17, 34, 21, 44, "f")  # legs and greaves
+    c.rect(26, 34, 30, 44, "f")
+    c.rect(17, 38, 21, 44, "a")
+    c.rect(26, 38, 30, 44, "a")
+    for x in range(15, 33):  # leather strips
+        c.rect(x, 30, x, 35, "c" if x % 3 else "a")
+    c.ell(23.5, 23, 8.5, 8, "a")  # cuirass
+    c.dots(((19, 21, "g"), (20, 21, "g"), (27, 21, "g"), (28, 21, "g"), (23, 26, "h"), (24, 26, "h"),
+            (23, 24, "h"), (24, 24, "h"), (20, 25, "h"), (27, 25, "h")))
+    c.rect(15, 29, 32, 29, "g")
+    c.ell(23.5, 11, 6, 7, "a")  # helm
+    c.rect(20, 11, 27, 11, "k")
+    c.rect(21, 12, 22, 15, "k")
+    c.rect(25, 12, 26, 15, "k")
+    c.dots(((21, 11, "y"), (26, 11, "y"), (22, 6, "g"), (25, 6, "g")))
+    c.rect(32, 18, 35, 27, "f")  # spear arm
+    c.ell(33.5, 18, 3, 2, "a")
+    c.rect(37, 4, 37, 46, "h")
+    c.rect(36, 2, 38, 5, "l")
+    c.put(37, 1, "l")
+    c.rect(34, 27, 37, 29, "f")
+    c.ell(10, 27, 8, 9, "g")  # shield
+    c.ell(10, 27, 6.5, 7.5, "a")
+    c.ell(10, 27, 2.5, 2.5, "c")
+    for dx, dy in ((0, -5), (0, 5), (-4, 0), (4, 0)):
+        c.put(10 + dx, 27 + dy, "h")
+    return c.done()
+
+
+def big_persephone() -> list[str]:
+    """Persephone: spring queen of the dead, branch crown, pomegranate, trailing vine."""
+    c = Canvas()
+    c.robe(24, 45, 7, 17, "Z")  # gown
+    c.robe(24, 45, 2, 4, "z")
+    for x, y, ch in ((12, 40, "v"), (16, 35, "c"), (30, 37, "v"), (34, 42, "w"), (19, 43, "w"),
+                     (28, 31, "c"), (14, 44, "c"), (33, 44, "v"), (23, 38, "w"), (24, 33, "v")):
+        c.put(x, y, ch)
+    c.ell(23.5, 13, 8, 9, "O")  # hair
+    c.rect(15, 13, 17, 30, "O")
+    c.rect(30, 13, 32, 30, "O")
+    c.rect(18, 19, 29, 25, "Z")  # bodice
+    c.rect(18, 26, 29, 26, "g")
+    c.rect(9, 21, 17, 24, "Z")  # arm holding the pomegranate
+    c.rect(6, 21, 8, 24, "f")
+    c.ell(5, 18, 3, 3, "c")
+    c.dots(((5, 14, "g"), (4, 15, "g"), (6, 15, "g"), (5, 18, "y"), (4, 19, "y")))
+    c.rect(30, 20, 34, 31, "Z")  # arm with the vine
+    c.rect(31, 32, 34, 33, "f")
+    for y in range(34, 46):
+        x = 34 + (1 if y % 4 < 2 else 0) + (y - 34) // 4
+        c.put(x, y, "z")
+        if y % 3 == 0:
+            c.put(x + 1, y, "z")
+    c.dots(((37, 45, "c"), (36, 41, "v")))
+    c.ell(23.5, 13.5, 5, 6, "f")  # face
+    c.dots(((21, 13, "e"), (26, 13, "e"), (20, 12, "k"), (21, 12, "k"), (26, 12, "k"), (27, 12, "k"),
+            (23, 17, "c"), (24, 17, "c")))
+    for x0, x1, top in ((18, 13, 0), (29, 34, 0), (21, 20, 2), (26, 27, 2)):  # branch crown
+        c.line(x0, 6, x1, top, "r")
+    c.dots(((12, 1, "z"), (13, 2, "c"), (35, 1, "z"), (34, 2, "c"), (19, 2, "v"), (28, 2, "v"),
+            (16, 3, "z"), (31, 3, "z")))
+    return c.done()
+
+
+SPRITES.update(hel=big_hel(), fenrir=big_fenrir(), ares=big_ares(), persephone=big_persephone())
+SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 2, "odin": 2, "persephone": 2, "ares": 2, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
@@ -981,13 +1106,10 @@ RECOLOR = {
     "theron": ("nikos", {"d": "u", "s": "p"}),
     "wolfsbrut": ("grabwolf", {"o": "r", "O": "h"}),
     "aschetroll": ("troll", {"t": "r", "T": "h", "y": "a"}),
-    "fenrir": ("grabwolf", {"o": "O", "O": "k"}),
     "einherjar": ("draugr", {"z": "s", "Z": "d", "r": "o", "e": "p"}),
     "schatten": ("draugr", {"z": "V", "Z": "k", "r": "V", "e": "w"}),
     "harpyie": ("raven", {"O": "a", "y": "g"}),
-    "persephone": ("kassia", {"V": "Z", "v": "z", "m": "c", "u": "c", "g": "c"}),
     "minotaur": ("troll", {"t": "h", "T": "r", "b": "l"}),
-    "ares": ("ulf", {"a": "c", "d": "T", "r": "c", "s": "l"}),
     "titanenbrut": ("troll", {"t": "V", "T": "k", "y": "g", "b": "g"}),
     "furie": ("raven", {"O": "c", "y": "g"}),
     "kronos": ("hel", {"f": "g", "V": "k", "v": "O", "n": "g", "b": "g", "c": "y", "e": "y"}),
