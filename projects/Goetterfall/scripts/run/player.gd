@@ -35,7 +35,11 @@ func setup(character: Dictionary, meta: Dictionary = {}) -> void:
 	sprite = Sprite2D.new()
 	sprite.texture = load((GameData.skin_tex(def_id, int(meta.get("skin", 0))) if def_id != "" else String(def["tex"])).replace(".png", "_walk.png"))
 	sprite.hframes = 4
-	sprite.scale = Vector2.ONE * GameData.ART_SCALE
+	sprite.scale = Vector2.ONE * GameData.CREATURE_SCALE
+	var shader := Shader.new()
+	shader.code = SpritePool.OUTLINE_SHADER
+	sprite.material = ShaderMaterial.new()
+	(sprite.material as ShaderMaterial).shader = shader
 	add_child(sprite)
 
 

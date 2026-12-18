@@ -6,6 +6,7 @@ extends MultiMeshInstance2D
 const FLASH_SHADER := """
 shader_type canvas_item;
 uniform float frames = 1.0;
+uniform vec4 outline : source_color = vec4(1.0, 0.82, 0.6, 1.0);
 varying float flash;
 void vertex() {
 	flash = INSTANCE_CUSTOM.x;
@@ -17,7 +18,28 @@ void vertex() {
 }
 void fragment() {
 	vec4 c = texture(TEXTURE, UV) * COLOR;
+	if (c.a < 0.5) {  // bright rim around the creature so it stands out from the ground
+		vec2 px = TEXTURE_PIXEL_SIZE;
+		float a = texture(TEXTURE, UV + vec2(px.x, 0.0)).a + texture(TEXTURE, UV - vec2(px.x, 0.0)).a
+			+ texture(TEXTURE, UV + vec2(0.0, px.y)).a + texture(TEXTURE, UV - vec2(0.0, px.y)).a;
+		c = a > 0.5 ? outline : c;
+	}
 	c.rgb = mix(c.rgb, vec3(1.0), flash);
+	COLOR = c;
+}
+"""
+## Heroes: the same rim, in the hero's colour.
+const OUTLINE_SHADER := """
+shader_type canvas_item;
+uniform vec4 outline : source_color = vec4(0.5, 0.95, 1.0, 1.0);
+void fragment() {
+	vec4 c = texture(TEXTURE, UV) * COLOR;
+	if (c.a < 0.5) {
+		vec2 px = TEXTURE_PIXEL_SIZE;
+		float a = texture(TEXTURE, UV + vec2(px.x, 0.0)).a + texture(TEXTURE, UV - vec2(px.x, 0.0)).a
+			+ texture(TEXTURE, UV + vec2(0.0, px.y)).a + texture(TEXTURE, UV - vec2(0.0, px.y)).a;
+		c = a > 0.5 ? outline * vec4(1.0, 1.0, 1.0, COLOR.a) : c;
+	}
 	COLOR = c;
 }
 """
@@ -42,7 +64,7 @@ func setup(tex: Texture2D, cap: int, glow: bool, frames: int = 1) -> void:
 	assert(tex != null and cap > 0)
 	capacity = cap
 	texture = tex
-	var half := Vector2(tex.get_width() / float(frames), tex.get_height()) * 0.5 * GameData.ART_SCALE
+	var half := Vector2(tex.get_width() / float(frames), tex.get_height()) * 0.5 * (GameData.ART_SCALE if glow else GameData.CREATURE_SCALE)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)])
