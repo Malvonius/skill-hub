@@ -789,6 +789,9 @@ func _on_boss_defeated(at: Vector2) -> void:
 	if realm == final_realm() and mode != "endless":
 		_finish(true)
 		return
+	for slot in players.size():
+		if players[slot].hp > 0.0:
+			await gamble.open_merchant(slot, gods_beaten)
 	var paths := next_paths()
 	var options: Array[String] = []
 	for r in paths:

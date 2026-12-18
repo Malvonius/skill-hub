@@ -10,6 +10,8 @@ const BET_EVERY := 100.0
 const BET_GOLD := 40
 const BET_GIFTS := 3
 const REFUND_GOLD := 60
+const MERCHANT_HEAL := 40
+const MERCHANT_GIFT := 80
 const SPIN_FRAMES := 10
 const SPIN_FRAME_TIME := 0.08
 
@@ -122,6 +124,30 @@ func open_choice(spot: Dictionary) -> void:
 		arena.sound.play("levelup", 0.0)
 	else:
 		spot["armed"] = false
+	_pause(false)
+
+
+## Charon's market between realms: gold for healing or gifts, until the hero walks on.
+func open_merchant(slot: int, gods: int) -> void:
+	actor = slot
+	var heal_cost := MERCHANT_HEAL + 15 * gods
+	var gift_cost := MERCHANT_GIFT + 30 * gods
+	var player := arena.players[slot]
+	_pause(true)
+	while true:
+		var opts: Array[String] = ["Heilung (voll) – %d Gold" % heal_cost, "Gabe – %d Gold" % gift_cost, "Weiterziehen"]
+		var body := "Charon, der Fährmann, wartet am Ufer.\nDein Gold: %d" % gold
+		var i: int = await _ask("Händler zwischen den Reichen", body, opts)
+		var cost := heal_cost if i == 0 else gift_cost
+		if i > 1 or gold < cost or (i == 0 and player.hp >= player.max_hp):
+			break
+		gold -= cost
+		if i == 0:
+			player.hp = player.max_hp
+		else:
+			_say("Gabe: " + ", ".join(gift(1)))
+		arena.sound.play("levelup", 0.0)
+		_refresh_status()
 	_pause(false)
 
 

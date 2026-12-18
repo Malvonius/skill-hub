@@ -421,6 +421,12 @@ func _test_gamble() -> void:
 	var arena: Arena = await _new_arena("nikos")
 	var g := arena.gamble
 	g.gold = 100
+	arena.player.hp = 1.0
+	await g.open_merchant(0, 0)
+	_check(g.gold == 100 - Gamble.MERCHANT_HEAL and arena.player.hp == arena.player.max_hp, "merchant sells healing")
+	await g.open_merchant(0, 0)
+	_check(g.gold == 100 - Gamble.MERCHANT_HEAL, "merchant: no heal at full hp")
+	g.gold = 100
 	var n0 := arena.arsenal.weapons.size() + arena.arsenal.passives.size()
 	for i in 30:
 		var node := Node2D.new()
