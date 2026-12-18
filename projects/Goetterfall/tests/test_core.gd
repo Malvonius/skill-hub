@@ -345,6 +345,8 @@ func _test_boss() -> void:
 			arena.player.hp = maxf(arena.player.hp, 50.0)
 			arena.step(1.0 / 60.0)
 	_check(arena.boss._volleys > 0 and arena.boss.active, "Kronos runs all three phases")
+	arena.player.invuln = 5.0  # a late hit from the horde must not end the run first
+	arena.player.hp = arena.player.max_hp
 	arena.horde.hit(arena.boss._find(), 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
 	_check(arena.over and arena.won and arena.gods_beaten == 6, "Kronos ends the run in victory")
@@ -457,14 +459,23 @@ func _test_gamble() -> void:
 		lv2 += int(arena.arsenal.passives[id])
 	lv2 += arena.arsenal.blessings.size()
 	_check(g.gold == 0 and lv2 == lv + 1 and owned > 0, "merchant sells a gift")
+	arena.arsenal.forge.clear()  # earlier realms may have forged already
+	arena.arsenal.recompute_stats()
 	var might0 := float(arena.player.stats["might"])
 	g.auto_answer = 0
-	for k in 12:
+	await g.open_forge(0, "Test")
+	var one := 0
+	for id in arena.arsenal.forge:
+		one += int(arena.arsenal.forge[id])
+	var cap := 0
+	for id in GameData.FORGE:
+		cap += int(GameData.FORGE[id]["max"])
+	for k in cap + 2:
 		await g.open_forge(0, "Test")
 	var forged := 0
 	for id in arena.arsenal.forge:
 		forged += int(arena.arsenal.forge[id])
-	_check(forged == 12 and arena.arsenal.forge_offers(9).size() < GameData.FORGE.size(), "forge grants one upgrade per visit, capped")
+	_check(one == 1 and forged == cap and arena.arsenal.forge_offers(9).is_empty(), "forge grants one upgrade per visit, capped")
 	_check(arena.snapshot()["forge"] == arena.arsenal.forge, "forge saved in snapshot")
 	arena.arsenal.forge.clear()
 	arena.arsenal.recompute_stats()
