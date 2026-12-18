@@ -59,4 +59,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Zweite Gefahr je Reich (jedes 3. Becken): Moorloch, Rauchfeld, Frosthauch, Seelenfluss, Geröll, Leere.
 - Modi: Endlos (nach Kronos weiter), Tageslauf (fester Seed je Tag, Bestwert), Fluchstufen 0–10 (Sieg schaltet nächste frei, mehr Asche).
 - Waffen: Artemis' Bogen, Gleipnir, Gaias Beben (+3 Entwicklungen), Altar der Wahl (Waffe A oder B).
+- Händler: Charon zwischen den Reichen – Gold gegen volle Heilung oder Gaben.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
