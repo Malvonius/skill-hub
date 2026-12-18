@@ -396,6 +396,12 @@ func _event(kind: String, args: Array) -> void:
 			arena.hud.show_boss(str(args[0]))
 			if args[1]:
 				arena.sound.music("boss")
+		"landmark":
+			var li := int(args[0])
+			if li >= 0 and li < arena.map.landmarks.size():
+				arena.map.use_landmark(arena.map.landmarks[li])
+				if int(args[1]) == arena.local_slot:
+					arena.hud.banner(GameData.LANDMARKS[arena.map.landmarks[li]["kind"]]["name"])
 		"memory":
 			var m := str(args[0])
 			if GameData.MEMORIES.has(m) and not Save.memories.has(m):
