@@ -81,4 +81,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Bestiarium: 12 neue Gegner (Skelette, Spinnen, Fledermaeuse, Ghule), je Welt 2 neue Arten.
 - - Boss-Angriffe: Schockwellen, Bildschirmbeben, rote Warnspur vor Sprung-Angriffen, Runenkreis unter dem Gott, groessere pulsierende Geschosse.
 - - Ahnenschrein (Halle): 12 Kraefte mit Stufen, Preis steigt mit jedem Kauf, volle Rueckerstattung.
+- - Ahnenschrein: Nornenwuerfel (Neu wuerfeln) und Verzicht (Ueberspringen) fuer Level-Ups.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
