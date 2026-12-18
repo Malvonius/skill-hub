@@ -125,6 +125,10 @@ var circle := {}  # cursed circle event: at, hold (0..1), t; empty when none
 var _pending := PackedInt32Array([0])  # level-ups waiting, per hero
 var _choosing := PackedByteArray([0])  # hero has an open level-up choice
 var _offers: Array = [[]]  # last offers per hero, a pick must be one of them
+var rerolls := PackedInt32Array([0])  # per hero, from the Ahnenschrein: "@reroll" picks left
+var skips := PackedInt32Array([0])  # per hero: "@skip" picks left
+const REROLL_ID := "@reroll"
+const SKIP_ID := "@skip"
 var _contact := PackedInt32Array()
 var _bursts := PackedVector2Array()
 var sound: Sound
@@ -238,6 +242,8 @@ func _ready() -> void:
 	_choosing.resize(heroes)
 	_choosing.fill(0)
 	_offers.resize(heroes)
+	rerolls.resize(heroes)
+	skips.resize(heroes)
 	boss = Boss.new()
 	add_child(boss)
 	boss.defeated.connect(_on_boss_defeated)
@@ -291,6 +297,8 @@ func start(character_id: String) -> void:
 		p.def_id = hero
 		p.map = map
 		p.setup(GameData.CHARACTERS[hero], meta)
+		rerolls[i] = int(meta.get("reroll", 0.0))
+		skips[i] = int(meta.get("skip", 0.0))
 		p.position = Vector2(i * 24 - (players.size() - 1) * 12, 0)
 		arsenals[i].setup(p, horde, fx, rng)
 		arsenals[i].apply(GameData.start_weapon(hero, int(meta.get("weapon_pick", 0))))
@@ -1139,7 +1147,7 @@ func _offer(slot: int) -> void:
 	_offers[slot] = offers
 	_choosing[slot] = 1
 	if slot != local_slot:  # online the world keeps running while a hero chooses
-		coop.send_offers(slot, offers, a.weapons.merged(a.passives))
+		coop.send_offers(slot, offers, _offer_info(slot))
 		return
 	sound.play("levelup", 0.0)
 	if autopilot:
@@ -1147,7 +1155,16 @@ func _offer(slot: int) -> void:
 		return
 	if coop == null:
 		set_paused(true)
-	hud.show_offers(offers, a.weapons.merged(a.passives))
+	hud.show_offers(offers, _offer_info(slot))
+
+
+## Owned levels for the offer labels, plus reroll/skip charges under their pick ids.
+func _offer_info(slot: int) -> Dictionary:
+	var a := arsenals[slot]
+	var info := a.weapons.merged(a.passives)
+	info[REROLL_ID] = rerolls[slot]
+	info[SKIP_ID] = skips[slot]
+	return info
 
 
 ## Test bot taste: level owned weapons first, then new weapons, then passives.
@@ -1178,9 +1195,20 @@ func _on_pick(id: String) -> void:
 
 ## A hero takes one of its offers (co-op picks arrive here over the network, so check them).
 func pick(slot: int, id: String) -> void:
-	if _choosing[slot] == 0 or not (_offers[slot] as Array).has(id):
+	if _choosing[slot] == 0:
 		return
-	arsenals[slot].apply(id)
+	if id == REROLL_ID and rerolls[slot] > 0:
+		rerolls[slot] -= 1
+		_choosing[slot] = 0
+		_offer(slot)
+		return
+	if id == SKIP_ID and skips[slot] > 0:
+		skips[slot] -= 1
+		players[slot].heal(10.0)
+	elif not (_offers[slot] as Array).has(id):
+		return
+	else:
+		arsenals[slot].apply(id)
 	_pending[slot] -= 1
 	_choosing[slot] = 0
 	if _pending[slot] > 0:

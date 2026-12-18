@@ -390,6 +390,8 @@ const POWERS := {
 	"glueck": {"name": "Glück", "desc": "+3 % kritische Treffer", "max": 3, "base": 90, "stat": "luck", "per": 0.03},
 	"wachstum": {"name": "Wachstum", "desc": "+3 % Seelen", "max": 5, "base": 60, "stat": "growth", "per": 0.03},
 	"dornen": {"name": "Dornen", "desc": "Angreifer erleiden 5 Schaden", "max": 3, "base": 50, "stat": "thorns", "per": 5.0},
+	"wuerfel": {"name": "Nornenwürfel", "desc": "+1 Neu würfeln pro Lauf", "max": 5, "base": 80, "stat": "reroll", "per": 1.0},
+	"verzicht": {"name": "Verzicht", "desc": "+1 Überspringen pro Lauf", "max": 3, "base": 60, "stat": "skip", "per": 1.0},
 }
 
 ## A memory per defeated god, shown on the steles in the hub (story in small pieces).

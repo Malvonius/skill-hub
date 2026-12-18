@@ -16,6 +16,7 @@ var _time: Label
 var _info: Label
 var _choice: PanelContainer
 var _buttons: Array[Button] = []
+var _extra_buttons: Array[Button] = []  # reroll, skip
 var _end: PanelContainer
 var _end_label: Label
 var _boss: ProgressBar
@@ -142,6 +143,18 @@ func _ready() -> void:
 		b.pressed.connect(_choose.bind(k))
 		box.add_child(b)
 		_buttons.append(b)
+	var extra := HBoxContainer.new()  # Ahnenschrein charges: reroll and skip
+	extra.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(extra)
+	for id: String in ["@reroll", "@skip"]:
+		var e := Button.new()
+		e.custom_minimum_size = Vector2(128, 18)
+		e.focus_mode = Control.FOCUS_ALL
+		e.pressed.connect(func() -> void:
+			if choosing:
+				picked.emit(id))
+		extra.add_child(e)
+		_extra_buttons.append(e)
 
 	_end = _panel(root)
 	var end_box := VBoxContainer.new()
@@ -235,6 +248,11 @@ func show_offers(offers: Array[String], levels: Dictionary) -> void:
 			b.text = "%d) %s  [%s · %s]\n%s" % [k + 1, GameData.display_name(id), tag, r["name"], GameData.describe(id, next)]
 			for c: String in ["font_color", "font_hover_color", "font_focus_color"]:
 				b.add_theme_color_override(c, r["color"])
+	var labels := ["Neu würfeln (%d)", "Überspringen (%d)"]
+	for k in _extra_buttons.size():
+		var n := int(levels.get(["@reroll", "@skip"][k], 0))
+		_extra_buttons[k].visible = n > 0
+		_extra_buttons[k].text = labels[k] % n
 	_choice.visible = true
 	_buttons[0].grab_focus()
 

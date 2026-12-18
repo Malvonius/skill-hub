@@ -469,6 +469,22 @@ func _test_gamble() -> void:
 	arena.arsenal.forge.clear()
 	arena.arsenal.recompute_stats()
 	_check(float(arena.player.stats["might"]) <= might0, "forge stats come off with the forge")
+	arena.rerolls[0] = 1
+	arena.skips[0] = 1
+	arena._pending[0] = 1
+	arena._choosing[0] = 1
+	arena._offers[0] = ["kraft"]
+	arena.pick(0, Arena.SKIP_ID)
+	_check(arena.skips[0] == 0 and arena._pending[0] == 0, "skip spends a charge and the level-up")
+	arena._pending[0] = 1
+	arena._choosing[0] = 1
+	arena.pick(0, Arena.SKIP_ID)
+	_check(arena._pending[0] == 1, "no skip without charges")
+	arena.pick(0, Arena.REROLL_ID)
+	_check(arena.rerolls[0] == 0, "reroll spends a charge")
+	arena._pending[0] = 0
+	arena._choosing[0] = 0
+	arena.set_paused(false)
 	g.gold = 100
 	var n0 := arena.arsenal.weapons.size() + arena.arsenal.passives.size()
 	for i in 30:
