@@ -135,7 +135,7 @@ func _test_loadout() -> void:
 func _test_stage_map() -> void:
 	var arena: Arena = await _new_arena("sigrun")
 	var m := arena.map
-	_check(m.obstacles.size() > 40 and m.hazards.size() == 10 and m.landmarks.size() == 3, "stage map built")
+	_check(m.obstacles.size() > 40 and m.hazards.size() == StageMap.HAZARD_COUNT and m.landmarks.size() == 3, "stage map built")
 	_check(m.resolve(Vector2(5000, 0), 5.0).x <= StageMap.HALF, "walls hold")
 	var o := m.obstacles[0]
 	var out := m.resolve(Vector2(o.x, o.y) + Vector2(0.5, 0), 5.0)
@@ -148,7 +148,7 @@ func _test_stage_map() -> void:
 	arena.player.position = well["pos"]
 	arena._check_landmarks()
 	_check(arena.player.hp > 10.0 and well["used"], "well heals once")
-	_check(m.springs.size() == 3 and m.obstacles.any(func(o: Vector3) -> bool: return o.z == GameData.OBSTACLE_RADIUS["brazier"]), "springs and fire bowls placed")
+	_check(m.springs.size() == 7 and m.obstacles.any(func(o: Vector3) -> bool: return o.z == GameData.OBSTACLE_RADIUS["brazier"]), "springs and fire bowls placed")
 	var sp := m.springs[0]
 	arena.player.position = Vector2(sp.x, sp.y)
 	arena.player.hp = 10.0
@@ -217,10 +217,10 @@ func _test_events() -> void:
 	h.make_champion(0)
 	_check(h.hp[0] == base * Horde.CHAMP_HP and h.champions().size() == 1, "champion made")
 	_check(h._aura_mult(h.pos[1], h.champions()) == Horde.AURA_SPEED, "aura speeds neighbours")
-	var chests := arena.gamble.spot_count("chest")
+	var chests := arena.gamble.spot_count("chest") + arena.gamble.spot_count("truhe")
 	h.hit(0, 1e6, Vector2.ZERO)
 	h.compact()
-	_check(h.champions().is_empty() and arena.gamble.spot_count("chest") > chests, "champion drops chest")
+	_check(h.champions().is_empty() and arena.gamble.spot_count("chest") + arena.gamble.spot_count("truhe") > chests, "champion drops a chest")
 	var before := h.n
 	arena._horde_wave(1.0)
 	_check(h.n - before == Arena.WAVE_SIZE, "horde wave spawns ring")
@@ -229,7 +229,7 @@ func _test_events() -> void:
 		if arena.circle.is_empty():
 			break
 		arena._step_circle(0.1)
-	_check(arena.circle.is_empty() and arena.gamble.spot_count("chest") > chests + 1, "cursed circle breaks")
+	_check(arena.circle.is_empty() and arena.gamble.spot_count("chest") + arena.gamble.spot_count("truhe") > chests + 1, "cursed circle breaks")
 	arena.queue_free()
 	await process_frame
 
@@ -446,6 +446,7 @@ func _test_gamble() -> void:
 		lv += int(arena.arsenal.weapons[id])
 	for id in arena.arsenal.passives:
 		lv += int(arena.arsenal.passives[id])
+	lv += arena.arsenal.blessings.size()
 	g.auto_answer = 1
 	await g.open_merchant(0, 0)
 	g.auto_answer = 0
@@ -454,6 +455,7 @@ func _test_gamble() -> void:
 		lv2 += int(arena.arsenal.weapons[id])
 	for id in arena.arsenal.passives:
 		lv2 += int(arena.arsenal.passives[id])
+	lv2 += arena.arsenal.blessings.size()
 	_check(g.gold == 0 and lv2 == lv + 1 and owned > 0, "merchant sells a gift")
 	g.gold = 100
 	var n0 := arena.arsenal.weapons.size() + arena.arsenal.passives.size()
@@ -549,6 +551,8 @@ func _test_blessings(arena: Arena) -> void:
 	_check(total >= 50, "50+ abilities (%d)" % total)
 	var a := arena.arsenal
 	var p := arena.player
+	a.blessings.clear()  # earlier gifts may have handed out a blessing
+	a.recompute_stats()
 	var armor := float(p.stats["armor"])
 	for id: String in GameData.BLESSINGS:
 		a.apply(id)

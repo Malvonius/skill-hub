@@ -472,6 +472,26 @@ static func max_level(id: String) -> int:
 	return 1
 
 
+## Rarity tiers: rarer upgrades are offered less often and drawn in their colour.
+const RARITIES := [
+	{"name": "Gewöhnlich", "color": Color(0.85, 0.85, 0.85), "weight": 1.0},
+	{"name": "Selten", "color": Color(0.4, 0.7, 1.0), "weight": 0.6},
+	{"name": "Episch", "color": Color(0.8, 0.45, 1.0), "weight": 0.35},
+	{"name": "Legendär", "color": Color(1.0, 0.6, 0.15), "weight": 0.18},
+]
+const RARITY := {
+	"blitz": 1, "frost": 1, "kreis": 1, "raben": 1, "hammer": 1, "bogen": 1,
+	"hast": 1, "weite": 1, "panzer": 1, "menge": 1, "dornen": 1, "rausch": 1,
+	"feuer": 2, "sense": 2, "dreizack": 2, "kette": 2, "beben": 2,
+	"valhall": 3, "prometheus": 3, "kerberos": 3, "idun": 3,
+}
+
+
+## Rarity tier of an upgrade (index into RARITIES); blessings are at least epic.
+static func rarity(id: String) -> int:
+	return int(RARITY.get(id, 2 if is_blessing(id) else 0))
+
+
 static func display_name(id: String) -> String:
 	if is_weapon(id):
 		return WEAPONS[id]["name"]

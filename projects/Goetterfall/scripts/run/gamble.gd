@@ -10,7 +10,7 @@ const BET_EVERY := 100.0
 const BET_GOLD := 40
 const BET_GIFTS := 3
 const REFUND_GOLD := 60
-const SPOT_KINDS: Array[String] = ["shrine", "chest", "choice", "secret"]  # index = co-op wire code
+const SPOT_KINDS: Array[String] = ["shrine", "chest", "choice", "secret", "truhe"]  # index = co-op wire code
 const MERCHANT_HEAL := 40
 const MERCHANT_GIFT := 80
 const SPIN_FRAMES := 10
@@ -98,6 +98,10 @@ func _check_spots() -> void:
 				open_shrine(spot)
 			elif spot["kind"] == "choice":
 				open_choice(spot)
+			elif spot["kind"] == "truhe":
+				_consume(spot)
+				open_plain_chest()
+				return
 			elif spot["kind"] == "secret":
 				_consume(spot)
 				arena.reveal_secret(spot["pos"])
@@ -282,6 +286,12 @@ func open_chest(spot: Dictionary) -> void:
 			result = "GÖTTLICHE FORM: %s!\n%s\n\n%s" % [def["name"], def["desc"], result]
 	await _ask(title, result, ["Weiter"] as Array[String])
 	_pause(false)
+
+
+## Plain chest: one gift, no risk (cursed chests pay more but may bite).
+func open_plain_chest() -> void:
+	arena.sound.play("coin", 0.0)
+	_say("Truhe: " + ", ".join(gift(1)))
 
 
 ## Applies n random upgrades at once to the actor's build (chests, won bets). Returns their names.

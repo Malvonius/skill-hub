@@ -7,15 +7,16 @@ const ACTIONS := {
 	"move_up": ["Hoch", KEY_W], "move_down": ["Runter", KEY_S],
 	"move_left": ["Links", KEY_A], "move_right": ["Rechts", KEY_D],
 	"use": ["Benutzen", KEY_E], "menu": ["Menü", KEY_ESCAPE],
+	"map": ["Karte", KEY_TAB],
 }
 const EXTRA_KEYS := {
 	"move_up": [KEY_UP], "move_down": [KEY_DOWN], "move_left": [KEY_LEFT], "move_right": [KEY_RIGHT],
-	"use": [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE], "menu": [],
+	"use": [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE], "menu": [], "map": [KEY_M],
 }
 const PAD_BUTTONS := {
 	"move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN,
 	"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT,
-	"use": JOY_BUTTON_A, "menu": JOY_BUTTON_START,
+	"use": JOY_BUTTON_A, "menu": JOY_BUTTON_START, "map": JOY_BUTTON_BACK,
 }
 const PAD_AXES := {
 	"move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0],
