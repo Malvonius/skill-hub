@@ -31,6 +31,7 @@ class Proj:
 	var hits := {}
 
 var player: Player
+var forge := {}  # id -> level, from GameData.FORGE
 var curse_mult := 1.0  # set by Gamble while the "schwaeche" curse holds
 var horde: Horde
 var fx: Fx
@@ -128,11 +129,29 @@ func apply(id: String) -> void:
 		push_error("Arsenal.apply: unknown upgrade %s" % id)
 
 
+## Forge offers: up to k ids not yet maxed, in random order.
+func forge_offers(k: int) -> Array[String]:
+	var pool: Array[String] = []
+	for id: String in GameData.FORGE:
+		if int(forge.get(id, 0)) < int(GameData.FORGE[id]["max"]):
+			pool.append(id)
+	pool.shuffle()
+	return pool.slice(0, k)
+
+
+func apply_forge(id: String) -> void:
+	forge[id] = mini(int(forge.get(id, 0)) + 1, int(GameData.FORGE[id]["max"]))
+	recompute_stats()
+
+
 func recompute_stats() -> void:
 	player.reset_stats()
 	for id: String in passives:
 		var def: Dictionary = GameData.PASSIVES[id]
 		player.stats[def["stat"]] += float(def["per"]) * int(passives[id])
+	for id: String in forge:
+		var fdef: Dictionary = GameData.FORGE[id]
+		player.stats[fdef["stat"]] += float(fdef["per"]) * int(forge[id])
 	for id: String in blessings:
 		var bonus: Dictionary = GameData.BLESSINGS[id].get("bonus", {})
 		for k: String in bonus:

@@ -177,6 +177,24 @@ func open_merchant(slot: int, gods: int) -> void:
 	_pause(false)
 
 
+## The world forge between realms: one damage upgrade per crossing, free.
+func open_forge(slot: int, realm_name: String) -> void:
+	actor = slot
+	var arsenal := arena.arsenals[slot]
+	var picks := arsenal.forge_offers(3)
+	if picks.is_empty():
+		return
+	_pause(true)
+	var opts: Array[String] = []
+	for id in picks:
+		var def: Dictionary = GameData.FORGE[id]
+		opts.append("%s – %s (Stufe %d)" % [def["name"], def["desc"], int(arsenal.forge.get(id, 0)) + 1])
+	var i: int = await _ask("Schmiede der Welten", "%s ist härter. Die Zwerge schmieden dir eine Gabe." % realm_name, opts)
+	arsenal.apply_forge(picks[clampi(i, 0, picks.size() - 1)])
+	arena.sound.play("levelup", 0.0)
+	_pause(false)
+
+
 ## Spots for co-op clients: [kind (index in SPOT_KINDS), x, y] each.
 func spot_data() -> PackedFloat32Array:
 	var out := PackedFloat32Array()

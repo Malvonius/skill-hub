@@ -319,6 +319,15 @@ const BLESSINGS := {
 }
 
 ## stat: key in Player.stats; per: added per level (multipliers are fractions).
+## World forge: picked once per realm crossing, outside the passive cap; enemies grow to match.
+const FORGE := {
+	"wucht": {"name": "Weltenwucht", "desc": "+20 % Schaden", "max": 6, "stat": "might", "per": 0.20},
+	"raserei": {"name": "Weltenraserei", "desc": "-8 % Abklingzeit", "max": 5, "stat": "cooldown", "per": -0.08},
+	"schaerfe": {"name": "Weltenschärfe", "desc": "+8 % kritische Treffer", "max": 5, "stat": "luck", "per": 0.08},
+	"flut": {"name": "Weltenflut", "desc": "+1 Geschoss", "max": 2, "stat": "amount", "per": 1.0},
+	"weite": {"name": "Weltenweite", "desc": "+15 % Fläche", "max": 5, "stat": "area", "per": 0.15},
+}
+
 const PASSIVES := {
 	"kraft": {"name": "Kraft", "desc": "+12 % Schaden", "max": 5, "stat": "might", "per": 0.12},
 	"hast": {"name": "Hast", "desc": "-8 % Abklingzeit", "max": 5, "stat": "cooldown", "per": -0.08},
