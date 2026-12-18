@@ -5,7 +5,7 @@ extends Node2D
 ## Dead enemies keep hp <= 0 until compact() at the end of the frame, so indices stay valid while weapons hit.
 
 signal died(kind: int, at: Vector2)
-signal champion_died(at: Vector2)
+signal champion_died(at: Vector2, affix: int)
 
 const CELL := 32.0
 const KNOCKBACK_DECAY := 8.0
@@ -14,7 +14,7 @@ const MAX_RADIUS := 18.0  # largest enemy hit circle (Hel); query reach depends 
 const CHAMP_HP := 8.0
 const CHAMP_DMG := 1.5
 const CHAMP_SCALE := 1.5
-const AFFIXES: Array[String] = ["", "Flink", "Gepanzert", "Vampirisch"]  # champ value -> name tag
+const AFFIXES: Array[String] = ["", "Flink", "Gepanzert", "Vampirisch", "Explosiv", "Beschwörer"]  # champ value -> name tag
 const SWIFT := 1.6  # Flink: speed factor
 const ARMOR := 0.5  # Gepanzert: damage taken
 const LEECH := 0.04  # Vampirisch: share of full life healed per second
@@ -184,14 +184,14 @@ func hit(i: int, amount: float, knock: Vector2) -> bool:
 	if hp[i] <= 0.0:
 		if champ[i] > 0:
 			_full.erase(uid[i])
-			champion_died.emit(pos[i])
+			champion_died.emit(pos[i], champ[i])
 		died.emit(kind[i], pos[i])
 		return true
 	return false
 
 
 ## Turns enemy i into a champion: many times the life, harder hits, drawn bigger, plus an affix
-## (1 Flink, 2 Gepanzert, 3 Vampirisch; 0 rolls one).
+## (1 Flink, 2 Gepanzert, 3 Vampirisch, 4 Explosiv, 5 Beschwörer; 0 rolls one).
 func make_champion(i: int, affix := 0) -> void:
 	if i < 0 or i >= n or champ[i] > 0:
 		return

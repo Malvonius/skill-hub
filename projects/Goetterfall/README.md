@@ -90,4 +90,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Tests: the forge test fills every forge rank (no luck needed) and the Kronos finale keeps the hero alive for the killing blow, so test_core no longer fails at random.
 - - Elite affixes: every champion rolls Flink (faster), Gepanzert (half damage taken) or Vampirisch (heals 4 %/s) and shows the name in gold above it; the mid-realm elite boss banner names its affix.
 - - Co-op: elite affix names reach the other players (champion positions and affixes ride along in each host snapshot).
+- - Two more elite affixes: Explosiv (death blast hurts heroes within 56 px, scales with realm damage) and Beschwörer (calls one plain beast of its kind every 4 s).
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

@@ -7,6 +7,9 @@ const SPAWN_RING := 390.0
 const HORDE_CAP := 1500
 const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fit
 const ELITE_HP := 4.0
+const BLAST_RADIUS := 56.0  # Explosiv champion: death blast
+const BLAST_DMG := 22.0  # times the horde damage scale
+const SUMMON_EVERY := 4  # seconds between Beschwörer minions
 const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
 const PATH_REALMS := 4  # realms before Kronos; one of the middle four is skipped each run
 const REALM_STEP := 220.0  # each later realm starts as hard as ~3.7 minutes more of the last
@@ -120,6 +123,7 @@ var _event_t := EVENT_EVERY
 var _event_n := 0
 var _elite_done := false  # the realm's elite boss came at half time
 var _aura_t := 0.0
+var _summon_tick := 0  # aura seconds, for Beschwörer champions
 var _tut_i := 0
 var circle := {}  # cursed circle event: at, hold (0..1), t; empty when none
 var _pending := PackedInt32Array([0])  # level-ups waiting, per hero
@@ -535,6 +539,9 @@ func _events(dt: float, hp_mult: float) -> void:
 	_aura_t -= dt
 	if _aura_t <= 0.0:
 		_aura_t = 1.0
+		_summon_tick += 1
+		if _summon_tick % SUMMON_EVERY == 0:
+			_summon(hp_mult)
 		for c in horde.champions():
 			fx.ring(horde.pos[c], Horde.AURA_RADIUS, GOLD)
 	if not circle.is_empty():
@@ -655,7 +662,9 @@ func _on_boss_phase_two(at: Vector2) -> void:
 	_banner_all("%s erwacht in Zorn!" % String(GameData.ENEMIES[boss.kind]["name"]).get_slice(",", 0))
 
 
-func _on_champion_died(at: Vector2) -> void:
+func _on_champion_died(at: Vector2, affix: int) -> void:
+	if affix == 4:
+		_blast(at)
 	champs += 1
 	coins.drop(at + Vector2(-4, 0), 6)
 	var kind := "chest" if rng.randf() < CURSED_CHAMP_CHANCE else "truhe"  # cursed chests stay rare
@@ -663,6 +672,24 @@ func _on_champion_died(at: Vector2) -> void:
 	fx.ring(at, 40.0, GOLD)
 	_shake = 0.3
 	_banner_all("Champion besiegt!")
+
+
+## Explosiv champion's last act: a shock wave that hurts heroes close by.
+func _blast(at: Vector2) -> void:
+	fx.shock(at, BLAST_RADIUS, Color(1.0, 0.55, 0.2))
+	sound.play("roar")
+	for p in players:
+		if not p.is_dead() and p.position.distance_to(at) <= BLAST_RADIUS:
+			p.hurt(BLAST_DMG * horde.dmg_scale)
+
+
+## Beschwörer champions call one plain beast of their own kind each.
+func _summon(hp_mult: float) -> void:
+	for c in horde.champions():
+		if horde.champ[c] == 5:
+			var at := horde.pos[c] + Vector2.from_angle(rng.randf() * TAU) * 24.0
+			if horde.spawn(horde.kind[c], map.resolve(at, 8.0), hp_mult):
+				fx.puff(at, Color(0.6, 0.3, 0.9))
 
 
 ## Test bot: a fair stand-in for a player. Pushed away from close enemies and boss bolts,
