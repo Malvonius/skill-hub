@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await _test_stage_map()
 	await _test_events()
 	_test_input()
+	await _test_modes()
 	_test_save()
 	await _test_fallen()
 	await _test_hub()
@@ -169,6 +170,25 @@ func _test_stage_map() -> void:
 	again.free()
 	arena.queue_free()
 	await process_frame
+
+
+func _test_modes() -> void:
+	Save.reset()
+	Save.record_mode("normal", 0, true, 10, "2026-01-01")
+	_check(Save.curse_max == 1, "win unlocks curse 1")
+	Save.record_mode("daily", 0, false, 50, "2026-01-01")
+	Save.record_mode("daily", 0, false, 20, "2026-01-01")
+	_check(int(Save.daily["best"]) == 50, "daily keeps best")
+	_check(Save.daily_seed("2026-01-01") == Save.daily_seed("2026-01-01") and Save.daily_seed("2026-01-01") != Save.daily_seed("2026-01-02"), "daily seed per day")
+	var arena: Arena = await _new_arena("sigrun")
+	arena.mode = "endless"
+	arena.visited = [0, 1, 2, 3, 5]
+	arena.realm = 5
+	var paths := arena.next_paths()
+	_check(not paths.is_empty() and not paths.has(5), "endless goes on after Kronos")
+	arena.queue_free()
+	await process_frame
+	Save.reset()
 
 
 func _test_input() -> void:

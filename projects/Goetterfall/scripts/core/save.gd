@@ -16,6 +16,10 @@ static var loadout := {}  # hero -> {"weapon": 0|1, "skin": int}
 static var hero_stats := {}  # hero -> {stat: int} for GameData.HERO_STATS; skins and achievements
 static var keys := {}  # action -> physical keycode, see PlayerInput.ACTIONS
 static var tutorial_seen := false
+static var mode := "normal"  # GameData.MODES key picked for the next run
+static var curse := 0  # picked curse level, <= curse_max
+static var curse_max := 0  # unlocked by winning at the level below
+static var daily := {}  # {"date": "YYYY-MM-DD", "best": kills} of today's best daily run
 static var next_character := ""  # hub -> run hand-over, not saved
 static var resume := false  # hub -> run: continue `run` instead of a new one
 
@@ -30,6 +34,10 @@ static func reset() -> void:
 	hero_stats = {}
 	keys = {}
 	tutorial_seen = false
+	mode = "normal"
+	curse = 0
+	curse_max = 0
+	daily = {}
 	options = DEFAULT_OPTIONS.duplicate()
 
 
@@ -63,6 +71,12 @@ static func load_game() -> void:
 			if kb.has(a) and int(kb[a]) > 0:
 				keys[a] = int(kb[a])
 	tutorial_seen = bool(data.get("tutorial_seen", false))
+	mode = str(data.get("mode", "normal")) if GameData.MODES.has(str(data.get("mode", ""))) else "normal"
+	curse_max = clampi(int(data.get("curse_max", 0)), 0, GameData.CURSE_MAX)
+	curse = clampi(int(data.get("curse", 0)), 0, curse_max)
+	var dd: Variant = data.get("daily", {})
+	if typeof(dd) == TYPE_DICTIONARY and dd.has("date"):
+		daily = {"date": str(dd["date"]), "best": maxi(0, int(dd.get("best", 0)))}
 	var lo: Variant = data.get("loadout", {})
 	var hs: Variant = data.get("hero_stats", {})
 	for id: String in GameData.CHARACTERS:
@@ -84,7 +98,8 @@ static func save_game() -> void:
 		push_error("Save: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return
 	file.store_string(JSON.stringify({"version": VERSION, "ash": ash, "runes": runes, "memories": memories, "fallen": fallen, "run": run, "options": options,
-		"loadout": loadout, "hero_stats": hero_stats, "keys": keys, "tutorial_seen": tutorial_seen}))
+		"loadout": loadout, "hero_stats": hero_stats, "keys": keys, "tutorial_seen": tutorial_seen,
+		"mode": mode, "curse": curse, "curse_max": curse_max, "daily": daily}))
 
 
 ## Pushes options to the engine: "Music"/"SFX" bus volumes and the window mode.
@@ -132,6 +147,19 @@ static func rune_bonus() -> Dictionary:
 
 
 ## Ash for a finished run: kills, levels, and a big share per god beaten.
+## Same seed for everyone on the same day.
+static func daily_seed(date: String) -> int:
+	return hash("goetterfall-" + date) & 0x7FFFFFFF
+
+
+## A finished run: unlock the next curse after a full win, keep today's best daily score.
+static func record_mode(run_mode: String, level: int, full_win: bool, kills: int, date: String) -> void:
+	if full_win and level >= curse_max and curse_max < GameData.CURSE_MAX:
+		curse_max = level + 1
+	if run_mode == "daily" and (daily.get("date", "") != date or kills > int(daily.get("best", 0))):
+		daily = {"date": date, "best": kills if daily.get("date", "") != date else maxi(kills, int(daily["best"]))}
+
+
 static func ash_for_run(kills: int, level: int, gods_beaten: int) -> int:
 	return kills / 25 + level * 2 + 60 * gods_beaten
 

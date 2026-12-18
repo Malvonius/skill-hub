@@ -57,4 +57,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Welten: eigenes Wetter je Reich (Nebel, Glut, Schnee, Seelenlichter, Staub, Asche), eigene Bodendeko, flackernde Feuerschalen, 3 Heilquellen je Karte.
 - Tiere + Geräusche: je Reich harmlose Tiere (Frosch, Krähe, Hase, Motte, Echse, Ratte), fliehen vor Helden; Reichsstimme alle 6–12 s (Quaken, Heulen, Wind, Flüstern, Adler, Grollen).
 - Zweite Gefahr je Reich (jedes 3. Becken): Moorloch, Rauchfeld, Frosthauch, Seelenfluss, Geröll, Leere.
+- Modi: Endlos (nach Kronos weiter), Tageslauf (fester Seed je Tag, Bestwert), Fluchstufen 0–10 (Sieg schaltet nächste frei, mehr Asche).
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
