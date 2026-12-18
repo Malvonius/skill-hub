@@ -181,32 +181,6 @@ SPRITES = {
         "....kk...kk.....",
         "................",
     ],
-    "hel": [  # half living queen, half corpse
-        ".......kkkkkkkkk........",
-        "......kVgVVgVVgVk.......",
-        ".....kVVVVVVVVVVVk......",
-        "....kVVnnnnkbbbbVVk.....",
-        "....kVnnnnnkbbbbbVk.....",
-        "....kVnkcnnkbekbbVk.....",
-        "....kVnnnnnkbbbbbVk.....",
-        "....kVnncnnkbkbkbVk.....",
-        ".....kVnnnnkbbbbVk......",
-        "......kVkkkkkkkVk.......",
-        ".....kVVVVVVVVVVVk......",
-        "....kVvvvvvVVVVVVVk.....",
-        "...kVvvvvvvVVVVVVVVk....",
-        "..knkvvvvvvVVVVVVVkbk...",
-        "..knkvvvvvvVVVVVVVkbk...",
-        "..knkvvvvvvVVVVVVVkbk...",
-        "...kkvvvvvvVVVVVVVkk....",
-        "....kvvvvvvVVVVVVVk.....",
-        "...kvvvvvvvVVVVVVVVk....",
-        "...kvvvvvvvVVVVVVVVk....",
-        "..kvvvvvvvvVVVVVVVVVk...",
-        "..kvvvvvvvvVVVVVVVVVk...",
-        "..kkkkkkkkkkkkkkkkkkk...",
-        "........................",
-    ],
     "coin": [
         ".kggk.",
         "kgwggk",
@@ -919,8 +893,80 @@ HIRES.update({
         "......kkkk......kkkk",
     ], 0, 0, []),
 })
-LORES = {k: SPRITES[k] for k in HIRES if k in SPRITES}  # scaled-up bosses keep the 16 px base
 SPRITES.update(HIRES)
+
+
+def big_hel() -> list[str]:
+    """48x48 Hel: living queen left, corpse right, soul staff; outline added last."""
+    n = 48
+    g = [["."] * n for _ in range(n)]
+
+    def put(x: int, y: int, ch: str) -> None:
+        if 0 <= x < n and 0 <= y < n:
+            g[y][x] = ch
+
+    def ell(cx: float, cy: float, rx: float, ry: float, left: str, right: str = "") -> None:
+        for y in range(n):
+            for x in range(n):
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1:
+                    put(x, y, left if x < 24 or not right else right)
+
+    def rect(x0: int, y0: int, x1: int, y1: int, ch: str) -> None:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                put(x, y, ch)
+
+    for y in range(22, 46):  # robe: royal left, rotten right
+        hw = 8 + (y - 22) * 10 / 23
+        for x in range(int(23.5 - hw), int(23.5 + hw) + 1):
+            put(x, y, "v" if x < 24 else "V")
+    for x in range(25, 43):  # tattered right hem
+        if x % 3 == 0:
+            put(x, 45, ".")
+        if x % 5 == 0:
+            put(x, 44, ".")
+    rect(7, 44, 23, 44, "g")
+    for i, y in enumerate((26, 28, 30, 32)):  # ribs through the rot
+        rect(25, y, 32 - i, y, "b")
+    rect(24, 25, 24, 35, "b")
+    rect(10, 34, 23, 34, "g")
+    ell(23.5, 22.5, 12, 2.5, "v", "V")
+    rect(18, 21, 29, 21, "g")
+    rect(6, 27, 12, 30, "v")  # sleeve to the staff
+    rect(33, 25, 36, 28, "V")
+    for i in range(6):  # bone arm, claws
+        put(36 + i, 28 + i // 2 + i % 2, "b")
+    for x, y in ((42, 32), (43, 33), (41, 33), (42, 34), (40, 34)):
+        put(x, y, "b")
+    rect(4, 10, 4, 45, "r")  # staff with a soul orb
+    ell(4.5, 7, 2.6, 2.6, "e")
+    put(4, 6, "w")
+    rect(3, 29, 6, 30, "n")
+    ell(23.5, 13, 9, 9.5, "V")  # hood and hair
+    rect(14, 13, 16, 23, "V")
+    rect(31, 13, 33, 23, "V")
+    ell(23.5, 14, 5.6, 6.6, "f", "b")
+    for x, y, ch in ((20, 12, "k"), (21, 12, "k"), (20, 13, "w"), (21, 13, "c"), (21, 18, "c"), (22, 18, "c"),
+                     (24, 16, "k"), (25, 16, "k"), (28, 16, "k")):
+        put(x, y, ch)
+    rect(26, 12, 28, 14, "k")
+    put(27, 13, "e")
+    for x in range(24, 28):
+        put(x, 18, "b" if x % 2 else "k")
+    rect(17, 4, 30, 5, "g")  # crown
+    for x, top in ((18, 3), (21, 2), (23, 1), (24, 1), (26, 2), (29, 3)):
+        rect(x, top, x, 4, "g")
+    for x, y, ch in ((20, 5, "c"), (23, 4, "e"), (24, 4, "e"), (27, 5, "c")):
+        put(x, y, ch)
+    ring = [(x, y) for y in range(n) for x in range(n) if g[y][x] == "."
+            and any(0 <= x + dx < n and 0 <= y + dy < n and g[y + dy][x + dx] not in ".k"
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for x, y in ring:
+        g[y][x] = "k"
+    return ["".join(r) for r in g]
+
+
+SPRITES["hel"] = big_hel()
 SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 3, "odin": 2, "persephone": 3, "ares": 3, "kronos": 3}
 
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
@@ -944,8 +990,8 @@ RECOLOR = {
     "ares": ("ulf", {"a": "c", "d": "T", "r": "c", "s": "l"}),
     "titanenbrut": ("troll", {"t": "V", "T": "k", "y": "g", "b": "g"}),
     "furie": ("raven", {"O": "c", "y": "g"}),
-    "kronos": ("hel", {"V": "k", "v": "O", "n": "g", "b": "g", "c": "y", "e": "y"}),
-    "odin": ("hel", {"V": "T", "v": "t", "n": "P", "b": "l", "c": "p", "e": "p"}),
+    "kronos": ("hel", {"f": "g", "V": "k", "v": "O", "n": "g", "b": "g", "c": "y", "e": "y"}),
+    "odin": ("hel", {"f": "P", "V": "T", "v": "t", "n": "P", "b": "l", "c": "p", "e": "p"}),
     "moorgeist": ("schatten", {"V": "z", "k": "Z", "w": "e"}),
     "glutwolf": ("grabwolf", {"o": "y", "O": "a"}),
     "frostriese": ("troll", {"t": "p", "T": "u", "y": "P"}),
@@ -964,8 +1010,7 @@ RECOLOR = {
     "loki": ("ragna", {"v": "z", "V": "Z", "o": "g", "w": "e"}),
 }
 for _name, (_base, _swap) in RECOLOR.items():
-    _src = LORES.get(_base, SPRITES[_base]) if _name in SCALE else SPRITES[_base]
-    SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in _src]
+    SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
 
 
 HEROES = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron", "loki"]
@@ -1077,16 +1122,16 @@ def sprite(name: str, rows: list[str], recolor=None, walk: bool = False) -> None
     w = len(rows[0])
     assert all(len(r) == w for r in rows), name
     grid = [list(r) for r in rows]
-    hires = w == 32 and name not in SCALE  # native 32 px art, no Scale2x
-    s = 2 if hires else SCALE.get(name, 1)
-    if s > 1 and not hires:
+    hires = w >= 32  # detailed art: no Scale2x; scaled bosses grow blocky
+    s = SCALE.get(name, 1)
+    if s > 1:
         grid = [[ch for ch in row for _ in range(s)] for row in grid for _ in range(s)]
     img = render(grid, recolor, hires)
     img.save(OUT / f"{name}.png")
     if walk:
         sheet = Image.new("RGBA", (img.width * WALK_FRAMES, img.height))
         for f in range(WALK_FRAMES):
-            sheet.paste(render(step_frame(grid, f, s), recolor, hires), (f * img.width, 0))
+            sheet.paste(render(step_frame(grid, f, s if s > 1 else 2 if hires else 1), recolor, hires), (f * img.width, 0))
         sheet.save(OUT / f"{name}_walk.png")
 
 
