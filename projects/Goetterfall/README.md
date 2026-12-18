@@ -67,4 +67,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Steam setup: put the GodotSteam GDExtension in `addons/`, set `steam/app_id` in `project.godot`, create achievements `ACH_00`… (order of `GameData.ACHIEVEMENTS`) in Steamworks. Cloud save: Steam Auto-Cloud, root `LinuxHome`/`WinAppDataRoaming`, path `godot/app_userdata/Götterfall/save.json`. Without the addon, `Platform` does nothing.
 - Steam (optional): Erfolge, Tages-Bestenliste, Cloud-Speicher über Auto-Cloud – aktiv mit GodotSteam + steam/app_id.
 - Fix: Gleipnir zielt auf den nächsten Feind statt in Laufrichtung; Loki 80 Leben. Tests für Händler-Gabe und tiefe Erinnerung.
+- Linux (Mint 21+): `GODOT=... tools/package_linux.sh` baut `build/Goetterfall-linux.tar.gz`; entpacken, `linux/install.sh` ausführen, Spiel im Menü.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
