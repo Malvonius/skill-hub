@@ -1246,9 +1246,15 @@ func _finish(victory: bool) -> void:
 	Save.run = {}
 	var earned := Save.achievements()
 	Save.record_run(player.def_id, {"kills": kills, "wins": int(victory), "runs": 1, "gods": gods_beaten, "champs": champs, "best": int(time)})
-	for a in Save.achievements():
+	var now := Save.achievements()
+	for a in now:
 		if not earned.has(a):
 			hud.banner("Erfolg: " + a)
+	var platform := get_node_or_null(^"/root/Platform")  # autoload; absent in script-run tests
+	if platform != null and not autopilot:
+		platform.sync_achievements(now)
+		if mode == "daily":
+			platform.submit_daily(Time.get_date_string_from_system(), kills)
 	if not victory:
 		Save.fallen = {"character": player.def_id, "weapons": arsenal.weapons.duplicate(),
 			"passives": arsenal.passives.duplicate(), "time": time, "level": level, "ash": ash_earned}

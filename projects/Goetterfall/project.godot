@@ -27,3 +27,8 @@ environment/defaults/default_clear_color=Color(0.02, 0.015, 0.03, 1)
 [autoload]
 
 Net="*res://scripts/core/net.gd"
+Platform="*res://scripts/core/platform.gd"
+
+[steam]
+
+app_id=0
