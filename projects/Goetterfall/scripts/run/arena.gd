@@ -1247,10 +1247,9 @@ func hitstop(sec: float) -> void:
 
 
 ## Solo: the world holds while the camera glides to the god and back, the name in big letters.
-func _boss_intro(boss_name: String) -> void:
+func _boss_intro(_boss_name: String) -> void:
 	if coop != null or autopilot or not boss.active:
 		return
-	hud.banner(boss_name)
 	get_tree().paused = true
 	_cam.process_mode = Node.PROCESS_MODE_ALWAYS
 	var tw := create_tween()
@@ -1272,7 +1271,7 @@ func _set_pan(v: Vector2) -> void:
 
 
 func show_boss(boss_name: String, music: bool) -> void:
-	hud.show_boss(boss_name)
+	hud.show_boss(boss_name, music)
 	if music:
 		_boss_intro(boss_name)
 	_shake = 0.6 if music else 0.4
