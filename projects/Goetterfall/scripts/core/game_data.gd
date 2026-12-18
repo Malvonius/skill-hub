@@ -282,6 +282,9 @@ const WEAPONS := {
 	"feuer": {"name": "Muspelfeuer", "desc": "Feuer bricht unter einem Feind aus.", "max": 5},
 	"sense": {"name": "Hels Sense", "desc": "Weiter Hieb in Laufrichtung.", "max": 5},
 	"dreizack": {"name": "Poseidons Dreizack", "desc": "Drei Zacken, die alles durchbohren.", "max": 5},
+	"bogen": {"name": "Artemis' Bogen", "desc": "Pfeile auf verschiedene Feinde in Reichweite.", "max": 5},
+	"kette": {"name": "Gleipnir", "desc": "Die Fessel schlägt weit in Blickrichtung.", "max": 5},
+	"beben": {"name": "Gaias Beben", "desc": "Eine Bebenwelle trifft den Ring um dich.", "max": 5},
 }
 
 ## One-time divine blessings in the level-up pool. bonus: stats; the rest are hooks in the run.
@@ -363,6 +366,9 @@ const EVOLUTIONS := {
 	"dolch": {"passive": "tempo", "name": "Lokis Verrat", "desc": "Ein Sturm aus Dolchen, der durchbohrt.", "add": {"count": 3, "pierce": 3}, "mult": {"dmg": 1.4}},
 	"feuer": {"passive": "dornen", "name": "Surtrs Flamme", "desc": "Mehr und größere Feuer.", "add": {"count": 2}, "mult": {"radius": 1.4, "dmg": 1.5}},
 	"sense": {"passive": "apfel", "name": "Ernte der Toten", "desc": "Die Sense mäht rundum.", "add": {"arc": 1.0}, "mult": {"radius": 1.3, "dmg": 1.5}},
+	"bogen": {"passive": "hast", "name": "Silberregen", "desc": "Ein Pfeilregen, der durchschlägt.", "add": {"count": 3, "pierce": 2}, "mult": {"dmg": 1.4}},
+	"kette": {"passive": "weite", "name": "Fesseln der Götter", "desc": "Die Fessel schlägt nach vorn und hinten, viel weiter.", "add": {"count": 1}, "mult": {"range": 1.5, "dmg": 1.5}},
+	"beben": {"passive": "dornen", "name": "Titanenschritt", "desc": "Zwei Wellen, größer und härter.", "add": {"count": 1}, "mult": {"radius": 1.3, "dmg": 1.6}},
 	"dreizack": {"passive": "menge", "name": "Zorn des Meeres", "desc": "Fünf Zacken, schneller, härter.", "add": {"count": 2}, "mult": {"dmg": 1.5, "cd": 0.75}},
 }
 
@@ -406,6 +412,12 @@ static func _base_stats(id: String, level: int) -> Dictionary:
 			return {"dmg": 12.0 + 5.0 * lv, "cd": 1.3 - 0.08 * lv, "count": 1, "radius": 46.0 + 4.0 * lv, "arc": 0.2}
 		"dreizack":
 			return {"dmg": 11.0 + 5.0 * lv, "cd": 1.6 - 0.1 * lv, "count": 3, "pierce": 99, "speed": 240.0}
+		"bogen":
+			return {"dmg": 8.0 + 4.0 * lv, "cd": 1.2 - 0.07 * lv, "count": 1 + (lv + 1) / 2, "pierce": 1, "speed": 330.0, "range": 260.0}
+		"kette":
+			return {"dmg": 14.0 + 5.0 * lv, "cd": 1.7 - 0.1 * lv, "count": 1, "range": 110.0 + 10.0 * lv}
+		"beben":
+			return {"dmg": 18.0 + 7.0 * lv, "cd": 3.0 - 0.2 * lv, "count": 1, "radius": 70.0 + 8.0 * lv}
 	push_error("GameData.weapon_stats: unknown weapon %s" % id)
 	return {}
 
