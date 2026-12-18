@@ -231,6 +231,21 @@ func _test_events() -> void:
 	_check(h.hp[2] > full * 0.5 and h.hp[2] <= full, "Vampirisch heals itself")
 	h.hit(1, 1e6, Vector2.ZERO)
 	h.hit(2, 1e6, Vector2.ZERO)
+	h.compact()
+	h.spawn(0, arena.player.position + Vector2(20, 0), 1.0)
+	h.make_champion(h.n - 1, 4)
+	arena.player.invuln = 0.0
+	arena.player.aegis_t = 1.0
+	var hp0 := arena.player.hp
+	h.hit(h.n - 1, 1e6, Vector2.ZERO)
+	_check(arena.player.hp < hp0, "Explosiv blasts on death")
+	h.compact()
+	h.spawn(0, arena.player.position + Vector2(200, 0), 1.0)
+	h.make_champion(h.n - 1, 5)
+	var count := h.n
+	arena._summon(1.0)
+	_check(h.n == count + 1 and h.champ[h.n - 1] == 0, "Beschwörer calls a minion")
+	h.hit(count - 1, 1e6, Vector2.ZERO)
 	var chests := arena.gamble.spot_count("chest") + arena.gamble.spot_count("truhe")
 	h.hit(0, 1e6, Vector2.ZERO)
 	h.compact()
