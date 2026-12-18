@@ -83,4 +83,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Ahnenschrein (Halle): 12 Kraefte mit Stufen, Preis steigt mit jedem Kauf, volle Rueckerstattung.
 - - Ahnenschrein: Nornenwuerfel (Neu wuerfeln) und Verzicht (Ueberspringen) fuer Level-Ups.
 - - Startmenue: Titelbild mit Gold-Pixelschrift, Sternhimmel, Mond, Ruinen und Fackel-Tor.
+- - God bosses redrawn: Hel is a native 48 px sprite (living queen / corpse halves, soul staff, crown); Odin and Kronos recolor it. Fenrir, Ares and Persephone now scale up the detailed 32 px hero/wolf art instead of the old 16 px base.
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
