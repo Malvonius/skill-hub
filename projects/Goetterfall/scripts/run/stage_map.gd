@@ -3,11 +3,12 @@ extends Node2D
 ## A stage's fixed arena: walled bounds, obstacles that block heroes and enemies, hazard pools
 ## and three landmarks. Built from the realm index alone, so every co-op peer builds the same map.
 
-const HALF := 1200.0  # bounds are [-HALF, HALF] on both axes
+const HALF := 1800.0  # bounds are [-HALF, HALF] on both axes
 const CELL := 64.0
 const PAD := 8.0  # widest walker radius, baked into the collision cells
 const CLEAR := 170.0  # empty circle around the start
-const LANDMARK_RING := 700.0
+const HAZARD_COUNT := 22
+const LANDMARK_RING := 1000.0
 const LANDMARK_TOUCH := 22.0
 
 var obstacles: Array[Vector3] = []  # x, y, radius
@@ -35,29 +36,29 @@ func build(realm: int) -> void:
 	for k in 3:
 		var at := Vector2.from_angle(realm * 0.7 + k * TAU / 3.0) * LANDMARK_RING
 		landmarks.append({"kind": GameData.LANDMARKS.keys()[k], "pos": at, "node": null, "used": false})
-	for g in 30:  # groves / rubble fields
+	for g in 68:  # groves / rubble fields
 		var c := _free_point(rng, 60.0)
 		var kind: String = kinds[g % kinds.size()]
 		for i in rng.randi_range(3, 7):
 			_add_obstacle(kind, c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 70.0))
-	for w in 7:  # broken walls with a gap to slip through
+	for w in 16:  # broken walls with a gap to slip through
 		var start := _free_point(rng, 0.0)
 		var dir := Vector2.from_angle(rng.randf() * TAU)
 		var gap := rng.randi_range(3, 7)
 		for i in rng.randi_range(9, 14):
 			if i != gap and i != gap + 1:
 				_add_obstacle(kinds[0], start + dir * i * 22.0)
-	for i in 10:
+	for i in HAZARD_COUNT:
 		var c := _free_point(rng, 120.0)
 		hazards.append(Vector3(c.x, c.y, rng.randf_range(40.0, 90.0)))
 		hazard_defs.append(GameData.HAZARDS[def["hazard2" if i % 3 == 2 else "hazard"]])  # every third pool is the realm's second hazard
-	for i in 3:
+	for i in 7:
 		var c := _free_point(rng, 100.0)
 		springs.append(Vector3(c.x, c.y, 30.0))
 	for l in landmarks:  # fire bowls flank each landmark
 		for side: float in [-1.0, 1.0]:
 			_add_obstacle("brazier", l["pos"] + Vector2(side * 60.0, 10.0))
-	for i in 14:
+	for i in 32:
 		_add_obstacle("brazier", _free_point(rng, 40.0))
 	_build_visuals(kinds[0])
 

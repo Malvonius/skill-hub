@@ -97,11 +97,11 @@ func roll_offers(k: int) -> Array[String]:
 		for id: String in GameData.BLESSINGS:
 			if not blessings.has(id):
 				pool.append(id)
-	for i in range(pool.size() - 1, 0, -1):  # Fisher-Yates with the run's rng (reproducible)
-		var j := rng.randi_range(0, i)
-		var t := pool[i]
-		pool[i] = pool[j]
-		pool[j] = t
+	# Weighted draw without replacement (key = u^(1/w), highest first), run's rng = reproducible.
+	var keys := {}
+	for id in pool:
+		keys[id] = pow(rng.randf(), 1.0 / float(GameData.RARITIES[GameData.rarity(id)]["weight"]))
+	pool.sort_custom(func(a: String, b: String) -> bool: return keys[a] > keys[b])
 	var out: Array[String] = pool.slice(0, k)
 	if out.is_empty():
 		out.append(GameData.HEAL_ID)

@@ -38,6 +38,7 @@ const COIN_CHANCE := 0.04  # per small enemy
 const CHAMP_CHANCE := 0.006  # per spawn after CHAMP_AFTER seconds
 const CHAMP_AFTER := 60.0
 const CHAMP_MAX := 3
+const CURSED_CHAMP_CHANCE := 0.25
 const EVENT_EVERY := 75.0
 const WAVE_SIZE := 36
 const WAVE_RING := 260.0
@@ -105,6 +106,7 @@ var _fallen_def := {}
 var fx: Fx
 var hud: Hud
 var _cam: Camera2D
+var minimap: Minimap
 var map: StageMap
 var _decal_tex: Array[Texture2D] = []
 var _fog: ColorRect
@@ -260,6 +262,8 @@ func _ready() -> void:
 	options.give_up.connect(_give_up)
 	hud = Hud.new()
 	add_child(hud)
+	minimap = Minimap.new(self)
+	hud.add_child(minimap)
 	hud.picked.connect(_on_pick)
 	hud.restart.connect(_on_restart)
 	hud.chosen.connect(start)
@@ -630,7 +634,8 @@ func _on_boss_phase_two(at: Vector2) -> void:
 func _on_champion_died(at: Vector2) -> void:
 	champs += 1
 	coins.drop(at + Vector2(-4, 0), 10)
-	gamble.add_spot("chest", at, make_spot("chest", at))
+	var kind := "chest" if rng.randf() < CURSED_CHAMP_CHANCE else "truhe"  # cursed chests stay rare
+	gamble.add_spot(kind, at, make_spot(kind, at))
 	fx.ring(at, 40.0, GOLD)
 	_shake = 0.3
 	_banner_all("Champion besiegt!")
@@ -749,6 +754,10 @@ func _make_chunk(key: int, cx: int, cy: int, mirror: bool) -> Node2D:
 ## kind: one of Gamble.SPOT_KINDS (choice: weapon altar in gold light; secret: a faint rune on the floor).
 func make_spot(kind: String, at: Vector2) -> Sprite2D:
 	match kind:
+		"truhe":  # plain chest: warm light, no purple curse glow
+			var t := _make_prop(_chest_tex, at, Color(1.0, 0.75, 0.4), 0.5)
+			t.modulate = Color(1.0, 0.8, 0.55)
+			return t
 		"secret":
 			var r := _make_prop(_rune_tex, at, Color(0.4, 1.0, 0.5), 0.25)
 			r.modulate = Color(0.6, 1.0, 0.7, 0.35)
@@ -804,7 +813,7 @@ func _on_enemy_died(k: int, at: Vector2) -> void:
 	if GameData.ENEMIES[k].get("elite", false):
 		coins.drop(at + Vector2(4, 0), 5)
 		if rng.randf() < CHEST_CHANCE:
-			gamble.add_spot("chest", at, make_spot("chest", at))
+			gamble.add_spot("truhe", at, make_spot("truhe", at))
 	elif rng.randf() < COIN_CHANCE:
 		coins.drop(at, 1)
 	fx.puff(at, Color(0.5, 0.8, 1.0))
@@ -1268,6 +1277,10 @@ func _finish(victory: bool) -> void:
 
 ## Esc pauses the run with the options menu, unless a choice or dialog is already open.
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("map") and started and not over:
+		minimap.shown = not minimap.shown
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed("menu"):
 		return
 	if started and not over and not hud.choosing and not gamble.busy and not get_tree().paused and not options.is_open():
