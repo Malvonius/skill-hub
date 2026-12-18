@@ -69,4 +69,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - Fix: Gleipnir zielt auf den nächsten Feind statt in Laufrichtung; Loki 80 Leben. Tests für Händler-Gabe und tiefe Erinnerung.
 - Linux (Mint 21+): `GODOT=... tools/package_linux.sh` baut `build/Goetterfall-linux.tar.gz`; entpacken, `linux/install.sh` ausführen, Spiel im Menü.
 - Gefühl: kein Pixel-Snap mehr (flüssige Bewegung), Tab/M: Karte, Pfeil zum Gott am Bildrand, Welt 1,5× größer, normale Truhen (1 Gabe) statt meist verfluchter, Seltenheiten (Gewöhnlich/Selten/Episch/Legendär) mit Farben und Gewicht.
+- - Lesbarkeit: Helden und Gegner 1,6x groesser, mit hellem Umriss (Gegner warm, Held kalt).
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).

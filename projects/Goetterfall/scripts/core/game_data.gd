@@ -5,6 +5,7 @@ class_name GameData
 ## bonus: Player.stats deltas applied on top of passives (the character's innate ability).
 ## Art is drawn at 2x detail and shown at half size, so world sizes stay in old pixels.
 const ART_SCALE := 0.5
+const CREATURE_SCALE := 0.8  # heroes and enemies drawn larger than props, so they read at a glance
 
 ## weapon / alt: the two start weapons (picked in the hub's hero hall). grow: [stat, per level, cap],
 ## the hero's passive that grows with every level. bonus: innate stat spread.
