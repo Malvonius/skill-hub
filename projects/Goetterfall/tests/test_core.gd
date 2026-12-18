@@ -457,6 +457,18 @@ func _test_gamble() -> void:
 		lv2 += int(arena.arsenal.passives[id])
 	lv2 += arena.arsenal.blessings.size()
 	_check(g.gold == 0 and lv2 == lv + 1 and owned > 0, "merchant sells a gift")
+	var might0 := float(arena.player.stats["might"])
+	g.auto_answer = 0
+	for k in 12:
+		await g.open_forge(0, "Test")
+	var forged := 0
+	for id in arena.arsenal.forge:
+		forged += int(arena.arsenal.forge[id])
+	_check(forged == 12 and arena.arsenal.forge_offers(9).size() < GameData.FORGE.size(), "forge grants one upgrade per visit, capped")
+	_check(arena.snapshot()["forge"] == arena.arsenal.forge, "forge saved in snapshot")
+	arena.arsenal.forge.clear()
+	arena.arsenal.recompute_stats()
+	_check(float(arena.player.stats["might"]) <= might0, "forge stats come off with the forge")
 	g.gold = 100
 	var n0 := arena.arsenal.weapons.size() + arena.arsenal.passives.size()
 	for i in 30:

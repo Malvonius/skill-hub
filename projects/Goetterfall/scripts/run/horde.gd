@@ -20,6 +20,7 @@ const AURA_SPEED := 1.35  # neighbours of a champion run this much faster
 var fx: Fx  # damage numbers and sparks; null in bare tests
 var map: StageMap  # obstacles and walls of the stage; null in tests without an arena
 var capacity := 0
+var dmg_scale := 1.0  # set by the arena: later realms and long runs hit harder
 var n := 0
 var pos := PackedVector2Array()
 var push := PackedVector2Array()   # knockback velocity
@@ -69,7 +70,7 @@ func spawn(k: int, at: Vector2, hp_mult: float) -> bool:
 	push[n] = Vector2.ZERO
 	hp[n] = def["hp"] * hp_mult
 	speed[n] = def["speed"] * randf_range(0.9, 1.1)
-	dmg[n] = def["dmg"]
+	dmg[n] = def["dmg"] * dmg_scale
 	radius[n] = def["radius"]
 	kind[n] = k
 	_uid_counter += 1

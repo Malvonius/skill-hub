@@ -9,7 +9,7 @@ const BOSS_RESERVE := 64  # slots kept free so the god and her summons always fi
 const ELITE_HP := 4.0
 const REALM_TIME := 480.0  # Hel rises after 8 minutes; 6 realms -> 45-55 min runs (GDD)
 const PATH_REALMS := 4  # realms before Kronos; one of the middle four is skipped each run
-const REALM_STEP := 160.0  # each later realm starts as hard as ~2.7 minutes more of the last
+const REALM_STEP := 220.0  # each later realm starts as hard as ~3.7 minutes more of the last
 const PROP_CHUNK := 256.0
 ## Drifting ground fog in world space (fbm value noise), tinted per realm, ignores the darkness.
 const FOG_SHADER := """
@@ -485,7 +485,8 @@ func _spawn(dt: float) -> void:
 	if boss.active:
 		rate *= 0.3
 	_spawn_acc += dt * rate
-	var hp_mult := (1.0 + t / 240.0) * gamble.hp_mult() * (1.0 + curse * GameData.CURSE_STEP["hp"])
+	horde.dmg_scale = 1.0 + 0.12 * stage + time / 3600.0  # each realm and every hour hit harder
+	var hp_mult := (1.0 + t / 240.0) * (1.0 + time / 2400.0) * gamble.hp_mult() * (1.0 + curse * GameData.CURSE_STEP["hp"])
 	var waves: Array = def["waves"]
 	if not _elite_done and realm_time >= REALM_TIME * 0.5:
 		_elite_done = true
@@ -869,6 +870,10 @@ func _on_boss_defeated(at: Vector2) -> void:
 		if players[slot].hp > 0.0:
 			await gamble.open_merchant(slot, gods_beaten)
 	var paths := next_paths()
+	if not paths.is_empty():
+		for slot in players.size():
+			if players[slot].hp > 0.0:
+				await gamble.open_forge(slot, "Die nächste Welt")
 	var options: Array[String] = []
 	for r in paths:
 		options.append("%s – %s" % [GameData.REALMS[r]["name"], String(GameData.ENEMIES[GameData.REALMS[r]["boss"]]["name"]).get_slice(",", 0)])
@@ -965,7 +970,7 @@ func snapshot() -> Dictionary:
 	return {"character": player.def_id, "weapons": arsenal.weapons.duplicate(), "passives": arsenal.passives.duplicate(),
 		"evolved": arsenal.evolved.keys(), "blessings": arsenal.blessings.duplicate(), "level": level, "xp": xp,
 		"time": time, "kills": kills, "gods": gods_beaten, "gold": gamble.gold, "hp": player.hp,
-		"visited": visited.duplicate(), "ash_bonus": _ash_bonus, "mode": mode, "curse": curse}
+		"visited": visited.duplicate(), "forge": arsenal.forge.duplicate(), "ash_bonus": _ash_bonus, "mode": mode, "curse": curse}
 
 
 ## Continue a snapshot after start(): rebuild the build, then enter its realm afresh.
@@ -973,6 +978,7 @@ func restore(d: Dictionary) -> void:
 	arsenal.weapons.clear()
 	arsenal.passives.clear()
 	arsenal.blessings.clear()
+	arsenal.forge.clear()
 	arsenal.evolved.clear()
 	for group: String in ["weapons", "passives"]:
 		var levels: Dictionary = d.get(group, {})
@@ -985,6 +991,11 @@ func restore(d: Dictionary) -> void:
 		if GameData.is_blessing(id):
 			arsenal.apply(id)
 			arsenal.blessings[id] = int(bl[id])  # keeps a spent Walhall spent
+	var fg: Dictionary = d.get("forge", {})
+	for id: String in fg:
+		if GameData.FORGE.has(id):
+			arsenal.forge[id] = int(fg[id])
+	arsenal.recompute_stats()
 	for id: Variant in d.get("evolved", []):
 		if arsenal.weapons.has(str(id)):
 			arsenal.evolved[str(id)] = true
