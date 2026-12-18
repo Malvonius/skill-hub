@@ -619,6 +619,20 @@ func _test_save() -> void:
 	_check(Save.ash == 35 and Save.runes.size() == 2 and Save.runes.has("k2"), "save roundtrip ash/runes")
 	_check(Save.memories.has("hel") and Save.fallen.get("character") == "ulf", "save roundtrip memory/fallen")
 	_check(is_equal_approx(float(Save.rune_bonus()["might"]), 0.08), "rune bonus sums")
+	Save.ash = 1000
+	var p1 := Save.power_price("macht")
+	_check(Save.buy_power("macht") and Save.power_price("macht") > p1 * 2 - 1, "power ranks get pricier")
+	_check(Save.buy_power("leben") and Save.powers["leben"] == 1, "second power bought")
+	_check(is_equal_approx(float(Save.rune_bonus()["might"]), 0.13), "power adds to rune bonus")
+	var paid := Save.power_spent
+	Save.save_game()
+	Save.reset()
+	Save.load_game()
+	_check(Save.powers.get("macht") == 1 and Save.power_spent == paid, "powers saved")
+	var before := Save.ash
+	Save.refund_powers()
+	_check(Save.ash == before + paid and Save.powers.is_empty(), "powers refund")
+	Save.ash = 35
 	var f := FileAccess.open(Save.path, FileAccess.WRITE)
 	f.store_string("{broken")
 	f.close()

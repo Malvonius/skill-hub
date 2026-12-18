@@ -374,6 +374,24 @@ const RUNES := {
 }
 const RUNE_BRANCHES: Array[String] = ["Kraft", "Glück", "Überleben"]
 
+## Ahnenschrein: ranked power-ups bought with ash (Vampire Survivors style). Price of the next rank:
+## base * (rank + 1) * (1 + POWER_TAX * all ranks bought). Fully refundable.
+const POWER_TAX := 0.1
+const POWERS := {
+	"macht": {"name": "Macht", "desc": "+5 % Schaden", "max": 5, "base": 40, "stat": "might", "per": 0.05},
+	"panzer": {"name": "Panzer", "desc": "+1 Rüstung", "max": 3, "base": 60, "stat": "armor", "per": 1.0},
+	"leben": {"name": "Lebenskraft", "desc": "+10 max. Leben", "max": 3, "base": 40, "stat": "max_hp", "per": 10.0},
+	"erholung": {"name": "Erholung", "desc": "+0,1 Leben pro Sekunde", "max": 5, "base": 40, "stat": "regen", "per": 0.1},
+	"hast": {"name": "Eile", "desc": "-2,5 % Abklingzeit", "max": 2, "base": 220, "stat": "cooldown", "per": -0.025},
+	"weite": {"name": "Weite", "desc": "+5 % Fläche", "max": 2, "base": 90, "stat": "area", "per": 0.05},
+	"tempo": {"name": "Schritt", "desc": "+5 % Tempo", "max": 2, "base": 70, "stat": "speed", "per": 0.05},
+	"menge": {"name": "Vielzahl", "desc": "+1 Geschoss", "max": 1, "base": 1200, "stat": "amount", "per": 1.0},
+	"magnet": {"name": "Anziehung", "desc": "+25 % Sammelradius", "max": 2, "base": 40, "stat": "magnet", "per": 0.25},
+	"glueck": {"name": "Glück", "desc": "+3 % kritische Treffer", "max": 3, "base": 90, "stat": "luck", "per": 0.03},
+	"wachstum": {"name": "Wachstum", "desc": "+3 % Seelen", "max": 5, "base": 60, "stat": "growth", "per": 0.03},
+	"dornen": {"name": "Dornen", "desc": "Angreifer erleiden 5 Schaden", "max": 3, "base": 50, "stat": "thorns", "per": 5.0},
+}
+
 ## A memory per defeated god, shown on the steles in the hub (story in small pieces).
 const MEMORIES := {
 	"persephone": "Persephone: »Sechs Kerne aß ich, sechs Monde blieb ich. Kronos aß die Jahreszeiten selbst. Seitdem blüht hier nur noch, was schon tot ist.«",
