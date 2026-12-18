@@ -12,6 +12,7 @@ import math
 import random
 
 from PIL import Image
+import rig
 
 OUT = Path(__file__).resolve().parent.parent / "art"
 
@@ -1163,29 +1164,27 @@ SPRITES.update(hel=big_hel(), fenrir=big_fenrir(), ares=big_ares(), persephone=b
                odin=big_odin(), kronos=big_kronos())
 SCALE = {"brazier": 2, "ashtree": 2, "graverock": 2, "obsidian": 2, "pillar": 2, "deadtree": 2, "column": 2, "crystal": 2, "rock": 2, "well": 2, "hoard": 2, "altar": 2, "hel": 2, "gate": 2, "fenrir": 2, "odin": 2, "persephone": 2, "ares": 2, "kronos": 3}
 
+# Heroes and creatures come from the vector rig: four real walk poses each; frame 0 is the still sprite.
+FRAMES = {name: rig.frames(fn, spec) for name, (fn, spec) in rig.FIGURES.items()}
+SPRITES.update({name: fr[0] for name, fr in FRAMES.items()})
+
 # Realm variants: same shape, new palette (name -> base sprite, char swaps).
 RECOLOR = {
     "altar": ("runestone", {"t": "g", "T": "a", "p": "y"}),
     "ashtree": ("deadtree", {"h": "d", "r": "y"}),
     "graverock": ("rock", {"s": "z", "l": "Z", "d": "O"}),
     "obsidian": ("rock", {"s": "V", "l": "v", "d": "k"}),
-    "ragna": ("sigrun", {"c": "v", "C": "V", "s": "o"}),
-    "brokk": ("ulf", {"a": "y", "r": "T"}),
-    "mara": ("kassia", {"v": "o", "V": "O", "u": "Z", "m": "e"}),
-    "theron": ("nikos", {"d": "u", "s": "p"}),
     "wolfsbrut": ("grabwolf", {"o": "r", "O": "h"}),
     "aschetroll": ("troll", {"t": "r", "T": "h", "y": "a"}),
     "einherjar": ("draugr", {"z": "s", "Z": "d", "r": "o", "e": "p"}),
     "schatten": ("draugr", {"z": "V", "Z": "k", "r": "V", "e": "w"}),
     "harpyie": ("raven", {"O": "a", "y": "g"}),
-    "minotaur": ("troll", {"t": "h", "T": "r", "b": "l"}),
     "titanenbrut": ("troll", {"t": "V", "T": "k", "y": "g", "b": "g"}),
     "furie": ("raven", {"O": "c", "y": "g"}),
     "moorgeist": ("schatten", {"V": "z", "k": "Z", "w": "e"}),
     "glutwolf": ("grabwolf", {"o": "y", "O": "a"}),
     "frostriese": ("troll", {"t": "p", "T": "u", "y": "P"}),
     "seelenfresser": ("raven", {"O": "v", "y": "m"}),
-    "zyklop": ("troll", {"t": "b", "T": "s", "y": "c"}),
     "lavageist": ("schatten", {"V": "y", "k": "c", "w": "g"}),
     "grabspinne": ("spinne", {"O": "Z", "d": "z"}),
     "glutspinne": ("spinne", {"O": "h", "d": "a"}),
@@ -1196,10 +1195,12 @@ RECOLOR = {
     "steinghul": ("ghul", {"z": "s", "Z": "d", "V": "o"}),
     "hoellenspinne": ("spinne", {"O": "c", "d": "y"}),
     "tartarosghul": ("ghul", {"z": "v", "Z": "V", "V": "k"}),
-    "loki": ("ragna", {"v": "z", "V": "Z", "o": "g", "w": "e"}),
 }
 for _name, (_base, _swap) in RECOLOR.items():
-    SPRITES[_name] = [row.translate(str.maketrans(_swap)) for row in SPRITES[_base]]
+    _tr = str.maketrans(_swap)
+    SPRITES[_name] = [row.translate(_tr) for row in SPRITES[_base]]
+    if _base in FRAMES:
+        FRAMES[_name] = [[row.translate(_tr) for row in fr] for fr in FRAMES[_base]]
 
 
 HEROES = ["sigrun", "ulf", "kassia", "nikos", "ragna", "brokk", "mara", "theron", "loki"]
@@ -1306,8 +1307,10 @@ def render(grid: list[list[str]], recolor=None, hires: bool = False) -> Image.Im
     return img
 
 
-def sprite(name: str, rows: list[str], recolor=None, walk: bool = False) -> None:
-    """Writes name.png; walk also writes name_walk.png, a strip of WALK_FRAMES frames."""
+def sprite(name: str, rows: list[str], recolor=None, walk: bool = False, frames: list | None = None) -> None:
+    """Writes name.png; walk also writes name_walk.png, a strip of WALK_FRAMES frames
+    (rig poses when the figure has them, else the bottom-row leg shift)."""
+    frames = frames or FRAMES.get(name)
     w = len(rows[0])
     assert all(len(r) == w for r in rows), name
     grid = [list(r) for r in rows]
@@ -1320,7 +1323,8 @@ def sprite(name: str, rows: list[str], recolor=None, walk: bool = False) -> None
     if walk:
         sheet = Image.new("RGBA", (img.width * WALK_FRAMES, img.height))
         for f in range(WALK_FRAMES):
-            sheet.paste(render(step_frame(grid, f, s if s > 1 else 2 if hires else 1), recolor, hires), (f * img.width, 0))
+            g = [list(r) for r in frames[f]] if frames else step_frame(grid, f, s if s > 1 else 2 if hires else 1)
+            sheet.paste(render(g, recolor, hires), (f * img.width, 0))
         sheet.save(OUT / f"{name}_walk.png")
 
 
@@ -1376,9 +1380,9 @@ if __name__ == "__main__":
     for key, rows in SPRITES.items():
         sprite(key, rows, walk=key in walkers)
     for hero in HEROES:
-        sprite(f"{hero}_blut", SPRITES[hero], blood, walk=True)
-        sprite(f"{hero}_gold", SPRITES[hero], gold, walk=True)
-        sprite(f"{hero}_asche", SPRITES[hero], ash, walk=True)
-        sprite(f"{hero}_nacht", SPRITES[hero], night, walk=True)
+        sprite(f"{hero}_blut", SPRITES[hero], blood, walk=True, frames=FRAMES[hero])
+        sprite(f"{hero}_gold", SPRITES[hero], gold, walk=True, frames=FRAMES[hero])
+        sprite(f"{hero}_asche", SPRITES[hero], ash, walk=True, frames=FRAMES[hero])
+        sprite(f"{hero}_nacht", SPRITES[hero], night, walk=True, frames=FRAMES[hero])
     ground()
     print("art written:", sorted(p.name for p in OUT.glob("*.png")))

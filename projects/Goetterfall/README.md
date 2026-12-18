@@ -91,4 +91,5 @@ Placeholder sprites come from `tools/make_art.py` (Pillow). Run `python3 tools/m
 - - Elite affixes: every champion rolls Flink (faster), Gepanzert (half damage taken) or Vampirisch (heals 4 %/s) and shows the name in gold above it; the mid-realm elite boss banner names its affix.
 - - Co-op: elite affix names reach the other players (champion positions and affixes ride along in each host snapshot).
 - - Two more elite affixes: Explosiv (death blast hurts heroes within 56 px, scales with realm damage) and Beschwörer (calls one plain beast of its kind every 4 s).
+- - Figuren: Vektor-Rig (tools/rig.py) im Dungeon-Crawler-Stil, echte 4-Frame-Laufposen für Helden und Gegner
 - Export: `export_presets.cfg` has Windows and Linux (x86_64, pck embedded). Builds: `godot --headless --path . --export-release Windows build/windows/Goetterfall.exe` (needs the 4.8 export templates).
