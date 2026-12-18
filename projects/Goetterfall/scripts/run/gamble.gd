@@ -24,6 +24,7 @@ var gold: int:  # the actor's purse
 		golds[actor] = v
 var curse_t := 0.0
 var busy := false
+var auto_answer := 0  # autopilot's pick in dialogs (tests)
 var bet := {}
 var bet_t := 0.0
 var arena: Arena
@@ -176,7 +177,7 @@ func _consume(spot: Dictionary) -> void:
 
 func _ask(title: String, body: String, options: Array[String]) -> int:
 	if arena.autopilot and arena.coop == null:
-		return 0
+		return auto_answer
 	if arena.coop != null:
 		return await arena.coop.ask(actor, title, body, options)
 	arena.hud.show_prompt(title, body, options)

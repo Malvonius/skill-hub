@@ -230,8 +230,10 @@ func _fire(id: String, s: Dictionary) -> void:
 				_spawn(Kind.SPEAR, dir * float(s["speed"]), _damage(s), int(s["pierce"]), 1.0, 0.0, 0.0, 5.0 * area)
 		"kette":
 			var reach := float(s["range"]) * area
+			var target := horde.nearest(player.position, reach)
+			var aim := (horde.pos[target] - player.position).normalized() if target >= 0 else player.aim
 			for k in count:
-				var dir := player.aim * (1.0 if k % 2 == 0 else -1.0)
+				var dir := aim * (1.0 if k % 2 == 0 else -1.0)
 				var hit := {}
 				for step in int(reach / 12.0):  # sample the line; each enemy once
 					for e in horde.query(player.position + dir * (step + 1) * 12.0, 8.0, _scratch):

@@ -274,6 +274,9 @@ func _test_boss() -> void:
 	_check(arena.boss._bolt_pos.size() > 0 or arena.player.hp < hp_before, "Hel attacks")
 	_check(arena.boss.hp_frac < 1.0, "Hel takes damage")
 	_check(arena.horde.champions().size() > 0, "elite boss comes at half time")
+	if not Save.memories.has("hel"):
+		Save.memories.append("hel")
+	Save.memories.erase("hel2")
 	var i: int = arena.boss._find()
 	arena.horde.hp[i] = arena.boss.max_hp * 0.4
 	arena.step(1.0 / 60.0)
@@ -282,7 +285,7 @@ func _test_boss() -> void:
 	arena.horde.hit(i, 1e9, Vector2.ZERO)
 	arena.step(1.0 / 60.0)
 	_check(not arena.over and arena.realm == 1 and arena.horde.n < 10, "killing Hel leads to realm 2")
-	_check(Save.memories.has("hel"), "Hel's memory kept")
+	_check(Save.memories.has("hel") and Save.memories.has("hel2"), "Hel's deep memory on the second win")
 	arena.realm_time = arena.REALM_TIME
 	arena.step(1.0 / 60.0)
 	_check(arena.boss.active and arena.boss.kind == GameData.FENRIR, "Fenrir rises in realm 2")
@@ -436,6 +439,22 @@ func _test_gamble() -> void:
 	_check(g.gold == 100 - Gamble.MERCHANT_HEAL and arena.player.hp == arena.player.max_hp, "merchant sells healing")
 	await g.open_merchant(0, 0)
 	_check(g.gold == 100 - Gamble.MERCHANT_HEAL, "merchant: no heal at full hp")
+	g.gold = Gamble.MERCHANT_GIFT
+	var owned := arena.arsenal.weapons.size() + arena.arsenal.passives.size()
+	var lv := 0
+	for id in arena.arsenal.weapons:
+		lv += int(arena.arsenal.weapons[id])
+	for id in arena.arsenal.passives:
+		lv += int(arena.arsenal.passives[id])
+	g.auto_answer = 1
+	await g.open_merchant(0, 0)
+	g.auto_answer = 0
+	var lv2 := 0
+	for id in arena.arsenal.weapons:
+		lv2 += int(arena.arsenal.weapons[id])
+	for id in arena.arsenal.passives:
+		lv2 += int(arena.arsenal.passives[id])
+	_check(g.gold == 0 and lv2 == lv + 1 and owned > 0, "merchant sells a gift")
 	g.gold = 100
 	var n0 := arena.arsenal.weapons.size() + arena.arsenal.passives.size()
 	for i in 30:

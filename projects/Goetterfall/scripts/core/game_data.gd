@@ -53,8 +53,8 @@ const CHARACTERS := {
 	# Secret hero: wakes when a hidden chamber is found (memory "loki").
 	"loki": {
 		"name": "Trickster Loki", "tex": "res://art/loki.png", "hp": 85.0, "weapon": "kette", "alt": "dolch", "unlock": "loki",
-		"bonus": {"luck": 0.20, "cooldown": -0.08, "speed": 0.10, "max_hp": -15.0}, "grow": ["luck", 0.01, 0.4],
-		"perk": "+20 % Glück, -8 % Abklingzeit, +10 % Tempo, -15 Leben · Listig: +1 % Glück je Stufe",
+		"bonus": {"luck": 0.20, "cooldown": -0.08, "speed": 0.10, "max_hp": -5.0}, "grow": ["luck", 0.01, 0.4],
+		"perk": "+20 % Glück, -8 % Abklingzeit, +10 % Tempo, -5 Leben · Listig: +1 % Glück je Stufe",
 	},
 }
 
@@ -295,7 +295,7 @@ const WEAPONS := {
 	"sense": {"name": "Hels Sense", "desc": "Weiter Hieb in Laufrichtung.", "max": 5},
 	"dreizack": {"name": "Poseidons Dreizack", "desc": "Drei Zacken, die alles durchbohren.", "max": 5},
 	"bogen": {"name": "Artemis' Bogen", "desc": "Pfeile auf verschiedene Feinde in Reichweite.", "max": 5},
-	"kette": {"name": "Gleipnir", "desc": "Die Fessel schlägt weit in Blickrichtung.", "max": 5},
+	"kette": {"name": "Gleipnir", "desc": "Die Fessel schlägt weit nach dem nächsten Feind.", "max": 5},
 	"beben": {"name": "Gaias Beben", "desc": "Eine Bebenwelle trifft den Ring um dich.", "max": 5},
 }
 
