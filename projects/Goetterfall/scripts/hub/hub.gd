@@ -387,6 +387,18 @@ func open_heroes() -> void:
 		open_lobby()
 		return
 	_clear_panel("Wer steigt hinab ins Nebelmoor?")
+	var today := Time.get_date_string_from_system()
+	var best := int(Save.daily.get("best", 0)) if Save.daily.get("date", "") == today else 0
+	_button("Modus: %s%s ▸" % [GameData.MODES[Save.mode], " (heute bester: %d)" % best if Save.mode == "daily" else ""], func() -> void:
+		var keys := GameData.MODES.keys()
+		Save.mode = keys[(keys.find(Save.mode) + 1) % keys.size()]
+		Save.save_game()
+		open_heroes())
+	var curse_b := _button("Fluch: %d / %d ▸" % [Save.curse, Save.curse_max], func() -> void:
+		Save.curse = (Save.curse + 1) % (Save.curse_max + 1)
+		Save.save_game()
+		open_heroes())
+	curse_b.tooltip_text = "Je Stufe: Feinde +15 % Leben, +6 % mehr, +10 % Schaden; +10 % Asche. Sieg schaltet die nächste Stufe frei."
 	if not Save.run.is_empty():
 		var r := Save.run
 		var go := Button.new()
@@ -415,7 +427,7 @@ func open_heroes() -> void:
 		_button("Koop online: Spiel hosten", host_coop)
 		_button("Koop online: Spiel beitreten", open_join)
 	_close_button()
-	(_panel_box.get_child(1) as Button).grab_focus()
+	(_panel_box.get_child(3) as Button).grab_focus()  # first hero or "continue", below mode and curse
 
 
 ## Hero hall: start weapon (1 of 2) and earned skins, then descend.

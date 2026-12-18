@@ -195,6 +195,10 @@ const WEATHER := {
 	"dust": {"color": Color(0.95, 0.85, 0.65, 0.35), "dir": Vector2(1, 0.15), "speed": 30.0, "amount": 90, "size": 2.0, "soft": false},
 	"ash": {"color": Color(0.6, 0.55, 0.6, 0.7), "dir": Vector2(0.15, 1), "speed": 14.0, "amount": 110, "size": 2.5, "soft": false},
 }
+const MODES := {"normal": "Normal", "endless": "Endlos", "daily": "Tageslauf"}
+const CURSE_MAX := 10
+## Per curse level: enemy life, spawn rate, contact damage, ash.
+const CURSE_STEP := {"hp": 0.15, "rate": 0.06, "dmg": 0.1, "ash": 0.1}
 const SPRING_HEAL := 4.0  # hp per second in a healing spring
 ## dps: damage per second to heroes standing in it; slow: share of move speed lost.
 const HAZARDS := {

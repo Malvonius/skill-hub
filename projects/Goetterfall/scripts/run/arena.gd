@@ -67,6 +67,8 @@ var path_plan: Array[int] = []  # tests: a fixed route instead of the choice
 var realm_time := 0.0
 var gods_beaten := 0
 var kills := 0
+var mode := "normal"
+var curse := 0
 var champs := 0  # champions beaten this run
 var levels := PackedInt32Array([1])  # per hero: co-op heroes level on their own
 var xps := PackedFloat32Array([0.0])
@@ -241,6 +243,9 @@ func _ready() -> void:
 		Save.load_game()
 	if start_character == "":
 		start_character = Save.next_character
+	if not autopilot:
+		mode = Save.mode
+		curse = Save.curse
 
 	options = OptionsMenu.new()
 	add_child(options)
@@ -281,6 +286,8 @@ func start(character_id: String) -> void:
 		p.add_child(_make_light(Color(1.0, 0.86, 0.66), 2.4, 1.1))
 	for i in players.size():
 		gamble.golds[i] = int((Save.hero_meta(character_id) if coop == null else coop.meta(i)).get("gold", 0.0))
+	if mode == "daily" and coop == null:
+		rng.seed = Save.daily_seed(Time.get_date_string_from_system())
 	boss.setup(horde, players, rng)
 	fallen.setup(horde, players, rng)
 	if coop == null or coop.is_host:
@@ -464,11 +471,11 @@ func _spawn(dt: float) -> void:
 			sound.play("roar", 0.0)
 	# Difficulty stops growing once the god is due, so a long boss fight never drowns in tougher fodder.
 	var t := minf(realm_time, REALM_TIME) + stage * REALM_STEP
-	var rate := (1.0 + t * 0.03) * gamble.spawn_mult()
+	var rate := (1.0 + t * 0.03) * gamble.spawn_mult() * (1.0 + curse * GameData.CURSE_STEP["rate"])
 	if boss.active:
 		rate *= 0.3
 	_spawn_acc += dt * rate
-	var hp_mult := (1.0 + t / 240.0) * gamble.hp_mult()
+	var hp_mult := (1.0 + t / 240.0) * gamble.hp_mult() * (1.0 + curse * GameData.CURSE_STEP["hp"])
 	var waves: Array = def["waves"]
 	var total := 0.0
 	for w: Array in waves:
@@ -624,7 +631,7 @@ func _contact_damage() -> void:
 		var worst := 0.0
 		var touching := horde.query(p.position, 5.0, _contact)
 		for e in touching:
-			worst = maxf(worst, horde.dmg[e])
+			worst = maxf(worst, horde.dmg[e] * (1.0 + curse * GameData.CURSE_STEP["dmg"]))
 		if p.hurt(worst):
 			if p == player:
 				hitstop(0.05)
@@ -768,7 +775,7 @@ func _on_boss_defeated(at: Vector2) -> void:
 		Save.memories.append(memory)
 	if coop != null:
 		coop.event_all("memory", [memory])
-	if realm == final_realm():
+	if realm == final_realm() and mode != "endless":
 		_finish(true)
 		return
 	var paths := next_paths()
@@ -810,7 +817,12 @@ func next_paths() -> Array[int]:
 	for r in range(1, final_realm()):
 		if not visited.has(r):
 			open.append(r)
-	if visited.size() >= PATH_REALMS or open.is_empty():
+	if mode == "endless" and visited.has(final_realm()):
+		open = []  # after Kronos: any realm again, ever harder
+		for r in GameData.REALMS.size():
+			if r != realm:
+				open.append(r)
+	elif visited.size() >= PATH_REALMS or open.is_empty():
 		return [final_realm()]
 	for i in range(open.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -862,7 +874,7 @@ func snapshot() -> Dictionary:
 	return {"character": player.def_id, "weapons": arsenal.weapons.duplicate(), "passives": arsenal.passives.duplicate(),
 		"evolved": arsenal.evolved.keys(), "blessings": arsenal.blessings.duplicate(), "level": level, "xp": xp,
 		"time": time, "kills": kills, "gods": gods_beaten, "gold": gamble.gold, "hp": player.hp,
-		"visited": visited.duplicate(), "ash_bonus": _ash_bonus}
+		"visited": visited.duplicate(), "ash_bonus": _ash_bonus, "mode": mode, "curse": curse}
 
 
 ## Continue a snapshot after start(): rebuild the build, then enter its realm afresh.
@@ -894,6 +906,8 @@ func restore(d: Dictionary) -> void:
 	gods_beaten = int(d.get("gods", 0))
 	gamble.gold = int(d.get("gold", 0))
 	_ash_bonus = int(d.get("ash_bonus", 0))
+	mode = str(d.get("mode", "normal")) if GameData.MODES.has(str(d.get("mode", ""))) else "normal"
+	curse = clampi(int(d.get("curse", 0)), 0, GameData.CURSE_MAX)
 	visited.clear()
 	for r: Variant in d.get("visited", [0]):
 		visited.append(int(r))
@@ -1143,7 +1157,8 @@ func _finish(victory: bool) -> void:
 	won = victory
 	hud.hide_offers()
 	get_tree().paused = false
-	ash_earned = Save.ash_for_run(kills, level, gods_beaten) + _ash_bonus
+	ash_earned = int((Save.ash_for_run(kills, level, gods_beaten) + _ash_bonus) * (1.0 + curse * GameData.CURSE_STEP["ash"]))
+	Save.record_mode(mode, curse, victory and visited.has(final_realm()), kills, Time.get_date_string_from_system())
 	Save.ash += ash_earned
 	Save.run = {}
 	var earned := Save.achievements()
