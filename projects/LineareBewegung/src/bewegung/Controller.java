@@ -32,7 +32,13 @@ public class Controller {
 		}
 		// Nur am Anfang Werte lesen, nach Stopp geht die Fahrt weiter
 		if (model.getZeit() == 0) {
-			model.neueFahrt(view.getGeschwindigkeit(), view.getBeschleunigung());
+			double v0 = view.getGeschwindigkeit();
+			double a = view.getBeschleunigung();
+			if (v0 == 0 && a <= 0) {
+				view.zeigeMeldung("Das Auto steht. Bitte v0 oder a groesser als 0 machen.");
+				return;
+			}
+			model.neueFahrt(v0, a);
 			view.setEingabeAktiv(false);
 		}
 		letzteZeit = System.nanoTime();
@@ -55,6 +61,7 @@ public class Controller {
 		timer.stop();
 		model.neueFahrt(0, 0);
 		view.setEingabeAktiv(true);
+		view.loescheDiagramm();
 		aktualisiereView();
 	}
 
